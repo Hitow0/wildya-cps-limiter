@@ -35,7 +35,7 @@ function Shell() {
           {!view ? (
             <p className="text-[13px] text-mut">{t.app.loading}</p>
           ) : screen === 'dashboard' ? (
-            <Dashboard />
+            <Dashboard onNavigate={setScreen} />
           ) : screen === 'clicks' ? (
             <Clicks />
           ) : (

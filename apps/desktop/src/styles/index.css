@@ -59,6 +59,25 @@
   }
 }
 
+/* Curseur natif invisible posé sur le rail dessiné : clavier et lecteurs d'écran inchangés. */
+.wy-rng {
+  position: absolute;
+  z-index: 1;
+  inset: -6px 0;
+  width: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.wy-rng:disabled {
+  cursor: not-allowed;
+}
+/* Le focus du curseur invisible se voit sur le bouton dessiné qui le suit. */
+.wy-rng:focus-visible + * .wy-knob {
+  outline: 2px solid var(--bt);
+  outline-offset: 2px;
+}
+
 /* Hachures des barres bloquées : l'état reste lisible sans la couleur. */
 .wy-hatch {
   background-image: repeating-linear-gradient(
