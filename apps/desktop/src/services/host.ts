@@ -6,7 +6,9 @@ import type {
   ConfigPatch,
   HostMessage,
   SessionTotals,
+  Reason,
   Status,
+  TrialPress,
 } from '../types/contract';
 
 /**
@@ -23,6 +25,9 @@ export const host = {
   setEnabled: (enabled: boolean) => invoke<Status>('set_enabled', { enabled }),
 
   resetStats: () => invoke<SessionTotals>('reset_stats'),
+
+  /** Zone d'essai : raison de l'appui selon les réglages en vigueur, `null` pour un relâchement. */
+  trialPress: (press: TrialPress) => invoke<Reason | null>('trial_press', { press }),
 
   /**
    * Ouvre le canal de l'hôte : le statut arrive tout de suite, puis les instantanés à 30 Hz au

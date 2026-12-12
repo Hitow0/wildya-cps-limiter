@@ -5,8 +5,10 @@ import type {
   ConfigPatch,
   Cps,
   HostMessage,
+  Reason,
   SessionTotals,
   Status,
+  TrialPress,
 } from '../types/contract';
 
 /** Ce que l'interface sait de l'hôte, remplacé en bloc à chaque message. */
@@ -32,6 +34,7 @@ export interface HostApi {
   setConfig: (patch: ConfigPatch) => Promise<Config>;
   setEnabled: (enabled: boolean) => Promise<Status>;
   resetStats: () => Promise<SessionTotals>;
+  trialPress: (press: TrialPress) => Promise<Reason | null>;
   subscribe: (onMessage: (message: HostMessage) => void) => Promise<void>;
 }
 
@@ -158,6 +161,18 @@ export class HostStore {
       this.set({ ...this.view, totals, cps: NO_CPS, clicks: [] });
     }
     return totals;
+  }
+
+  private trialQueue: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Zone d'essai : les fronts partent un par un, dans l'ordre, pour que le moteur d'essai les
+   * voie comme le hook verrait les vrais. Un échec ne bloque pas les suivants.
+   */
+  trialPress(press: TrialPress): Promise<Reason | null> {
+    const next = this.trialQueue.then(() => this.api.trialPress(press));
+    this.trialQueue = next.catch(() => undefined);
+    return next;
   }
 
   private set(view: HostView): void {

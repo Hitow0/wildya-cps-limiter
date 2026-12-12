@@ -135,6 +135,7 @@ sequenceDiagram
 | `reset_stats` | — | `SessionTotals` remis à zéro ; la fenêtre d'une seconde du moteur est conservée |
 | `subscribe_snapshots` | `channel: Channel<HostMessage>` | Rien ; les messages arrivent sur le canal |
 | `relaunch_elevated` | — | L'application se relance en administrateur, ou rejet avec un message (refus UAC, déjà élevée) |
+| `trial_press` | `press: TrialPress` (bouton, appui ou relâchement, instant de la fenêtre) | `Reason` de l'appui selon les réglages en vigueur, `null` pour un relâchement ; moteur à part, hors session |
 
 Le canal porte un seul type de message, `HostMessage`, étiqueté par `kind` :
 
@@ -150,7 +151,7 @@ Choix et garanties :
 - **Cadence.** Un thread dédié cadence les instantanés : deux envois sont toujours séparés d'au moins 1/30 s ; après un retard (veille de Windows), il repart sans rattraper.
 - **Abonnés.** Un canal dont la fenêtre a été détruite est oublié au premier envoi qui échoue.
 - **Types générés.** `cargo test -p wcl-desktop` écrit les types TypeScript dans `apps/desktop/src/types/generated/` (ts-rs). Ils sont versionnés ; la CI échoue s'ils ne correspondent plus au Rust. Un changement de contrat casse donc la compilation de l'interface, pas son exécution.
-- **Commandes autorisées nommément.** `build.rs` déclare les six commandes ; chacune a sa permission dans la capacité de la fenêtre principale ([SECURITY.md](../security/SECURITY.md#tauri)). Toute autre commande est refusée par Tauri.
+- **Commandes autorisées nommément.** `build.rs` déclare les sept commandes ; chacune a sa permission dans la capacité de la fenêtre principale ([SECURITY.md](../security/SECURITY.md#tauri)). Toute autre commande est refusée par Tauri.
 
 Le moteur est branché (WCL-031) : l'hôte installe le hook au lancement, `set_enabled` l'installe ou le retire, et les instantanés portent les appuis réels lus dans la file du hook. Les réglages sont enregistrés dans `%APPDATA%\Wildya\CPS Limiter\config.json` à chaque changement accepté.
 

@@ -18,3 +18,4 @@ export type { SessionTotals } from './generated/SessionTotals';
 export type { Smoothing } from './generated/Smoothing';
 export type { Snapshot } from './generated/Snapshot';
 export type { Status } from './generated/Status';
+export type { TrialPress } from './generated/TrialPress';

@@ -8,6 +8,7 @@ fn main() {
         "reset_stats",
         "subscribe_snapshots",
         "relaunch_elevated",
+        "trial_press",
     ];
     let attributes = tauri_build::Attributes::new()
         .app_manifest(tauri_build::AppManifest::new().commands(commands));

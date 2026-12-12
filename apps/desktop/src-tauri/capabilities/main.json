@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Fenêtre principale : déplacer, réduire et fermer la fenêtre sans décoration, et les six commandes du contrat. Rien d'autre (docs/security/SECURITY.md).",
+  "description": "Fenêtre principale : déplacer, réduire et fermer la fenêtre sans décoration, et les sept commandes du contrat. Rien d'autre (docs/security/SECURITY.md).",
   "windows": [
     "main"
   ],
@@ -14,6 +14,7 @@
     "allow-set-enabled",
     "allow-reset-stats",
     "allow-subscribe-snapshots",
-    "allow-relaunch-elevated"
+    "allow-relaunch-elevated",
+    "allow-trial-press"
   ]
 }

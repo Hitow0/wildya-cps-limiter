@@ -8,13 +8,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
-use crate::session::Session;
+use crate::session::{Session, engine_reason, input_settings};
 
 use tauri::ipc::Channel;
 
 use crate::contract::{
-    AppState, Config, ConfigError, ConfigPatch, Cps, EngineState, HostMessage, MinecraftState,
-    SNAPSHOT_HZ, SessionTotals, Snapshot, Status,
+    AppState, Button, Config, ConfigError, ConfigPatch, Cps, EngineState, HostMessage,
+    MinecraftState, Reason, SNAPSHOT_HZ, SessionTotals, Snapshot, Status, TrialPress,
 };
 
 /// Verrouille sans paniquer : un thread mort en tenant le verrou ne doit pas arrêter l'hôte.
@@ -32,6 +32,15 @@ pub struct Host {
     session: Mutex<Session>,
     subscribers: Mutex<Vec<Channel<HostMessage>>>,
     last_sent_cps: Mutex<Option<Cps>>,
+    trial: Mutex<Trial>,
+}
+
+/// Zone d'essai : une instance du moteur à part, sans lien avec le hook ni la session.
+#[derive(Debug, Default)]
+struct Trial {
+    limiter: cps_engine::Limiter,
+    /// Dernier instant reçu ; un instant plus ancien (fenêtre rechargée) remet le moteur à zéro.
+    last_t_ms: f64,
 }
 
 impl std::fmt::Debug for Host {
@@ -63,7 +72,37 @@ impl Host {
             session: Mutex::new(Session::new()),
             subscribers: Mutex::new(Vec::new()),
             last_sent_cps: Mutex::new(None),
+            trial: Mutex::new(Trial::default()),
         }
+    }
+
+    /// Décide un front de la zone d'essai avec les réglages en vigueur, comme en jeu, mais dans
+    /// une instance du moteur à part : rien n'entre dans la session ni dans ses statistiques.
+    /// `None` pour un relâchement (toujours transmis) ou un instant invalide.
+    pub fn trial_press(&self, press: &TrialPress) -> Option<Reason> {
+        if !press.t_ms.is_finite() {
+            return None;
+        }
+        let config = *lock(&self.config);
+        let settings = input_settings(&config).engine;
+        let (button, limited) = match press.button {
+            Button::Left => (cps_engine::Button::Left, config.left_button),
+            Button::Right => (cps_engine::Button::Right, config.right_button),
+        };
+        let mut trial = lock(&self.trial);
+        if press.t_ms < trial.last_t_ms {
+            trial.limiter.reset();
+        }
+        trial.last_t_ms = press.t_ms;
+        if !press.down {
+            trial.limiter.on_release(button, press.t_ms, &settings);
+            return None;
+        }
+        // Limiteur désactivé ou bouton hors limitation : en jeu, l'appui passerait sans filtre.
+        if !self.enabled.load(Ordering::Acquire) || !limited {
+            return Some(Reason::Unfiltered);
+        }
+        engine_reason(trial.limiter.on_press(button, press.t_ms, &settings))
     }
 
     pub fn state(&self) -> AppState {
@@ -321,6 +360,57 @@ mod tests {
             .unwrap();
         assert_eq!(ok.limit, 12);
         assert_eq!(host.state().config.limit, 12);
+    }
+
+    fn trial(host: &Host, button: Button, down: bool, t_ms: f64) -> Option<Reason> {
+        host.trial_press(&TrialPress { button, down, t_ms })
+    }
+
+    #[test]
+    fn trial_zone_uses_the_current_settings_outside_the_session() {
+        let host = Host::new(false, Config::default(), None);
+        host.set_config(&ConfigPatch {
+            limit: Some(2),
+            smoothing: Some(crate::contract::Smoothing::Off),
+            debounce_ms: Some(5),
+            ..ConfigPatch::default()
+        })
+        .unwrap();
+        assert_eq!(
+            trial(&host, Button::Left, true, 1000.0),
+            Some(Reason::Passed)
+        );
+        assert_eq!(trial(&host, Button::Left, false, 1060.0), None);
+        // Rebond : 3 ms après le relâchement, sous le debounce de 5 ms.
+        assert_eq!(
+            trial(&host, Button::Left, true, 1063.0),
+            Some(Reason::Bounce)
+        );
+        assert_eq!(
+            trial(&host, Button::Left, true, 1200.0),
+            Some(Reason::Passed)
+        );
+        assert_eq!(
+            trial(&host, Button::Left, true, 1400.0),
+            Some(Reason::Limit)
+        );
+        // Clic droit hors limitation par défaut, comme en jeu.
+        assert_eq!(
+            trial(&host, Button::Right, true, 1410.0),
+            Some(Reason::Unfiltered)
+        );
+        // Fenêtre rechargée : ses instants repartent de zéro, le moteur d'essai aussi.
+        assert_eq!(trial(&host, Button::Left, true, 5.0), Some(Reason::Passed));
+        assert_eq!(trial(&host, Button::Left, true, f64::NAN), None);
+        // Limiteur désactivé : rien n'est filtré.
+        host.set_enabled(false);
+        assert_eq!(
+            trial(&host, Button::Left, true, 20.0),
+            Some(Reason::Unfiltered)
+        );
+        // La session n'a rien vu.
+        assert_eq!(host.state().totals.detected, 0);
+        host.shutdown();
     }
 
     #[test]

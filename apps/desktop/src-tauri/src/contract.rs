@@ -230,6 +230,17 @@ pub enum Button {
     Right,
 }
 
+/// Front d'un bouton dans la zone d'essai, horodaté par la fenêtre (`event.timeStamp`, en ms).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct TrialPress {
+    pub button: Button,
+    /// Vrai pour un appui, faux pour un relâchement.
+    pub down: bool,
+    pub t_ms: f64,
+}
+
 /// Raison d'une décision, telle que l'interface l'affiche.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
