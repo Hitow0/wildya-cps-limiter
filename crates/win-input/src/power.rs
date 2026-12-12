@@ -65,3 +65,36 @@ impl Drop for Resume {
         unsafe { PowerUnregisterSuspendResumeNotification(self.0) };
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::Ordering;
+    use std::time::{Duration, Instant};
+
+    use windows_sys::Win32::UI::WindowsAndMessaging::PBT_APMSUSPEND;
+
+    use super::*;
+
+    /// Remises à zéro faites par le thread du hook après une notification de veille.
+    fn resets_after(kind: u32) -> u32 {
+        let before = hook::RESETS.load(Ordering::Relaxed);
+        // SAFETY: appelé comme Windows le fait ; le contexte et le réglage sont ignorés.
+        unsafe { on_power(std::ptr::null(), kind, std::ptr::null()) };
+        let deadline = Instant::now() + Duration::from_secs(1);
+        while Instant::now() < deadline && hook::RESETS.load(Ordering::Relaxed) == before {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        hook::RESETS.load(Ordering::Relaxed) - before
+    }
+
+    /// WCL-032 : la sortie de veille remet le moteur à zéro, l'entrée en veille ne touche à rien.
+    #[test]
+    fn resume_resets_the_engine_and_suspend_does_not() {
+        let _guard = crate::test_lock();
+        let thread = hook::start().expect("hook");
+        assert_eq!(resets_after(PBT_APMRESUMESUSPEND), 1);
+        assert_eq!(resets_after(PBT_APMRESUMEAUTOMATIC), 1);
+        assert_eq!(resets_after(PBT_APMSUSPEND), 0);
+        hook::stop(thread);
+    }
+}
