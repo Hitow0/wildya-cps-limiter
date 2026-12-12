@@ -7,6 +7,9 @@
 pub const WINDOW_MS: f64 = 1000.0;
 /// Un appui à moins d'un demi-tick du dernier transmis tomberait sans doute dans le même tick.
 pub const HALF_TICK_MS: f64 = 25.0;
+/// Le lissage n'agit qu'à partir de `limite − NEAR_LIMIT` appuis transmis dans la fenêtre :
+/// sous ce seuil, un joueur qui respecte la limite ne perd aucun clic (mesuré en jeu, WCL-021).
+pub const NEAR_LIMIT: u32 = 3;
 /// Limite maximale réglable.
 pub const MAX_LIMIT: u32 = 20;
 /// Taille de l'anneau des derniers appuis transmis : au moins `MAX_LIMIT`.
@@ -197,14 +200,16 @@ impl Limiter {
         if self.window_has(t, limit as usize) {
             return Reason::Window;
         }
-        if cap > 0.0 && t - self.last_pass < HALF_TICK_MS {
+        let smoothing = cap > 0.0 && self.window_has(t, limit.saturating_sub(NEAR_LIMIT) as usize);
+        if smoothing && t - self.last_pass < HALF_TICK_MS {
             return Reason::SameTick;
         }
-        if cap > 0.0 && self.tokens < 1.0 {
+        if smoothing && self.tokens < 1.0 {
             return Reason::Rate;
         }
         if cap > 0.0 {
-            self.tokens -= 1.0;
+            // Le seau suit le rythme même sous le seuil, sans dette : plancher à 0.
+            self.tokens = (self.tokens - 1.0).max(0.0);
         }
         self.push(t);
         Reason::Pass
@@ -245,22 +250,41 @@ mod tests {
     #[test]
     fn token_bucket_limit_18() {
         // Exemple de CPS_ALGORITHM.md : appuis toutes les 30 ms, lissage Standard.
+        // Les 15 premiers passent (lissage inactif), puis le seau espace les suivants.
         let cfg = smart(18, Smooth::Standard, 0.0);
         let mut l = Limiter::new();
-        let got: Vec<Reason> = (0..7)
+        let got: Vec<Reason> = (0..22)
             .map(|i| l.on_press(&cfg, f64::from(i) * 30.0))
             .collect();
         use Reason::*;
-        assert_eq!(got, vec![Pass, Pass, Pass, Rate, Pass, Rate, Pass]);
+        let mut want = vec![Pass; 15];
+        want.extend([Rate, Pass, Rate, Pass, Rate, Pass, Window]);
+        assert_eq!(got, want);
     }
 
     #[test]
     fn half_tick() {
-        let cfg = smart(18, Smooth::Standard, 0.0);
+        // Limite 3 : seuil à 0, le lissage agit dès le premier appui.
+        let cfg = smart(3, Smooth::Standard, 0.0);
         let mut l = Limiter::new();
         assert_eq!(l.on_press(&cfg, 0.0), Reason::Pass);
         assert_eq!(l.on_press(&cfg, 18.0), Reason::SameTick);
         assert_eq!(l.on_press(&cfg, 51.0), Reason::Pass);
+    }
+
+    #[test]
+    fn smoothing_only_near_limit() {
+        // Appuis toutes les 10 ms, limite 18 : rien n'est lissé avant 15 appuis transmis.
+        let cfg = smart(18, Smooth::Standard, 0.0);
+        let mut l = Limiter::new();
+        for i in 0..15 {
+            assert_eq!(
+                l.on_press(&cfg, f64::from(i) * 10.0),
+                Reason::Pass,
+                "appui {i}"
+            );
+        }
+        assert_eq!(l.on_press(&cfg, 150.0), Reason::SameTick);
     }
 
     #[test]
@@ -339,10 +363,12 @@ mod tests {
                     decisions += 1;
                     if r == Reason::Pass {
                         // Propriété 1 : jamais plus de N transmis sur ]t − 1000, t].
-                        let in_window = passes.iter().filter(|&&p| p > t - WINDOW_MS).count() + 1;
-                        assert!(in_window <= cfg.limit as usize, "seed {seed} t {t}");
-                        // Propriété 6 : demi-tick respecté si le lissage est actif.
+                        let before = passes.iter().filter(|&&p| p > t - WINDOW_MS).count();
+                        assert!(before < cfg.limit as usize, "seed {seed} t {t}");
+                        // Propriété 6 : demi-tick respecté quand le lissage agit (près de la limite).
+                        let near = before >= cfg.limit.saturating_sub(NEAR_LIMIT) as usize;
                         if cfg.smooth != Smooth::Off
+                            && near
                             && let Some(&p) = passes.last()
                         {
                             assert!(t - p >= HALF_TICK_MS, "seed {seed} t {t}");
