@@ -22,7 +22,7 @@ use crate::contract::{
 type AutostartWriter = fn(bool) -> Result<(), String>;
 
 /// Verrouille sans paniquer : un thread mort en tenant le verrou ne doit pas arrêter l'hôte.
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -38,6 +38,8 @@ pub struct Host {
     session: Mutex<Session>,
     subscribers: Mutex<Vec<Channel<HostMessage>>>,
     last_sent_cps: Mutex<Option<Cps>>,
+    /// CPS de la dernière seconde au dernier tour de la boucle, pour la zone de notification.
+    live_cps: Mutex<Cps>,
     trial: Mutex<Trial>,
 }
 
@@ -80,6 +82,7 @@ impl Host {
             session: Mutex::new(Session::new()),
             subscribers: Mutex::new(Vec::new()),
             last_sent_cps: Mutex::new(None),
+            live_cps: Mutex::new(Cps::default()),
             trial: Mutex::new(Trial::default()),
         }
     }
@@ -178,6 +181,8 @@ impl Host {
         drop(config);
         lock(&self.session).apply(&next);
         self.refresh_status();
+        // La zone de notification change aussi le mode : la fenêtre ouverte doit le voir.
+        self.broadcast(&HostMessage::Config(next));
         Ok(next)
     }
 
@@ -198,6 +203,20 @@ impl Host {
             }
         }
         self.refresh_status()
+    }
+
+    /// Statut, réglages et CPS de la dernière seconde, pour la zone de notification.
+    pub fn live(&self) -> (Status, Config, Cps) {
+        (
+            lock(&self.status).clone(),
+            *lock(&self.config),
+            *lock(&self.live_cps),
+        )
+    }
+
+    /// Dossier des réglages, absent en test.
+    pub fn store_dir(&self) -> Option<&std::path::Path> {
+        self.store.as_deref()
     }
 
     /// Arrêt de l'application : retire le hook.
@@ -274,6 +293,7 @@ impl Host {
     /// changé.
     pub fn pump_once(&self) {
         let snap = self.snapshot();
+        *lock(&self.live_cps) = snap.cps;
         self.refresh_status();
         if lock(&self.subscribers).is_empty() {
             return;

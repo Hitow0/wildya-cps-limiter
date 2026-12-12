@@ -470,6 +470,8 @@ pub struct Snapshot {
 pub enum HostMessage {
     Snapshot(Snapshot),
     Status(Status),
+    /// Réglages changés hors de la fenêtre (menu de la zone de notification).
+    Config(Config),
 }
 
 /// Tout ce que l'interface doit savoir à l'ouverture (`get_state`).

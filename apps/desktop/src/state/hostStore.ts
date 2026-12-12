@@ -128,6 +128,10 @@ export class HostStore {
       this.set({ ...view, status: message.data });
       return;
     }
+    if (message.kind === 'config') {
+      this.set({ ...view, config: message.data });
+      return;
+    }
     const snap = message.data;
     const horizon = snap.tMs - this.keepMs;
     let clicks = view.clicks;

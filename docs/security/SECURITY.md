@@ -44,7 +44,7 @@ Capacités accordées à la fenêtre principale (`apps/desktop/src-tauri/capabil
 | `allow-set-preferences` | Préférences, dont le démarrage avec Windows (clé `Run` de l'utilisateur, sans droits administrateur). | WCL-028 |
 | `allow-get-about`, `allow-open-website` | Onglet À propos : signature vérifiée par Windows, hors ligne ; ouverture du seul site officiel, adresse fixée dans le binaire. | WCL-028 |
 
-Aucune autre permission : `build.rs` déclare les dix commandes de l'application, toute autre commande est refusée par Tauri (vérifié : `plugin:fs|read_file` répond « not allowed by ACL »). Pas de `core:default`, pas de plugin de fichiers, de shell, de HTTP ni de presse-papiers. L'interface est servie par le protocole interne de Tauri, l'API globale `window.__TAURI__` est désactivée et les prototypes JavaScript sont gelés (`freezePrototype`).
+Aucune autre permission : `build.rs` déclare les dix commandes de l'application, toute autre commande est refusée par Tauri (vérifié : `plugin:fs|read_file` répond « not allowed by ACL »). Pas de `core:default`, pas de plugin de fichiers, de shell, de HTTP ni de presse-papiers. Le plugin de notifications (WCL-029) n'est appelé que depuis le Rust : aucune de ses permissions n'est accordée à l'interface (vérifié : `plugin:notification|notify` répond « not allowed »). L'interface est servie par le protocole interne de Tauri, l'API globale `window.__TAURI__` est désactivée et les prototypes JavaScript sont gelés (`freezePrototype`).
 
 Politique de sécurité du contenu (`tauri.conf.json`) :
 
