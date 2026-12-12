@@ -85,7 +85,7 @@ Les tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-
 
 ### Mesures du 12 décembre 2026 (WCL-034)
 
-Machine : AMD Ryzen 9 7950X3D (16 cœurs, 32 threads), 64 Go, Windows 11 Famille build 26300, WebView2 158.0.4370.61, écran à 164 Hz. Une machine rapide : sur un portable modeste, les pourcentages de processeur seront plus élevés. Build release (`npm run tauri build -- --no-bundle`). Les pourcentages de processeur sont donnés pour **un cœur** ; sur cette machine, la part de toute la machine est 32 fois plus petite.
+Machine : AMD Ryzen 9 7950X3D (16 cœurs, 32 threads), 64 Go, Windows 11 Famille build 26300, WebView2 158.0.4370.61, écran à 164 Hz. Une machine rapide : sur un portable modeste, les pourcentages de processeur seront plus élevés. Un jeu (Rocket League) tournait pendant la seconde moitié de la mesure fenêtre fermée et pendant les mesures de l'interface : des conditions proches du jeu, pas une machine au repos. Build release (`npm run tauri build -- --no-bundle`). Les pourcentages de processeur sont donnés pour **un cœur** ; sur cette machine, la part de toute la machine est 32 fois plus petite.
 
 | Mesure | Résultat | Verdict |
 | --- | --- | --- |
