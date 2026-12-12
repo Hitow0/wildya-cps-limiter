@@ -1,0 +1,79 @@
+# Stratégie de test
+
+> Aucun test n'existe encore : ce document fixe ce qui sera testé et comment. Les résultats ne sont jamais écrits avant d'avoir été mesurés.
+
+## Niveaux
+
+| Niveau | Cible | Outil | Où |
+| --- | --- | --- | --- |
+| Unitaire | Règles de `cps-engine` | `cargo test` | CI, Linux et Windows |
+| Propriétés | Garanties de `cps-engine` sur des flux aléatoires | `proptest` | CI |
+| Simulation | Flux enregistrés ou synthétiques rejoués dans le moteur | Tests Rust, fichiers CSV de référence | CI |
+| Intégration Windows | Installation et retrait du hook, chien de garde, cycle de vie | Tests Rust sur runner Windows | CI |
+| Interface | Composants et états | Vitest, Testing Library | CI |
+| Banc physique | Blocage effectif en jeu, latence, compatibilité | Banc décrit ci-dessous | Manuel, avant chaque release |
+
+## Propriétés de `cps-engine`
+
+Vérifiées sur des milliers de flux aléatoires (rafales, butterfly, rebonds, changements de réglages en cours de flux) :
+
+1. Sur toute fenêtre ]t − 1000, t], le nombre d'appuis transmis ne dépasse pas la limite en vigueur.
+2. Chaque relâchement est transmis.
+3. Chaque événement reçu obtient exactement une décision, et seuls des événements reçus sont transmis (rien n'est ajouté).
+4. Une décision ne dépend que des événements passés (rien n'est retardé ni révisé).
+5. En No Debounce, tout est transmis.
+6. Avec lissage actif, deux appuis transmis sont séparés d'au moins 25 ms.
+7. Avec debounce d, un appui transmis est à au moins d du front précédent.
+
+## Tests unitaires de référence
+
+Les exemples de [CPS_ALGORITHM.md](../architecture/CPS_ALGORITHM.md#exemples) sont des tests : fenêtre seule à la limite 5, seau de jetons à la limite 18, demi-tick, debounce sur appui et sur relâchement. Les cas limites de ce document ont chacun un test.
+
+## Intégration Windows
+
+Les événements injectés étant ignorés par conception, les tests automatiques du hook vérifient précisément ce chemin : un appui envoyé par `SendInput` doit être transmis, non compté et signalé comme injecté. Le reste (installation, retrait, réinstallation par le chien de garde, arrêt propre) se teste sans clic réel. Le blocage de vrais appuis se vérifie sur le banc physique.
+
+## Banc physique
+
+- Clics physiques reproductibles : une carte Arduino Leonardo vue comme souris USB, donc non marquée « injectée ».
+- Serveur Paper local avec un plugin qui journalise les coups reçus par seconde, par tick et par joueur.
+- Windows 10 22H2 et Windows 11 à jour, en machine réelle (pas de machine virtuelle pour les mesures de latence).
+- Journal CSV horodaté QPC côté application, comparé ligne à ligne au journal du serveur.
+
+Les journaux bruts restent hors du dépôt ; seuls les résultats agrégés et le protocole vont dans la documentation.
+
+## Prototype technique (WCL-021)
+
+Les tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) sont passés par un binaire Rust sans interface, avant tout développement du moteur. Chaque test donne un verdict écrit : réussi, échoué ou non concluant, avec les mesures.
+
+| Id | Sujet |
+| --- | --- |
+| T1, T2 | Blocage effectif sur 1.8.9 et sur une version récente |
+| T3 | Latence du hook (p99 sous 1 ms) |
+| T4 | Retrait du hook par Windows et réinstallation |
+| T5 | Minecraft lancé en administrateur |
+| T6 | Relâchement d'un appui bloqué |
+| T7 | Endurance, processeur et mémoire |
+| T8 | Cohabitation avec logiciels de souris, overlays, antivirus |
+| T9 | Debounce sur de vraies souris |
+| T10 | Clics par tick, lissage désactivé puis Standard |
+
+## Performance
+
+| Mesure | Cible | Méthode |
+| --- | --- | --- |
+| Temps dans le hook, p99 | < 1 ms | QPC à l'entrée et à la sortie, 100 000 appuis, build release |
+| Processeur, fenêtre fermée | < 1 % | 10 min de butterfly à 25 CPS, compteurs de performance Windows |
+| Mémoire, fenêtre fermée | < 40 Mo | Idem, jeu de travail privé |
+| Rafraîchissement de l'interface | 30 images/s stables | Outils de performance de WebView2 |
+
+## Compatibilité
+
+Matrice complète dans l'ADR : 1.8.9 vanilla et clients tiers, 1.21 vanilla et client tiers, Minecraft en administrateur, sur Windows 10 22H2 et Windows 11. Une case ne passe à « compatible » qu'après T1 ou T2 sur cette combinaison.
+
+## Avant chaque release
+
+- CI verte sur la branche `release/*`.
+- T1, T3, T6 et T7 rejoués sur le build signé.
+- Installation, mise à jour et désinstallation vérifiées sur une machine propre.
+- Signature et sommes SHA-256 vérifiées sur les fichiers téléchargés depuis la release.

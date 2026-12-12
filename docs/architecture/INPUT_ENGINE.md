@@ -1,0 +1,113 @@
+# Moteur d'entrée
+
+> **Conception cible**, à valider par le prototype technique (tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md)). Les hypothèses à prouver sont signalées comme telles.
+
+Le moteur d'entrée (`crates/win-input`) voit chaque événement souris avant le jeu, demande une décision à `cps-engine` et l'applique. Il ne lit ni n'écrit rien dans Minecraft.
+
+## Interception
+
+### Le hook
+
+- `SetWindowsHookExW(WH_MOUSE_LL, …)` installé depuis un thread dédié qui ne fait que pomper ses messages (`GetMessageW`). Windows appelle le callback sur ce thread.
+- Le callback reçoit le message (`WM_LBUTTONDOWN`, `WM_LBUTTONUP`, `WM_RBUTTONDOWN`, `WM_RBUTTONUP`, `WM_MOUSEMOVE`, molette…) et une structure `MSLLHOOKSTRUCT`.
+- Pour **transmettre**, il appelle `CallNextHookEx` et renvoie son résultat. Pour **supprimer**, il renvoie une valeur non nulle sans appeler la suite : l'événement n'atteint aucune fenêtre.
+
+### Ce qui est examiné
+
+| Événement | Traitement |
+| --- | --- |
+| Mouvement, molette, boutons latéraux | Transmis aussitôt, sans horodatage ni décision. Une souris à 8 000 Hz envoie des milliers de mouvements par seconde : ce chemin doit rester minimal. |
+| Appui d'un bouton limité | Horodaté, décision du moteur, transmis ou supprimé. |
+| Relâchement d'un bouton limité | Horodaté, toujours transmis (il relance le debounce). |
+| Événement marqué `LLMHF_INJECTED` ou `LLMHF_LOWER_IL_INJECTED` | Transmis sans être compté ni filtré, affiché en gris. Un bandeau signale qu'un logiciel injecte des clics. |
+| Bouton non limité | Transmis. |
+
+Le clavier n'est jamais hooké.
+
+### Flux d'un clic
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant Souris
+  participant Win as Windows
+  participant Hook as Callback WH_MOUSE_LL
+  participant Eng as cps-engine
+  participant Ring as File SPSC
+  participant Jeu as Minecraft
+
+  Souris->>Win: Appui gauche
+  Win->>Hook: WM_LBUTTONDOWN (MSLLHOOKSTRUCT)
+  Hook->>Hook: Horodatage QPC, injecté ?, périmètre ?
+  Hook->>Eng: on_press(t)
+  alt Transmis
+    Eng-->>Hook: Pass
+    Hook->>Win: CallNextHookEx
+    Win->>Jeu: WM_LBUTTONDOWN
+  else Bloqué (rebond, limite, même tick, rafale)
+    Eng-->>Hook: Block(raison)
+    Hook-->>Win: Valeur non nulle, événement supprimé
+  end
+  Hook->>Ring: Décision horodatée (quelques octets, sans allocation)
+  Souris->>Win: Relâchement gauche
+  Win->>Hook: WM_LBUTTONUP
+  Hook->>Eng: on_release(t)
+  Hook->>Win: CallNextHookEx (toujours)
+  Win->>Jeu: WM_LBUTTONUP
+```
+
+### Hypothèse à prouver (risque R2)
+
+Minecraft lit ses boutons de souris à partir des messages fenêtre (`WM_*BUTTON*`) via LWJGL 2 (1.8.9) ou GLFW (versions récentes). Si une version les lisait par Raw Input, supprimer l'événement dans le hook ne l'empêcherait pas d'atteindre le jeu. Tests T1 et T2 : un serveur local compte les coups reçus pendant que le limiteur bloque.
+
+## Horloge
+
+| Source | Résolution | Usage |
+| --- | --- | --- |
+| `QueryPerformanceCounter` (via `std::time::Instant`) | Inférieure à la microseconde | Toutes les décisions, fenêtres et intervalles |
+| `MSLLHOOKSTRUCT.time` | Horloge système, de l'ordre de 10 à 16 ms | Journaux seulement |
+
+L'horodatage est pris à l'entrée du callback. L'horloge est monotone : un changement d'heure système ne fausse rien. `cps-engine` ne lit jamais l'horloge lui-même ; il reçoit l'instant en paramètre, ce qui rend ses tests déterministes.
+
+Après une sortie de veille de Windows (`PBT_APMRESUMEAUTOMATIC`), l'état du moteur est remis à zéro.
+
+## Périmètre
+
+En mode « Minecraft uniquement », un hook d'événements `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, …, WINEVENT_OUTOFCONTEXT)` prévient de chaque changement de fenêtre au premier plan. À chaque changement :
+
+1. lecture du processus propriétaire (`javaw.exe`, `java.exe`, exécutables de clients connus) ;
+2. lecture de la classe de fenêtre (`LWJGL` pour 1.8.9, `GLFW30` pour les versions récentes, à confirmer client par client en T2) ;
+3. mise à jour d'un booléen atomique lu par le hook.
+
+Le hook ne fait donc aucun appel système pour savoir s'il est dans le jeu. La liste des processus et classes est un fichier de réglages, modifiable sans recompiler. Aucune injection, aucune lecture de la mémoire ou des fichiers du jeu.
+
+## Budget de temps et chien de garde
+
+Windows retire sans prévenir un hook dont le callback dépasse `LowLevelHooksTimeout` (au plus 1 s depuis Windows 10 1709). La souris n'est alors plus filtrée (risque R1).
+
+- **Budget** : 50 µs par appel, cible p99 sous 1 ms mesurée en T3. Décision en temps constant, tampons préalloués, aucune allocation, aucun verrou, aucune E/S.
+- **Chien de garde** : une fenêtre message-only reçoit les appuis en Raw Input (`RIDEV_INPUTSINK`), en lecture seule. Si Raw Input voit des appuis et que le hook n'en voit plus depuis 500 ms, le hook est réinstallé, le moteur passe en état dégradé le temps de la réinstallation, et le joueur est prévenu (bandeau et notification). Test T4.
+
+## Minecraft lancé en administrateur
+
+Un processus non élevé ne reçoit pas les événements destinés à une fenêtre élevée (UIPI). Si le processus au premier plan est élevé et que le limiteur ne l'est pas, un bandeau le dit et propose de relancer le limiteur en administrateur. Test T5.
+
+## Appui bloqué, relâchement transmis
+
+Supprimer un appui puis transmettre son relâchement envoie au jeu un relâchement sans appui. Aucun effet n'est attendu dans Minecraft (risque R9), à vérifier en T6 : attaque, utilisation d'objet, glisser dans l'inventaire. L'inverse (bloquer un relâchement) est interdit : il peut laisser un bouton enfoncé.
+
+## Debounce et appui maintenu
+
+Le debounce ne supprime que des appuis. Si la souris rebondit à l'appui (appui, relâchement, appui en quelques millisecondes), le second appui est supprimé mais le relâchement intermédiaire a été transmis : le jeu voit un clic très court, puis plus rien alors que le joueur maintient le bouton. Un minage ou un arc peut se couper (risque R10). D'où la valeur par défaut à 0 ms et le test T9 sur de vraies souris.
+
+## Arrêt propre
+
+Désactiver le limiteur ou quitter l'application appelle `UnhookWindowsHookEx`, retire le hook d'événements et le chien de garde, puis termine le thread. Comme aucun relâchement n'a jamais été bloqué, aucun bouton ne reste enfoncé. Un plantage du processus retire aussi le hook : Windows le libère avec le thread qui l'a installé.
+
+## Limites connues
+
+- Un jeu ou un client qui lirait les boutons par Raw Input échapperait au filtrage (R2).
+- L'ordre d'appel entre plusieurs hooks bas niveau (logiciels de souris, overlays, macros) n'est pas maîtrisé (R8, test T8).
+- Les clics injectés par un autre logiciel ne sont pas filtrés, par choix (D4).
+- Le serveur compte les paquets qu'il reçoit ; la gigue réseau ou un ralentissement du client peut regrouper des appuis (R5). La marge par défaut (18 sur 20) couvre ce cas.
+- Session Bureau à distance, machine virtuelle : hors matrice de test V1.
