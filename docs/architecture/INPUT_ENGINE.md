@@ -58,9 +58,9 @@ sequenceDiagram
 
 ### Hypothèse à prouver (risque R2)
 
-Minecraft lit ses boutons de souris à partir des messages fenêtre (`WM_*BUTTON*`) via LWJGL 2 (1.8.9) ou GLFW (versions récentes). Si une version les lisait par Raw Input, supprimer l'événement dans le hook ne l'empêcherait pas d'atteindre le jeu. Tests T1 et T2 : un serveur local compte les coups reçus pendant que le limiteur bloque.
+Minecraft lit ses boutons de souris à partir des messages fenêtre (`WM_*BUTTON*`) via LWJGL 2 (1.7.10, 1.8.9) ou GLFW (versions récentes). Si une version les lisait par Raw Input, supprimer l'événement dans le hook ne l'empêcherait pas d'atteindre le jeu. Tests T1 et T2 : un serveur local compte les coups reçus pendant que le limiteur bloque.
 
-Mesuré par le prototype ([PROTOTYPE.md](../development/PROTOTYPE.md#1-raw-input-nest-pas-filtré-par-le-hook)) : Raw Input voit bien les appuis que le hook supprime, sur des clics simulés. Le risque est donc réel pour tout jeu qui lirait ses boutons par Raw Input.
+Mesuré par le prototype ([PROTOTYPE.md](../development/PROTOTYPE.md#1-raw-input-nest-pas-filtré-par-le-hook)) : Raw Input voit bien les appuis que le hook supprime. Lunar 1.8.9 lit ses boutons par les messages fenêtre : le blocage fonctionne. Minecraft 26.2 (GLFW 3.5) ne les lit pas ainsi quand le curseur est capturé : le blocage échoue en jeu. D'où le périmètre de la V1 : 1.7.10 et 1.8.9.
 
 ## Horloge
 
@@ -78,7 +78,7 @@ Après une sortie de veille de Windows (`PBT_APMRESUMEAUTOMATIC`), l'état du mo
 En mode « Minecraft uniquement », un hook d'événements `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, …, WINEVENT_OUTOFCONTEXT)` prévient de chaque changement de fenêtre au premier plan. À chaque changement :
 
 1. lecture du processus propriétaire (`javaw.exe`, `java.exe`, exécutables de clients connus) ;
-2. lecture de la classe de fenêtre (`LWJGL` pour 1.8.9, `GLFW30` pour les versions récentes, à confirmer client par client en T2) ;
+2. lecture de la classe de fenêtre : `LWJGL` (1.7.10, 1.8.9) est filtrée ; `GLFW30` (1.13 et plus) est reconnue mais signalée comme version non prise en charge, sans filtrage ;
 3. mise à jour d'un booléen atomique lu par le hook.
 
 Le hook ne fait donc aucun appel système pour savoir s'il est dans le jeu. La liste des processus et classes est un fichier de réglages, modifiable sans recompiler. Aucune injection, aucune lecture de la mémoire ou des fichiers du jeu.

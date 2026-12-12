@@ -69,7 +69,7 @@ Les tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-
 
 ## Compatibilité
 
-Matrice complète dans l'ADR : 1.8.9 vanilla et clients tiers, 1.21 vanilla et client tiers, Minecraft en administrateur, sur Windows 10 22H2 et Windows 11. Une case ne passe à « compatible » qu'après T1 ou T2 sur cette combinaison.
+Matrice complète dans l'ADR : 1.8.9 vanilla et clients tiers, 1.7.10, Minecraft en administrateur, sur Windows 10 22H2 et Windows 11. Les versions 1.13 et plus sont hors V1. Une case ne passe à « compatible » qu'après T1 ou T2 sur cette combinaison.
 
 ## Avant chaque release
 

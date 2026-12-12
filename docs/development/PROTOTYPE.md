@@ -2,7 +2,7 @@
 
 Étape 4 du PRD : vérifier sur une vraie machine que le moteur d'entrée prévu par l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) tient. Code : [prototype/input-probe](../../prototype/input-probe/README.md). Rien n'est noté réussi sans mesure.
 
-**Statut au 12 décembre 2026 : banc automatique passé ; en jeu, blocage et limite validés sur Lunar 1.8.9 ; R2 confirmé sur Minecraft 26.2** : en jeu, curseur capturé, les clics bloqués par le hook arrivent quand même. Décision attendue sur le périmètre de la V1. Restent la 1.8.9 vanilla, la 1.21, puis T5 à T9.
+**Statut au 12 décembre 2026 : banc automatique passé ; en jeu, blocage et limite validés sur Lunar 1.8.9 ; R2 confirmé sur Minecraft 26.2** : en jeu, curseur capturé, les clics bloqués par le hook arrivent quand même. Décision du 12 décembre 2026 : la V1 vise la 1.8.9 et la 1.7.10 ; les versions récentes sont hors V1 et ne sont plus testées. Restent la 1.8.9 vanilla, la 1.7.10, puis T5 à T9.
 
 ## Conditions de mesure
 
@@ -13,7 +13,7 @@
 | Build | Release, Rust 1.100.1, cible `x86_64-pc-windows-gnu`, `windows-sys` 0.59 |
 | Banc | Clics simulés par `wcl-bench` avec `SendInput`, marqués, envoyés vers sa propre fenêtre Win32 |
 | En jeu | Souris réelle, monde solo : Lunar Client en 1.8.9 (Java 17 fourni par Lunar, fenêtre `LWJGL`) ; Minecraft 26.2 vanilla (LWJGL 3.4.1 snapshot, GLFW 3.5.0, fenêtre `GLFW30`) |
-| Non couvert | 1.8.9 vanilla, 1.21, Lunar récent, autres versions de Windows |
+| Non couvert | 1.8.9 vanilla, 1.7.10, autres versions de Windows |
 
 Un clic simulé est marqué « injecté » par Windows, et une fenêtre Win32 n'est pas Minecraft : les mesures du banc valident le mécanisme, celles en jeu la compatibilité de la version testée.
 
@@ -22,8 +22,8 @@ Un clic simulé est marqué « injecté » par Windows, et une fenêtre Win32 n'
 | Question | Réponse mesurée | Reste à faire |
 | --- | --- | --- |
 | Détection des clics | Le hook voit chaque appui et chaque relâchement, simulés (100 000 sur 100 000) comme physiques (autant que Raw Input sur 5 sessions, 0 d'écart). | — |
-| Blocage réel | Oui. Fenêtre Win32 : un appui supprimé n'arrive jamais. **Lunar 1.8.9** : 292 appuis bloqués sur 292, ni coup, ni bloc cassé, ni objet pris. | 1.8.9 vanilla et versions récentes : T1, T2. |
-| Compatibilité Minecraft | Lunar 1.8.9 : blocage et limite fonctionnent. **26.2 : incompatible en jeu**, le blocage ne marche que dans les menus. Détection de la fenêtre correcte sur les deux. | 1.8.9 vanilla, 1.21, Lunar récent : T1, T2. Relâchement seul : T6. |
+| Blocage réel | Oui. Fenêtre Win32 : un appui supprimé n'arrive jamais. **Lunar 1.8.9** : 292 appuis bloqués sur 292, ni coup, ni bloc cassé, ni objet pris. | 1.8.9 vanilla et 1.7.10 : T1, T2. |
+| Compatibilité Minecraft | Lunar 1.8.9 : blocage et limite fonctionnent. **26.2 : incompatible en jeu**, le blocage ne marche que dans les menus. Détection de la fenêtre correcte sur les deux. | 1.8.9 vanilla et 1.7.10 : T1, T2. Relâchement seul : T6. Versions récentes hors V1. |
 | Performances | Temps dans le hook : p99 0,5 µs au banc, 1,2 µs en jeu au plus. En jeu : 0,1 à 0,5 % d'un cœur, 7,5 à 8,4 Mo. | Session de 10 min : T7. |
 | Raw Input | **Raw Input voit les appuis supprimés par le hook**, simulés comme physiques. Lunar 1.8.9 lit ses boutons par les messages fenêtre : le blocage y fonctionne. 26.2 les lit autrement quand le curseur est capturé : le blocage échoue. | Chaque version : T1, T2. |
 | Appui et relâchement | Les relâchements passent toujours : 100 000 sur 100 000, aucun bloqué. Après un appui bloqué, la fenêtre reçoit un relâchement seul. | Effet dans le jeu : T6. |
@@ -74,7 +74,7 @@ En mode « tout bloquer », le hook a supprimé les 197 appuis faits dans la fen
 
 Lecture : quand le curseur est capturé, 26.2 (GLFW 3.5.0) lit ses boutons par un chemin que le hook ne filtre pas, très probablement Raw Input, que le constat 1 montre intact. C'est une hypothèse : le mécanisme exact n'est pas prouvé, l'effet l'est.
 
-Conséquence, prévue par l'ADR pour R2 : sans driver, la V1 ne peut pas limiter cette version. Le périmètre de la V1 est à redécider.
+Conséquence, prévue par l'ADR pour R2 : sans driver, la V1 ne peut pas limiter cette version. Décision (12 décembre 2026) : la V1 vise la 1.8.9 et la 1.7.10, les joueurs de Wildya y jouant presque tous. Les fenêtres GLFW sont signalées comme non prises en charge.
 
 ### 6. Toolchain
 
@@ -176,7 +176,7 @@ Sessions courtes : ce n'est pas encore T7 (10 min de jeu continu).
 | 2 | Raw Input et vraie souris | `.\target\release\wcl-probe.exe --mode block-all --scope global --duration 15` | Le clic gauche ne marche plus pendant 15 s (le clavier oui). Clique 10 fois sur le bureau. | Hook : 10 bloqués. La ligne Raw Input dit si la vraie souris passe aussi à travers. |
 | 3 | **T1** · 1.8.9, go ou no-go | `.\target\release\wcl-probe.exe --mode block-all --duration 60` | Solo en 1.8.9 vanilla. Tape un bloc, un mob, ouvre l'inventaire. | Le bras ne bouge pas, rien n'est frappé ni cassé. Le clic redevient normal hors du jeu. Le résumé dit « reconnue comme Minecraft ». |
 | 4 | T1 · limite | `.\target\release\wcl-probe.exe --limit 10 --smooth off --duration 60` | Lunar en 1.8.9, mod CPS affiché, butterfly sur un mob. | Le compteur du jeu ne dépasse jamais 10. Le résumé donne le nombre d'appuis bloqués. |
-| 5 | **T2** · versions récentes | Mêmes commandes que 3 et 4 | 1.21 vanilla, une version 26.x, Lunar en version récente. | Même verdict. La liste « Fenêtres vues » donne la classe de chaque version. |
+| 5 | **T2** · 1.7.10 | Mêmes commandes que 3 et 4 | 1.7.10 vanilla, puis tout autre client 1.8.9 utilisé sur Wildya. | Même verdict. La liste « Fenêtres vues » doit montrer la classe `LWJGL`. |
 | 6 | T6 · relâchement seul | `.\target\release\wcl-probe.exe --limit 10 --right --duration 120` | Combat au butterfly, arc tendu puis relâché, glisser des objets dans l'inventaire. | Aucune action fantôme, aucun bouton qui reste enfoncé. |
 | 7 | T7 · endurance | `.\target\release\wcl-probe.exe --limit 18 --quiet --duration 600` | 10 min de jeu normal avec butterfly. | Processeur sous 1 %, mémoire sous 40 Mo, 0 réinstallation, 0 enregistrement perdu. |
 | 8 | T5 · jeu élevé | `.\target\release\wcl-probe.exe --mode block-all --duration 60` (non élevé) | Minecraft lancé en administrateur. | Note l'état « élevé », le nombre de réinstallations et l'écart Raw Input. |
@@ -195,7 +195,8 @@ T10 (clics par tick, comptés par le serveur) et la version stricte de T1 (coups
 | T1 · Lunar 1.8.9 | Réussi | 292 appuis bloqués sur 292, rien en jeu ; limite jamais dépassée |
 | T1 · 1.8.9 vanilla | Non testé | — |
 | T2 · 26.2 | Échoué | En jeu, les clics passent malgré le hook ; menus bloqués |
-| T2 · 1.21, Lunar récent | Non testé | — |
+| T2 · 1.7.10 | Non testé | — |
+| T2 · 1.21 et plus | Hors V1 | Non testé |
 | T3 · temps dans le hook | Réussi | p99 0,5 µs, max 82 µs, 0 au-delà de 1 ms |
 | T4 · hook lent | Constat | Fuite après 310 ms environ, pas de retrait observé |
 | T4 · chien de garde | Réussi (retrait simulé) | Réinstallé en 518 à 603 ms |
