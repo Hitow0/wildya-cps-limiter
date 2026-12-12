@@ -24,7 +24,9 @@ export function useHostNow(periodMs: number, paused = false): number {
     let last = 0;
     const loop = (ts: number) => {
       if (ts - last >= periodMs - 1) {
-        last = ts;
+        // L'échéance avance d'une période, sans se caler sur l'image : à 165 Hz, se caler
+        // donnait une image sur six, 27,5 rafraîchissements par seconde au lieu de 30.
+        last = ts - last > 2 * periodMs ? ts : last + periodMs;
         setNow(store.hostNow());
       }
       frame = requestAnimationFrame(loop);
