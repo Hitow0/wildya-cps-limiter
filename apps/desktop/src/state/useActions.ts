@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { useT } from '../i18n';
 import { isConfigError } from '../services/host';
-import type { ConfigPatch, Mode } from '../types/contract';
+import type { Config, ConfigPatch, Mode, Scope, Smoothing } from '../types/contract';
+import { DEFAULT_CONFIG } from './derive';
 import { useHostStore } from './HostContext';
 import { useToast } from './toast';
 
@@ -19,9 +20,38 @@ export function useActions() {
       }
     };
     const setConfig = (patch: ConfigPatch) => store.setConfig(patch).catch(fail);
+    /** Applique, puis confirme avec le réglage accepté par le Rust. */
+    const apply = (
+      patch: ConfigPatch,
+      confirm: (config: Config) => { title: string; sub: string },
+    ) =>
+      store
+        .setConfig(patch)
+        .then((config) => {
+          const m = confirm(config);
+          toast(m.title, m.sub);
+        })
+        .catch(fail);
+    const a = t.toast.applied;
+    const p = t.pages.limiter;
     return {
       setConfig,
-      setLimit: (limit: number) => setConfig({ limit: Math.max(1, Math.min(20, limit)) }),
+      setLimit: (limit: number) =>
+        apply({ limit: Math.max(1, Math.min(20, limit)) }, (c) => a.limit(c.limit)),
+      setSmoothing: (smoothing: Smoothing) =>
+        apply({ smoothing }, (c) => a.smoothing(p.smoothing[c.smoothing])),
+      setDebounce: (debounceMs: number) =>
+        apply({ debounceMs: Math.max(0, Math.min(10, debounceMs)) }, (c) =>
+          a.debounce(c.debounceMs),
+        ),
+      setScope: (scope: Scope) => apply({ scope }, (c) => a.scope(p.scope[c.scope])),
+      setButton: (button: 'left' | 'right', on: boolean) =>
+        apply(button === 'left' ? { leftButton: on } : { rightButton: on }, (c) =>
+          button === 'left'
+            ? a.button(p.scope.left, c.leftButton)
+            : a.button(p.scope.right, c.rightButton),
+        ),
+      restoreDefaults: () => apply({ ...DEFAULT_CONFIG }, () => a.defaults),
       setMode: (mode: Mode) =>
         store
           .setConfig({ mode })

@@ -209,6 +209,29 @@ export const fr = {
       title: 'Statistiques réinitialisées',
       sub: "Le moteur garde sa fenêtre d'1 s : pas de rafale possible.",
     },
+    applied: {
+      limit: (n: number) => ({
+        title: `Limite à ${String(n)} CPS`,
+        sub: 'Effet immédiat, même en pleine partie.',
+      }),
+      smoothing: (label: string) => ({
+        title: `Lissage : ${label}`,
+        sub: "S'applique à l'appui suivant.",
+      }),
+      debounce: (ms: number) =>
+        ms === 0
+          ? { title: 'Debounce désactivé', sub: "Aucun appui n'est ignoré pour sa proximité." }
+          : { title: `Debounce à ${String(ms)} ms`, sub: 'Les rebonds plus courts sont ignorés.' },
+      scope: (label: string) => ({ title: `Périmètre : ${label}`, sub: 'Effet immédiat.' }),
+      button: (label: string, on: boolean) => ({
+        title: `${label} ${on ? 'limité' : 'libre'}`,
+        sub: on ? 'Ses appuis passent par le limiteur.' : 'Ses appuis passent sans filtre.',
+      }),
+      defaults: {
+        title: 'Réglages par défaut rétablis',
+        sub: 'Smart · 18 CPS · lissage Standard · Minecraft uniquement.',
+      },
+    },
     refused: 'Réglage refusé',
     failed: "L'action a échoué",
   },
@@ -259,6 +282,81 @@ export const fr = {
     limiter: {
       title: 'Limiteur',
       subtitle: "Chaque réglage s'applique tout de suite, même en pleine partie.",
+      defaults: 'Réglages par défaut',
+      activation: {
+        title: 'Activation et mode',
+        recommended: 'Recommandé',
+        smartDesc: "Bloque les appuis au-delà de ta limite. Rien n'est retardé ni ajouté.",
+        noDebounceDesc: 'Aucun filtrage logiciel. Les statistiques restent visibles.',
+        warning:
+          'No Debounce ne filtre rien : au-delà de 20 CPS, le serveur peut te sanctionner. Repasse en Smart pour rester protégé.',
+      },
+      limit: {
+        recommended: (n: number) => `Valeur recommandée · ${String(n)}`,
+        margin: (m: number) =>
+          m > 0
+            ? `CPS max · marge de ${String(m)} sous le serveur`
+            : 'CPS max · aucune marge sous le serveur',
+        inactive: "Inactive en No Debounce : rien n'est filtré.",
+      },
+      smoothing: {
+        title: 'Lissage',
+        group: 'Lissage des rafales',
+        off: 'Désactivé',
+        standard: 'Standard',
+        strong: 'Fort',
+        offDesc:
+          "Seule la limite sur 1 s compte : une rafale passe d'un coup, puis plus rien jusqu'à la seconde suivante.",
+        standardDesc:
+          'Pensé pour les 20 ticks par seconde du jeu : un clic par tick autant que possible, sans long trou. Un peu moins de CPS transmis.',
+        strongDesc:
+          'Rythme plus régulier et plus de marge sous la limite, au prix de quelques ticks sans clic.',
+      },
+      debounce: {
+        title: 'Debounce',
+        range: 'Debounce, de 0 à 10 ms',
+        bounces: (n: number) =>
+          n === 0
+            ? 'aucun rebond ignoré sur 30 s'
+            : n === 1
+              ? '1 rebond ignoré sur 30 s'
+              : `${String(n)} rebonds ignorés sur 30 s`,
+        value: (ms: number) => `${String(ms)} ms`,
+        help: (ms: number) =>
+          ms === 0
+            ? "Désactivé : aucun appui n'est ignoré parce qu'il suit de près le précédent. Monte à 2–4 ms si ta souris double-clique toute seule."
+            : `Ignore un appui à moins de ${String(ms)} ms du précédent, souvent un rebond de la souris. Trop haut, il coupe aussi des appuis butterfly.`,
+      },
+      trial: {
+        title: "Zone d'essai",
+        aside: 'hors statistiques de session',
+        cta: 'Clique ici pour tester ta limite',
+        sub: 'Mêmes réglages que dans le jeu, sans lancer Minecraft.',
+        summary: (passed: number, blocked: number, limit: string) =>
+          `${String(passed)} transmis · ${String(blocked)} bloqués sur 3 s · ${limit}`,
+        limit: (n: number) => `limite ${String(n)}`,
+        unfiltered: 'sans filtre',
+        note: "Un appui bloqué n'est jamais retardé ni rejoué. Le relâchement passe toujours.",
+        failed: "La zone d'essai ne répond pas",
+      },
+      scope: {
+        title: 'Périmètre et boutons',
+        group: "Périmètre d'application",
+        minecraft: 'Minecraft uniquement',
+        global: 'Global',
+        globalDesc: 'Tes clics sont limités dans toutes les applications, sauf dans cette fenêtre.',
+        detected: (process: string, version: string | null) =>
+          `${process} · Minecraft${version ? ` ${version}` : ''}`,
+        detectedSub: 'Détecté au premier plan',
+        unsupported: (process: string) => `${process} · version non prise en charge`,
+        unsupportedSub: "Rien n'est filtré : la V1 prend en charge 1.7.10 et 1.8.9.",
+        absent: 'Minecraft non détecté au premier plan',
+        absentSub: "Le limiteur reconnaît ta partie dès qu'elle passe devant.",
+        left: 'Clic gauche',
+        leftDesc: 'Attaque · limité par défaut',
+        right: 'Clic droit',
+        rightDesc: 'Placement de blocs, ponts',
+      },
     },
   },
   settings: {
@@ -291,8 +389,8 @@ export const fr = {
 
 type Widen<T> = T extends string
   ? string
-  : T extends (...args: infer A) => string
-    ? (...args: A) => string
+  : T extends (...args: infer A) => infer R
+    ? (...args: A) => Widen<R>
     : { readonly [K in keyof T]: Widen<T[K]> };
 
 /** Forme d'un fichier de langue. */

@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from '../state/derive';
 import type { HostApi } from '../state/hostStore';
 import type {
   AppState,
@@ -5,19 +6,13 @@ import type {
   Config,
   ConfigPatch,
   HostMessage,
+  Reason,
   SessionTotals,
   Status,
+  TrialPress,
 } from '../types/contract';
 
-export const DEFAULT_CONFIG: Config = {
-  mode: 'smart',
-  limit: 18,
-  smoothing: 'standard',
-  debounceMs: 0,
-  scope: 'minecraft',
-  leftButton: true,
-  rightButton: false,
-};
+export { DEFAULT_CONFIG };
 
 export const NO_TOTALS: SessionTotals = {
   detected: 0,
@@ -94,6 +89,15 @@ export class FakeHost implements HostApi {
     this.calls.push(`setEnabled ${String(enabled)}`);
     this.status = status(enabled ? 'idle' : 'stopped');
     return Promise.resolve(this.status);
+  };
+
+  /** Fronts reçus par la zone d'essai, et la raison qu'elle rend pour un appui. */
+  trials: TrialPress[] = [];
+  trialReason: (press: TrialPress) => Reason = () => 'passed';
+
+  trialPress = (press: TrialPress): Promise<Reason | null> => {
+    this.trials.push(press);
+    return Promise.resolve(press.down ? this.trialReason(press) : null);
   };
 
   resetStats = (): Promise<SessionTotals> => {

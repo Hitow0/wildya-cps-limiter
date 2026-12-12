@@ -70,6 +70,8 @@ pub struct Foreground {
     pub version: Option<String>,
     /// `None` : jeton illisible, le plus souvent un processus élevé vu d'un processus non élevé.
     pub elevated: Option<bool>,
+    /// Vrai si c'est une fenêtre du limiteur lui-même.
+    pub own: bool,
 }
 
 impl Foreground {
@@ -79,6 +81,7 @@ impl Foreground {
         game: Game::None,
         version: None,
         elevated: Some(false),
+        own: false,
     };
 
     /// Vrai si Windows empêche le hook de voir les clics de cette fenêtre (UIPI) : fenêtre élevée,
@@ -140,6 +143,8 @@ static RULES: Mutex<Option<ScopeRules>> = Mutex::new(None);
 static FOREGROUND: Mutex<Foreground> = Mutex::new(Foreground::NONE);
 /// Vrai si le premier plan est un Minecraft pris en charge.
 static SUPPORTED: AtomicBool = AtomicBool::new(false);
+/// Vrai si le premier plan est une fenêtre du limiteur.
+static OWN: AtomicBool = AtomicBool::new(false);
 /// Vrai si Windows cache au hook les clics du premier plan (lu par le chien de garde).
 pub(crate) static OUT_OF_REACH: AtomicBool = AtomicBool::new(false);
 /// Incrémenté à chaque changement de premier plan.
@@ -156,8 +161,12 @@ pub(crate) fn foreground() -> Foreground {
 }
 
 /// Recalcule le booléen lu par le hook après un changement de périmètre ou de premier plan.
+///
+/// En périmètre global, la fenêtre du limiteur reste hors périmètre : ses boutons répondent
+/// toujours, et sa zone d'essai voit chaque appui, puisqu'elle a son propre moteur et ne doit
+/// pas compter dans la session.
 pub(crate) fn refresh_in_scope() {
-    let global = GLOBAL.load(Ordering::Relaxed);
+    let global = GLOBAL.load(Ordering::Relaxed) && !OWN.load(Ordering::Relaxed);
     IN_SCOPE.store(
         global || SUPPORTED.load(Ordering::Relaxed),
         Ordering::Relaxed,
@@ -228,12 +237,13 @@ fn read_window(hwnd: HWND, rules: &ScopeRules) -> Foreground {
         // SAFETY: `handle` a été ouvert ci-dessus.
         unsafe { CloseHandle(handle) };
     }
+    let own = pid == std::process::id();
     let game = game_of(&class, rules);
     // Titre lu seulement pour une fenêtre de jeu d'un autre processus : Windows le lit alors sans
     // envoyer de message, un jeu figé ne bloque pas ce thread. Sur une fenêtre de ce processus
     // (celle du limiteur, au premier plan au lancement), il enverrait WM_GETTEXT au thread
     // principal, qui peut attendre ce thread : interblocage.
-    let version = if game != Game::None && pid != std::process::id() {
+    let version = if game != Game::None && !own {
         version_in(&window_title(hwnd))
     } else {
         None
@@ -244,6 +254,7 @@ fn read_window(hwnd: HWND, rules: &ScopeRules) -> Foreground {
         process,
         class,
         elevated,
+        own,
     }
 }
 
@@ -258,6 +269,7 @@ fn evaluate(hwnd: HWND) {
         .unwrap_or_default();
     let window = read_window(hwnd, &rules);
     SUPPORTED.store(window.game == Game::Supported, Ordering::Relaxed);
+    OWN.store(window.own, Ordering::Relaxed);
     OUT_OF_REACH.store(
         window.out_of_reach(SELF_ELEVATED.load(Ordering::Relaxed)),
         Ordering::Relaxed,

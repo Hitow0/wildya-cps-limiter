@@ -1,5 +1,5 @@
 import { CardLabel } from '../../components/ui/Card';
-import { SwitchTrack } from '../../components/ui/Switch';
+import { PowerSwitch } from '../../components/PowerSwitch';
 import { useT } from '../../i18n';
 import { useHostSelect } from '../../state/HostContext';
 import { useActions } from '../../state/useActions';
@@ -8,13 +8,11 @@ import type { Mode } from '../../types/contract';
 /** Mode : interrupteur du limiteur, Smart ou No Debounce. */
 export function ModeCard() {
   const t = useT().dashboard.mode;
-  const engine = useHostSelect((v) => v.status.engine, 'stopped');
   const config = useHostSelect((v) => v.config, null);
   const actions = useActions();
   if (!config) {
     return null;
   }
-  const on = engine !== 'stopped';
   const nd = config.mode === 'noDebounce';
   const rows: { mode: Mode; label: string; hint: string }[] = [
     { mode: 'smart', label: t.smart, hint: t.smartHint(config.limit) },
@@ -27,21 +25,7 @@ export function ModeCard() {
     >
       <div className="flex items-center justify-between gap-2.5">
         <CardLabel>{t.title}</CardLabel>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={on}
-          aria-label={t.power}
-          onClick={() => void actions.setEnabled(!on)}
-          className="inline-flex cursor-pointer items-center gap-[9px] border-0 bg-transparent p-0"
-        >
-          <span
-            className={`text-[12.5px] leading-none font-semibold ${on ? 'text-tx' : 'text-mut'}`}
-          >
-            {on ? t.on : t.off}
-          </span>
-          <SwitchTrack on={on} />
-        </button>
+        <PowerSwitch />
       </div>
       <div role="radiogroup" aria-label={t.group} className="@container flex flex-col gap-1.5">
         {rows.map((r) => {

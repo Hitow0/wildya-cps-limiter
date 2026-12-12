@@ -83,6 +83,8 @@ En mode « Minecraft uniquement », un hook d'événements `SetWinEventHook(EVEN
 2. lecture du processus propriétaire (`javaw.exe` pour Lunar) et de son élévation, pour l'affichage et pour le cas d'un jeu lancé en administrateur ; pour une fenêtre de jeu, lecture du titre pour en tirer la version affichée (« Minecraft 1.8.9 », « Lunar Client 1.8.9 … ») — la version d'un launcher (« v2.15.1 ») est ignorée, et le titre d'une autre fenêtre n'est pas gardé. `GetWindowTextW` lit le titre d'une fenêtre d'un autre processus sans lui envoyer de message : un jeu figé ne bloque pas ce thread ;
 3. mise à jour d'un booléen atomique lu par le hook.
 
+En mode « Global », tout est filtré sauf les fenêtres du limiteur lui-même (processus courant) : ses boutons répondent toujours, et sa zone d'essai voit chaque appui. Elle les fait décider par sa propre instance du moteur, avec les mêmes réglages, sans rien compter dans la session. Ses instants viennent de la fenêtre (`event.timeStamp`, au dixième de milliseconde, après le passage par la file de messages) et non du hook : la zone d'essai montre le comportement des réglages, pas une mesure à la microseconde.
+
 Le jeu est reconnu par sa classe de fenêtre, pas par son exécutable : un client peut renommer son `javaw.exe`. Les classes reconnues sont passées au démarrage de l'entrée (`ScopeRules`) ; l'hôte pourra les lire dans un fichier de réglages pour en ajouter sans recompiler. Le hook ne fait aucun appel système pour savoir s'il est dans le jeu. Aucune injection, aucune lecture de la mémoire ou des fichiers du jeu.
 
 ## Budget de temps et chien de garde

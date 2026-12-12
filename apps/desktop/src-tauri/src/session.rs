@@ -41,20 +41,25 @@ pub fn input_settings(c: &Config) -> win_input::Settings {
     }
 }
 
+/// Raison affichée d'une décision du moteur ; `None` pour un relâchement.
+pub fn engine_reason(r: cps_engine::Reason) -> Option<Reason> {
+    Some(match r {
+        cps_engine::Reason::Passed => Reason::Passed,
+        cps_engine::Reason::Unfiltered => Reason::Unfiltered,
+        cps_engine::Reason::Limit => Reason::Limit,
+        cps_engine::Reason::SameTick => Reason::SameTick,
+        cps_engine::Reason::Burst => Reason::Burst,
+        cps_engine::Reason::Bounce => Reason::Bounce,
+        cps_engine::Reason::Released => return None,
+    })
+}
+
 /// Raison affichée d'un appui ; `None` pour un relâchement.
 fn reason_of(kind: Kind) -> Option<Reason> {
-    Some(match kind {
-        Kind::Injected => Reason::Injected,
-        Kind::Decided(r) => match r {
-            cps_engine::Reason::Passed => Reason::Passed,
-            cps_engine::Reason::Unfiltered => Reason::Unfiltered,
-            cps_engine::Reason::Limit => Reason::Limit,
-            cps_engine::Reason::SameTick => Reason::SameTick,
-            cps_engine::Reason::Burst => Reason::Burst,
-            cps_engine::Reason::Bounce => Reason::Bounce,
-            cps_engine::Reason::Released => return None,
-        },
-    })
+    match kind {
+        Kind::Injected => Some(Reason::Injected),
+        Kind::Decided(r) => engine_reason(r),
+    }
 }
 
 fn stats_outcome(reason: Reason) -> stats::Outcome {

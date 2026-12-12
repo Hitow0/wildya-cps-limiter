@@ -63,6 +63,7 @@ pub fn run() {
             commands::reset_stats,
             commands::subscribe_snapshots,
             commands::relaunch_elevated,
+            commands::trial_press,
         ])
         .setup(|app| {
             tray::create(app.handle())?;
