@@ -1,0 +1,8 @@
+# Toute modification est relue par le mainteneur.
+* @Hitow0
+
+# Zones sensibles : moteur d'entrée, CI et sécurité.
+/crates/ @Hitow0
+/.github/ @Hitow0
+/docs/security/ @Hitow0
+/SECURITY.md @Hitow0

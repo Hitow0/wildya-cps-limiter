@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    labels:
+      - type:ci
+  # Écosystèmes cargo et npm ajoutés avec le code (WCL-009 à WCL-011).

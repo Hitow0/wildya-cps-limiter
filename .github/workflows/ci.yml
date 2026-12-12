@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Markdown
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+        with:
+          globs: "**/*.md"
+
+      - name: Liens internes
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --no-progress "./**/*.md"
+          fail: true
+
+  # Jobs du code, ajoutés par WCL-037 quand le squelette existe (WCL-009 à WCL-011) :
+  #   frontend      npm ci, typecheck, lint, Vitest
+  #   rust-linux    cargo fmt --check, clippy, tests de cps-engine
+  #   rust-windows  clippy et tests du workspace
+  #   build-check   tauri build sans signature (WCL-038)
+  #   audit         cargo deny, npm audit (WCL-036)

@@ -1,0 +1,52 @@
+name: Bug
+description: Un comportement qui ne correspond pas à la documentation.
+title: "fix: "
+labels: ["type:bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Ce qui se passe
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Ce qui était attendu
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes pour reproduire
+      value: |
+        1.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version de l'application
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Version de Windows
+      placeholder: Windows 11 24H2
+    validations:
+      required: true
+  - type: input
+    id: minecraft
+    attributes:
+      label: Version et client Minecraft
+  - type: textarea
+    id: settings
+    attributes:
+      label: Réglages
+      description: Mode, limite, lissage, debounce, périmètre.
+  - type: textarea
+    id: logs
+    attributes:
+      label: Journal technique
+      render: text

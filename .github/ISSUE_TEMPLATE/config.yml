@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Faille de sécurité
+    url: https://github.com/Hitow0/wildya-cps-limiter/blob/main/SECURITY.md
+    about: Ne pas ouvrir d'issue. Suivre la procédure de signalement privé.

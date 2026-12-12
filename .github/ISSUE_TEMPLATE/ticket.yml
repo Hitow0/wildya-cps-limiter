@@ -1,0 +1,60 @@
+name: Ticket
+description: Tâche planifiée de la feuille de route (WCL-xxx).
+title: "WCL-0xx · "
+body:
+  - type: input
+    id: id
+    attributes:
+      label: Identifiant
+      placeholder: WCL-045
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+    validations:
+      required: true
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objectif
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Critères d'acceptation
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: input
+    id: deps
+    attributes:
+      label: Dépendances
+      placeholder: "#9, #11 ou Aucune"
+    validations:
+      required: true
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priorité
+      options:
+        - P0 · bloquant
+        - P1 · important
+        - P2 · souhaitable
+    validations:
+      required: true
+  - type: dropdown
+    id: estimate
+    attributes:
+      label: Estimation
+      options:
+        - XS · moins d'une demi-journée
+        - S · une journée
+        - M · deux à trois jours
+        - L · une semaine
+        - XL · plus d'une semaine, à découper
+    validations:
+      required: true
