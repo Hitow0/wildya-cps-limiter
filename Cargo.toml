@@ -3,7 +3,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/cps-engine", "crates/win-input"]
+members = ["crates/cps-engine", "crates/win-input", "apps/desktop/src-tauri"]
 exclude = ["prototype/input-probe"]
 
 [workspace.package]

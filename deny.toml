@@ -18,6 +18,9 @@ allow = [
   "BSD-2-Clause",
   "BSD-3-Clause",
   "ISC",
+  # Copyleft par fichier : utilisable dans une application fermée tant que ces fichiers ne sont pas
+  # modifiés. Vient de Tauri (cssparser, dom_query, dirs-sys), donc inévitable avec l'ADR-001.
+  "MPL-2.0",
   "Unicode-3.0",
   "Zlib",
 ]
@@ -29,6 +32,8 @@ ignore = true
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"
+# Les dépendances internes par chemin (crates du dépôt, non publiées) ne comptent pas.
+allow-wildcard-paths = true
 
 [sources]
 unknown-registry = "deny"

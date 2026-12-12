@@ -10,12 +10,14 @@
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tauri": "tauri"
   },
   "dependencies": {
     "@fontsource/inter": "5.3.1",
     "@fontsource/jetbrains-mono": "5.3.1",
     "@fontsource/unbounded": "5.3.1",
+    "@tauri-apps/api": "2.13.0",
     "lucide-react": "1.90.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -23,6 +25,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@tailwindcss/vite": "4.3.5",
+    "@tauri-apps/cli": "2.13.0",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
     "@types/react": "19.3.3",

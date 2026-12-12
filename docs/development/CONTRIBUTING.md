@@ -2,7 +2,7 @@
 
 Installation, environnement, commandes, tests et conventions. Les règles Git, de tickets et de revue sont dans le [CONTRIBUTING.md](../../CONTRIBUTING.md) à la racine.
 
-> **État actuel : espace de travail Rust (WCL-011) et interface React (WCL-010) en place.** L'hôte Tauri arrive avec WCL-009. Les commandes marquées « à venir » n'existent pas encore.
+> **État actuel : squelette complet (WCL-009 à WCL-011).** L'application se lance et se construit ; le moteur et les écrans arrivent avec les phases 2 et 3.
 
 ## Environnement
 
@@ -31,19 +31,19 @@ cd wildya-cps-limiter
 npm ci
 ```
 
-À venir (WCL-009) :
-
 ```powershell
 npm run tauri dev
 ```
+
+`cargo` doit être dans le `PATH` (`%USERPROFILE%\.cargo\bin`) : la CLI Tauri l'appelle.
 
 ## Commandes
 
 | Commande | Effet | Disponible |
 | --- | --- | --- |
 | `npx markdownlint-cli2 "**/*.md"` | Vérifie la documentation | Oui |
-| `npm run tauri dev` | Lance l'application en développement, rechargement à chaud de l'interface | À venir |
-| `npm run tauri build` | Construit l'installeur et l'archive portable (non signés en local) | À venir |
+| `npm run tauri dev` | Lance l'application en développement, rechargement à chaud de l'interface | Oui |
+| `npm run tauri build` | Construit l'application et l'installeur NSIS, non signés (`target/release/bundle/nsis`) | Oui |
 | `npm run dev` | Interface seule dans le navigateur, sur `http://127.0.0.1:1420` | Oui |
 | `npm run typecheck` | Vérifie les types TypeScript | Oui |
 | `npm run lint` | ESLint et Prettier | Oui |
