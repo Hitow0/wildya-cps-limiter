@@ -58,7 +58,7 @@ export const fr = {
       yourLimit: (limit: number) => `Ta limite · ${String(limit)}`,
       server: 'Limite serveur · 20',
       summary: (detected: number, passed: number, blocked: number, pill: string) =>
-        `${String(detected)} clics détectés sur la dernière seconde, ${String(passed)} transmis, ${String(blocked)} bloqués. ${pill}.`,
+        `Dernière seconde. Détectés : ${String(detected)}, transmis : ${String(passed)}, bloqués : ${String(blocked)}. ${pill}.`,
       note: {
         off: "Ta souris n'est ni observée ni filtrée. Active le limiteur pour retrouver la protection.",
         idle: 'Le filtrage démarre dès que Minecraft passe au premier plan.',
@@ -163,7 +163,22 @@ export const fr = {
     emptyIdle: "En attente de Minecraft : rien n'est filtré ni enregistré hors du jeu.",
     empty: 'Aucun clic sur cette période.',
     summary: (seconds: number, passed: number, blocked: number, ignored: number) =>
-      `Clics des ${String(seconds)} dernières secondes : ${String(passed)} transmis, ${String(blocked)} bloqués, ${String(ignored)} ignorés.`,
+      `Clics des ${String(seconds)} dernières secondes. Transmis : ${String(passed)}, bloqués : ${String(blocked)}, ignorés : ${String(ignored)}.`,
+  },
+  shortWhy: {
+    passed: (transmitted: number, limit: number) =>
+      `${String(transmitted)}/${String(limit)} sur 1 s`,
+    unfiltered: 'sans filtre',
+    limit: (limit: number) => `limite ${String(limit)} atteinte`,
+    bounce: (debounce: string) => `rebond < ${debounce} ms`,
+    sameTick: 'même tick',
+    burst: 'lissage',
+    injected: 'injecté',
+  },
+  tip: {
+    click: (id: string) => `Clic #${id}`,
+    gap: (ms: string) => `écart ${ms} ms`,
+    release: 'Relâchement : toujours transmis',
   },
   why: {
     passed: (transmitted: number, limit: number) =>
@@ -202,6 +217,44 @@ export const fr = {
     clicks: {
       title: 'Clics',
       subtitle: "Une barre = un appui physique. La pause fige l'affichage, pas le moteur.",
+      span: 'Durée affichée',
+      seconds: (s: number) => `${String(s)} s`,
+      pause: 'Pause',
+      resume: 'Reprendre',
+      reset: 'Réinitialiser',
+      kpi: {
+        detected: 'Détectés',
+        passed: 'Transmis',
+        blocked: 'Bloqués',
+        fluidity: 'Fluidité',
+        regularity: 'Régularité',
+        regularityHelp:
+          'Écart type des intervalles entre clics transmis rapprochés (moins de 300 ms), sur 10 s. Plus il est bas, plus ton rythme est régulier.',
+        peak: 'Pic session',
+        cps: (n: number) => `${String(n)} CPS`,
+        jitter: (ms: number) => `± ${String(ms)} ms`,
+      },
+      timeline: (span: string) => `Timeline détaillée · ${span}`,
+      paused: 'En pause · le moteur filtre toujours',
+      histogram: {
+        title: 'Clics par seconde · 30 s',
+        yourLimit: 'Ta limite',
+        server: 'Serveur',
+        summary: (peak: number, blockedSeconds: number) =>
+          `Clics par seconde sur 30 s. Transmis au plus en une seconde : ${String(peak)}. Secondes avec des appuis bloqués : ${String(blockedSeconds)}.`,
+        axis: ['−30 s', '−20 s', '−10 s', 'maintenant'],
+      },
+      journal: {
+        title: 'Journal',
+        filter: 'Filtre du journal',
+        all: 'Tous',
+        blocked: 'Bloqués',
+        state: 'État',
+        time: 'Heure',
+        gap: 'Écart',
+        reason: 'Raison',
+        empty: 'Aucun clic à afficher.',
+      },
     },
     limiter: {
       title: 'Limiteur',

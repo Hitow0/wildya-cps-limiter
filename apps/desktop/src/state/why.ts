@@ -38,3 +38,24 @@ export function whyOf(click: Click, t: Messages): string {
       return w.injected;
   }
 }
+
+/** Raison en quelques mots, pour le journal. */
+export function shortWhyOf(click: Click, t: Messages): string {
+  const w = t.shortWhy;
+  switch (click.reason) {
+    case 'passed':
+      return w.passed(click.transmitted, click.limit);
+    case 'unfiltered':
+      return w.unfiltered;
+    case 'limit':
+      return w.limit(click.limit);
+    case 'bounce':
+      return w.bounce(fmtMs(click.debounceMs));
+    case 'sameTick':
+      return w.sameTick;
+    case 'burst':
+      return w.burst;
+    case 'injected':
+      return w.injected;
+  }
+}
