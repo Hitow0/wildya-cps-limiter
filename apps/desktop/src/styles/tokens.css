@@ -1,0 +1,58 @@
+/* Jetons du design system (docs/design/DESIGN_SYSTEM.md). Seule source des couleurs de l'interface. */
+
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #070a12;
+  --deep: #05070d;
+  --side: #0a0e18;
+  --card: #0c111d;
+  --raise: #121a2b;
+  --line: #1a2438;
+  --line2: #26314d;
+  --ov: rgba(3, 5, 10, 0.66);
+  --tx: #f2f5ff;
+  --tx1: #d6ddf0;
+  --tx2: #a9b4cf;
+  --mut: #7c88a6;
+  --off: #3a4560;
+  --bt: #3d8bff;
+  --tipbg: #f2f5ff;
+  --tiptx: #0b1020;
+  --blue: #0068ff;
+  --blueh: #2a7bff;
+  --ok: #3d8bff;
+  --blk: #ff4d5e;
+  --blkt: #ff8a96;
+  --warn: #ff9a3d;
+  --mint: #2ee6a6;
+  --ign: #56627e;
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f4f6fb;
+  --deep: #e6ebf3;
+  --side: #ecf0f7;
+  --card: #ffffff;
+  --raise: #e9eef6;
+  --line: #dce3ef;
+  --line2: #c3cddf;
+  --ov: rgba(11, 16, 32, 0.36);
+  --tx: #0b1020;
+  --tx1: #1a2338;
+  --tx2: #3e4a66;
+  --mut: #56627e;
+  --off: #aab4c8;
+  --bt: #0052cc;
+  --tipbg: #0b1020;
+  --tiptx: #f2f5ff;
+  --blue: #0068ff;
+  --blueh: #2a7bff;
+  --ok: #2f7bf0;
+  --blk: #e23a4e;
+  --blkt: #c42235;
+  --warn: #f59e0b;
+  --mint: #0e7c57;
+  --ign: #9aa5bd;
+}

@@ -1,0 +1,19 @@
+{
+  "name": "wildya-cps-limiter",
+  "private": true,
+  "description": "Limiteur de CPS pour Wildya Network (Windows, Tauri 2). Les commandes délèguent à apps/desktop.",
+  "workspaces": [
+    "apps/desktop"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w apps/desktop",
+    "build": "npm run build -w apps/desktop",
+    "typecheck": "npm run typecheck -w apps/desktop",
+    "lint": "npm run lint -w apps/desktop",
+    "format": "npm run format -w apps/desktop",
+    "test": "npm run test -w apps/desktop"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}
