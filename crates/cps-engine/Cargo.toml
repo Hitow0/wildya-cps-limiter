@@ -10,5 +10,9 @@ repository.workspace = true
 
 [dependencies]
 
+[dev-dependencies]
+# Propriétés vérifiées sur des milliers de flux aléatoires (WCL-020). Tests seulement.
+proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+
 [lints]
 workspace = true

@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc e637ae024445025f9c193fb28a36181c11b805ae3f92cabbbfc2e9c3f7bf628d # shrinks to initial = Settings { mode: Smart, limit: 1, smoothing: Off, debounce_ms: 0.0 }, steps = [Settings(Settings { mode: Smart, limit: 2, smoothing: Standard, debounce_ms: 0.0 }), Press { gap: 0.0, button: Left }, Press { gap: 24.746404627330556, button: Left }]
