@@ -89,6 +89,65 @@ impl GameInfo {
     };
 }
 
+/// Ce que l'état du moteur lit sur l'entrée Windows démarrée.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Probe {
+    /// La dernière installation du hook a échoué.
+    pub hook_failed: bool,
+    /// Réinstallations du hook depuis le démarrage de l'entrée.
+    pub reinstalls: u32,
+}
+
+/// Cycle de vie du moteur (OVERVIEW.md) : décide l'état à partir de l'activation, de l'entrée
+/// et du jeu au premier plan. Retient seulement ce qu'il faut pour l'état dégradé.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Lifecycle {
+    reinstalls_seen: u32,
+    degraded_until: f64,
+}
+
+impl Default for Lifecycle {
+    fn default() -> Self {
+        Self {
+            reinstalls_seen: 0,
+            degraded_until: f64::NEG_INFINITY,
+        }
+    }
+}
+
+impl Lifecycle {
+    /// État à l'instant `t_ms`. `probe` est `None` si l'entrée n'a pas pu démarrer.
+    pub fn next(
+        &mut self,
+        enabled: bool,
+        probe: Option<Probe>,
+        scope: Scope,
+        game: MinecraftState,
+        t_ms: f64,
+    ) -> EngineState {
+        if !enabled {
+            return EngineState::Stopped;
+        }
+        let Some(probe) = probe else {
+            return EngineState::Error;
+        };
+        if probe.hook_failed {
+            return EngineState::Error;
+        }
+        if probe.reinstalls != self.reinstalls_seen {
+            self.reinstalls_seen = probe.reinstalls;
+            self.degraded_until = t_ms + DEGRADED_MS;
+        }
+        if t_ms < self.degraded_until {
+            return EngineState::Degraded;
+        }
+        if scope == Scope::Minecraft && game != MinecraftState::Detected {
+            return EngineState::Idle;
+        }
+        EngineState::Active
+    }
+}
+
 /// Appuis transformés en clics affichés, statistiques à jour.
 #[derive(Debug)]
 pub struct Session {
@@ -110,8 +169,7 @@ pub struct Session {
     dropped_before: u32,
     /// Compteur de l'entrée courante au moment de la dernière remise à zéro.
     dropped_offset: u32,
-    reinstalls_seen: u32,
-    degraded_until: f64,
+    lifecycle: Lifecycle,
     foreground_changes: u32,
     game: GameInfo,
 }
@@ -135,8 +193,7 @@ impl Session {
             injected_seen: false,
             dropped_before: 0,
             dropped_offset: 0,
-            reinstalls_seen: 0,
-            degraded_until: f64::NEG_INFINITY,
+            lifecycle: Lifecycle::default(),
             foreground_changes: u32::MAX,
             game: GameInfo::NONE,
         }
@@ -162,7 +219,7 @@ impl Session {
                 self.input = Some(input);
                 self.start_error = None;
                 self.dropped_offset = 0;
-                self.reinstalls_seen = 0;
+                self.lifecycle = Lifecycle::default();
                 self.foreground_changes = u32::MAX;
             }
             Err(err) => self.start_error = Some(err.to_string()),
@@ -334,27 +391,19 @@ impl Session {
 
     /// État du moteur d'après le cycle de vie d'OVERVIEW.md.
     pub fn engine_state(&mut self, enabled: bool, scope: Scope, t_ms: f64) -> EngineState {
-        if !enabled {
-            return EngineState::Stopped;
-        }
-        let Some(input) = &self.input else {
-            return EngineState::Error;
+        let probe = self.input.as_ref().map(|input| {
+            let health = input.health();
+            Probe {
+                hook_failed: health.hook_failed,
+                reinstalls: health.reinstalls,
+            }
+        });
+        let game = if enabled && probe.is_some() {
+            self.game().state
+        } else {
+            MinecraftState::NotDetected
         };
-        let health = input.health();
-        if health.hook_failed {
-            return EngineState::Error;
-        }
-        if health.reinstalls != self.reinstalls_seen {
-            self.reinstalls_seen = health.reinstalls;
-            self.degraded_until = t_ms + DEGRADED_MS;
-        }
-        if t_ms < self.degraded_until {
-            return EngineState::Degraded;
-        }
-        if scope == Scope::Minecraft && self.game().state != MinecraftState::Detected {
-            return EngineState::Idle;
-        }
-        EngineState::Active
+        self.lifecycle.next(enabled, probe, scope, game, t_ms)
     }
 
     /// Message de la dernière erreur de démarrage.
@@ -366,6 +415,65 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Chaque transition du diagramme d'OVERVIEW.md, sans hook réel.
+    #[test]
+    fn lifecycle_follows_the_diagram() {
+        let ok = Some(Probe {
+            hook_failed: false,
+            reinstalls: 0,
+        });
+        let mc = Scope::Minecraft;
+        let detected = MinecraftState::Detected;
+        let absent = MinecraftState::NotDetected;
+        let mut l = Lifecycle::default();
+        // Arrêté, quel que soit le reste.
+        assert_eq!(l.next(false, ok, mc, detected, 0.0), EngineState::Stopped);
+        // Démarrage refusé : erreur.
+        assert_eq!(l.next(true, None, mc, detected, 0.0), EngineState::Error);
+        // En service : actif avec le jeu au premier plan, en veille sans lui, actif en global.
+        assert_eq!(l.next(true, ok, mc, detected, 0.0), EngineState::Active);
+        assert_eq!(l.next(true, ok, mc, absent, 0.0), EngineState::Idle);
+        assert_eq!(
+            l.next(true, ok, mc, MinecraftState::Unsupported, 0.0),
+            EngineState::Idle
+        );
+        assert_eq!(
+            l.next(true, ok, Scope::Global, absent, 0.0),
+            EngineState::Active
+        );
+        // Hook réinstallé par le chien de garde : dégradé 2 s, même en veille, puis en service.
+        let restored = Some(Probe {
+            hook_failed: false,
+            reinstalls: 1,
+        });
+        assert_eq!(
+            l.next(true, restored, mc, absent, 100.0),
+            EngineState::Degraded
+        );
+        assert_eq!(
+            l.next(true, restored, mc, detected, 2099.0),
+            EngineState::Degraded
+        );
+        assert_eq!(
+            l.next(true, restored, mc, detected, 2100.0),
+            EngineState::Active
+        );
+        // Réinstallation impossible : erreur, avant tout le reste.
+        let failed = Some(Probe {
+            hook_failed: true,
+            reinstalls: 2,
+        });
+        assert_eq!(
+            l.next(true, failed, mc, detected, 3000.0),
+            EngineState::Error
+        );
+        // Arrêt : la souris est rendue, même depuis l'erreur.
+        assert_eq!(
+            l.next(false, failed, mc, detected, 3000.0),
+            EngineState::Stopped
+        );
+    }
 
     #[test]
     fn contract_settings_map_to_input_settings() {
