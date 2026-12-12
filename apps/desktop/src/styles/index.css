@@ -8,6 +8,7 @@
   --color-side: var(--side);
   --color-card: var(--card);
   --color-raise: var(--raise);
+  --color-hollow: var(--hollow);
   --color-line: var(--line);
   --color-line2: var(--line2);
   --color-ov: var(--ov);
@@ -16,15 +17,21 @@
   --color-tx2: var(--tx2);
   --color-mut: var(--mut);
   --color-off: var(--off);
+  --color-knob: var(--knob);
   --color-bt: var(--bt);
+  --color-btint: var(--btint);
   --color-tipbg: var(--tipbg);
   --color-tiptx: var(--tiptx);
+  --color-tipmut: var(--tipmut);
   --color-blue: var(--blue);
   --color-blueh: var(--blueh);
   --color-ok: var(--ok);
   --color-blk: var(--blk);
   --color-blkt: var(--blkt);
+  --color-blktint: var(--blktint);
   --color-warn: var(--warn);
+  --color-warnt: var(--warnt);
+  --color-warntint: var(--warntint);
   --color-mint: var(--mint);
   --color-ign: var(--ign);
 
@@ -37,6 +44,28 @@
   --radius-ctl: 10px;
   --radius-opt: 13px;
   --radius-card: 18px;
+
+  --shadow-modal: var(--sh);
+}
+
+@keyframes wy-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Hachures des barres bloquées : l'état reste lisible sans la couleur. */
+.wy-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.34) 0 2px,
+    transparent 2px 5px
+  );
 }
 
 @layer base {
@@ -44,6 +73,28 @@
   body,
   #root {
     height: 100%;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--bt);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line2);
+    border-radius: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  button,
+  select {
+    font-family: inherit;
   }
 
   body {

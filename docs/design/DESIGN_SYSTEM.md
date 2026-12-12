@@ -80,6 +80,21 @@ Adapté à une application de bureau :
 | `--mint` | `#0E7C57` | OK, fluidité, détecté |
 | `--ign` | `#9AA5BD` | Barre ignorée |
 
+### Jetons complémentaires
+
+Repris de la maquette, dans les deux thèmes.
+
+| Jeton | Sombre | Clair | Usage |
+| --- | --- | --- | --- |
+| `--hollow` | `#0A0E18` | `#F4F6FB` | Creux : timeline, sélecteurs segmentés, zone d'essai |
+| `--knob` | `#A9B4CF` | `#FFFFFF` | Bouton d'un interrupteur éteint |
+| `--btint` | `rgba(0,104,255,.14)` | `rgba(0,104,255,.10)` | Fond d'élément actif, pastille « Transmis » |
+| `--blktint` | `rgba(255,77,94,.12)` | `rgba(226,58,78,.10)` | Fond de pastille « Bloqué » |
+| `--warnt` | `#FFB36B` | `#B45309` | Texte d'alerte (No Debounce, en veille) |
+| `--warntint` | `rgba(255,154,61,.12)` | `rgba(245,158,11,.14)` | Fond de pastille d'alerte |
+| `--tipmut` | `#46506A` | `#A9B4CF` | Texte secondaire d'infobulle |
+| `--sh` | `0 40px 120px -20px rgba(0,0,0,.9)` | `0 30px 80px -24px rgba(11,16,32,.35)` | Ombre de la modale et des notifications |
+
 ## États visuels
 
 ### Les trois états d'un clic
