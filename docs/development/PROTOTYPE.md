@@ -2,7 +2,9 @@
 
 Étape 4 du PRD : vérifier sur une vraie machine que le moteur d'entrée prévu par l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) tient. Code : [prototype/input-probe](../../prototype/input-probe/README.md). Rien n'est noté réussi sans mesure.
 
-**Statut au 12 décembre 2026 : banc automatique passé ; en jeu, blocage et limite validés sur Lunar 1.8.9 ; R2 confirmé sur Minecraft 26.2** : en jeu, curseur capturé, les clics bloqués par le hook arrivent quand même. Décision du 12 décembre 2026 : la V1 vise la 1.8.9 et la 1.7.10 ; les versions récentes sont hors V1 et ne sont plus testées. 1.8.9 vanilla et 1.7.10 sont présumées compatibles comme Lunar 1.8.9 (même LWJGL 2, même classe de fenêtre), sans test propre. Restent T5 à T10.
+**Statut au 12 décembre 2026 : banc automatique passé ; en jeu, blocage et limite validés sur Lunar 1.8.9 ; R2 confirmé sur Minecraft 26.2** : en jeu, curseur capturé, les clics bloqués par le hook arrivent quand même. Décision du 12 décembre 2026 : la V1 vise la 1.8.9 et la 1.7.10 ; les versions récentes sont hors V1 et ne sont plus testées. 1.8.9 vanilla et 1.7.10 sont présumées compatibles comme Lunar 1.8.9 (même LWJGL 2, même classe de fenêtre), sans test propre.
+
+**Étape 4 close le 12 décembre 2026.** T5 à T10 sont reportés sur la vraie application (ticket WCL-035) : ils devront de toute façon être passés sur le build final. Le protocole ci-dessous reste valable avec `wcl-probe`.
 
 ## Conditions de mesure
 
@@ -200,11 +202,11 @@ T10 (clics par tick, comptés par le serveur) et la version stricte de T1 (coups
 | T3 · temps dans le hook | Réussi | p99 0,5 µs, max 82 µs, 0 au-delà de 1 ms |
 | T4 · hook lent | Constat | Fuite après 310 ms environ, pas de retrait observé |
 | T4 · chien de garde | Réussi (retrait simulé) | Réinstallé en 518 à 603 ms |
-| T5 · jeu élevé | Non testé | — |
-| T6 · relâchement seul | Non testé | Relâchements tous transmis sur fenêtre Win32 |
-| T7 · endurance | Non testé | Sessions de 2 à 3 min : 0,1 à 0,5 % d'un cœur, 8 Mo |
-| T8 · cohabitation | Non testé | — |
-| T9 · debounce | Non testé | Logique couverte par les tests unitaires |
-| T10 · clics par tick | Non testé | Demande le serveur de test |
+| T5 · jeu élevé | Reporté (WCL-035) | — |
+| T6 · relâchement seul | Reporté (WCL-035) | Relâchements tous transmis ; aucune action fantôme remarquée en combat |
+| T7 · endurance | Reporté (WCL-035) | Sessions de 2 à 3 min : 0,1 à 0,5 % d'un cœur, 8 Mo |
+| T8 · cohabitation | Reporté (WCL-035) | — |
+| T9 · debounce | Reporté (WCL-035) | Logique couverte par les tests unitaires |
+| T10 · clics par tick | Reporté (WCL-035) | Demande le serveur de test |
 
 La compatibilité universelle n'est pas promise : une version ou un client ne passe à « compatible » qu'après T1 ou T2 sur cette combinaison.

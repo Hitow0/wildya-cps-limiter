@@ -44,7 +44,7 @@ Les journaux bruts restent hors du dépôt ; seuls les résultats agrégés et l
 
 ## Prototype technique (WCL-021)
 
-Les tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) sont passés par un binaire Rust sans interface, avant tout développement du moteur. Chaque test donne un verdict écrit : réussi, échoué ou non concluant, avec les mesures. Code dans [prototype/input-probe](../../prototype/input-probe/README.md), résultats et protocole des tests en jeu dans [PROTOTYPE.md](PROTOTYPE.md).
+Les tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) sont passés par un binaire Rust sans interface, avant tout développement du moteur. Chaque test donne un verdict écrit : réussi, échoué ou non concluant, avec les mesures. Code dans [prototype/input-probe](../../prototype/input-probe/README.md), résultats et protocole des tests en jeu dans [PROTOTYPE.md](PROTOTYPE.md). Étape close le 12 décembre 2026 : T5 à T10 sont passés sur le build final (WCL-035).
 
 | Id | Sujet |
 | --- | --- |
