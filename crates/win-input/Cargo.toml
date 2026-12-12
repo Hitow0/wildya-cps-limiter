@@ -27,5 +27,13 @@ windows-sys = { workspace = true, features = [
   "Win32_UI_WindowsAndMessaging",
 ] }
 
+# Tests d'intégration : hook témoin, processus enfant suspendu puis planté, clics injectés.
+[target.'cfg(windows)'.dev-dependencies]
+windows-sys = { workspace = true, features = [
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_JobObjects",
+  "Win32_UI_Input_KeyboardAndMouse",
+] }
+
 [lints]
 workspace = true

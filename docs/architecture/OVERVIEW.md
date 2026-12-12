@@ -220,6 +220,7 @@ stateDiagram-v2
 - **Dégradé** : un bandeau et une notification préviennent le joueur pendant la réinstallation.
 - **Arrêt** : `UnhookWindowsHookEx`, puis fin du thread. Aucun bouton ne peut rester enfoncé : les relâchements n'ont jamais été bloqués.
 - Après une sortie de veille de Windows, l'état du moteur est remis à zéro (fenêtre vide).
+- **Plantage** : en release, un `panic` arrête le processus (`panic = "abort"`). Windows retire alors le hook avec le thread qui l'a installé : la souris n'attend plus rien de lui. Vérifié par `crates/win-input/tests/crash.rs`.
 
 ## Threads
 

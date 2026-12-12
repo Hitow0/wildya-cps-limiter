@@ -85,6 +85,13 @@ jobs:
       - name: Tests
         run: cargo test --locked --workspace
 
+      # Tests qui passent par la souris de la session (plantage simulé) : ignorés en local par
+      # défaut, obligatoires ici.
+      - name: Tests avec la souris de la session
+        env:
+          WCL_REQUIRE_INPUT: "1"
+        run: cargo test --locked -p win-input -- --ignored --nocapture
+
       # Les tests écrivent les types TypeScript du contrat (ts-rs) : ils doivent être à jour.
       - name: Types du contrat à jour
         shell: bash
