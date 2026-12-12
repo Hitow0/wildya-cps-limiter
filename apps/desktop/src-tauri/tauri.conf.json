@@ -14,6 +14,7 @@
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Wildya CPS Limiter",
         "width": 1240,
         "height": 800,
