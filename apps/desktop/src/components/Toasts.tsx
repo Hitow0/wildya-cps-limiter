@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { ToastContext, type ShowToast, type Toast, type ToastTone } from '../state/toast';
 
-/** Durée d'affichage d'une notification interne. */
-const TOAST_MS = 2800;
+/** Durée d'affichage d'une notification interne (design system : 4 s). */
+const TOAST_MS = 4000;
 
 /** Notifications internes : une à la fois, la plus récente remplace la précédente. */
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -32,37 +32,23 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 const TONE: Record<ToastTone, string> = {
+  ok: 'bg-mint',
   info: 'bg-bt',
   warn: 'bg-warn',
-  neutral: 'bg-knob',
+  neutral: 'bg-tx2',
 };
 
+/** Pastille de couleur, titre, détail : bas droite de la fenêtre. */
 function ToastView({ toast }: { toast: Toast }) {
   return (
     <div
       role="status"
-      className="absolute right-[22px] bottom-[22px] z-30 flex max-w-[420px] animate-[wy-in_.18s_ease-out] items-center gap-3 rounded-[14px] border border-line2 bg-raise px-4 py-3 shadow-modal"
+      className="absolute right-[22px] bottom-[22px] z-30 flex max-w-[420px] animate-[wy-in_.18s_ease-out] items-start gap-[11px] rounded-[12px] border border-line2 bg-raise px-3.5 py-3 shadow-modal"
     >
-      <span
-        className={`inline-flex size-6 flex-none items-center justify-center rounded-full text-[#06101F] ${TONE[toast.tone]}`}
-      >
-        <svg
-          width="13"
-          height="13"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          strokeLinecap="round"
-          aria-hidden="true"
-        >
-          <path d="M12 8v5" />
-          <path d="M12 17h.01" />
-        </svg>
-      </span>
-      <span className="flex flex-col gap-[3px]">
-        <b className="text-[14px] font-semibold text-tx">{toast.title}</b>
-        <span className="text-[12.5px] text-tx2">{toast.sub}</span>
+      <span aria-hidden className={`mt-[5px] size-2 flex-none rounded-full ${TONE[toast.tone]}`} />
+      <span className="flex flex-col gap-0.5">
+        <b className="text-[13.5px] leading-[1.3] font-semibold text-tx">{toast.title}</b>
+        {toast.sub && <span className="text-[12.5px] leading-[1.4] text-tx2">{toast.sub}</span>}
       </span>
     </div>
   );

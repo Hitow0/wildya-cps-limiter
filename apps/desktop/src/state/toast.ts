@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
 
-export type ToastTone = 'info' | 'warn' | 'neutral';
+export type ToastTone = 'ok' | 'info' | 'warn' | 'neutral';
 
 export interface Toast {
   title: string;

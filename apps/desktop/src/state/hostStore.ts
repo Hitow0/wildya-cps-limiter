@@ -42,6 +42,7 @@ export interface HostApi {
   setPreferences: (patch: PreferencesPatch) => Promise<Preferences>;
   getAbout: () => Promise<About>;
   openWebsite: () => Promise<undefined>;
+  relaunchElevated: () => Promise<undefined>;
   subscribe: (onMessage: (message: HostMessage) => void) => Promise<void>;
 }
 
@@ -181,6 +182,10 @@ export class HostStore {
       this.set({ ...this.view, preferences });
     }
     return preferences;
+  }
+
+  relaunchElevated(): Promise<undefined> {
+    return this.api.relaunchElevated();
   }
 
   getAbout(): Promise<About> {
