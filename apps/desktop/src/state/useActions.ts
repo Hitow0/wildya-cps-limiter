@@ -1,8 +1,15 @@
 import { useMemo } from 'react';
 import { useT } from '../i18n';
 import { isConfigError } from '../services/host';
-import type { Config, ConfigPatch, Mode, Scope, Smoothing } from '../types/contract';
-import { DEFAULT_CONFIG } from './derive';
+import type {
+  Config,
+  ConfigPatch,
+  Mode,
+  PreferencesPatch,
+  Scope,
+  Smoothing,
+} from '../types/contract';
+import { defaultConfig } from './derive';
 import { useHostStore } from './HostContext';
 import { useToast } from './toast';
 
@@ -51,7 +58,20 @@ export function useActions() {
             ? a.button(p.scope.left, c.leftButton)
             : a.button(p.scope.right, c.rightButton),
         ),
-      restoreDefaults: () => apply({ ...DEFAULT_CONFIG }, () => a.defaults),
+      restoreDefaults: () => {
+        const view = store.getView();
+        return view
+          ? apply(defaultConfig(view.preferences), (c) => a.defaults(c))
+          : Promise.resolve();
+      },
+      /** Préférences : chaque changement est confirmé, un refus de Windows est expliqué. */
+      setPreferences: (patch: PreferencesPatch, message: { title: string; sub: string }) =>
+        store
+          .setPreferences(patch)
+          .then(() => {
+            toast(message.title, message.sub);
+          })
+          .catch(fail),
       setMode: (mode: Mode) =>
         store
           .setConfig({ mode })

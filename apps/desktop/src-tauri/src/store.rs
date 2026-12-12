@@ -1,4 +1,5 @@
-//! Réglages enregistrés dans `%APPDATA%\Wildya\CPS Limiter\config.json`.
+//! Réglages enregistrés dans `%APPDATA%\Wildya\CPS Limiter` : `config.json` pour le limiteur,
+//! `preferences.json` pour l'application.
 //!
 //! Chargement champ par champ, avec la validation des commandes : une valeur invalide est
 //! remplacée par sa valeur par défaut, les autres sont gardées. Un fichier illisible est mis de
@@ -8,15 +9,38 @@
 
 use std::path::{Path, PathBuf};
 
+use serde::Serialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::contract::{Config, ConfigPatch};
+use crate::contract::{Config, ConfigError, ConfigPatch, Preferences, PreferencesPatch};
 
-const FILE: &str = "config.json";
-const CORRUPT: &str = "config.corrupt.json";
-const TEMP: &str = "config.json.tmp";
 /// Version du format, écrite dans le fichier.
 const VERSION: u64 = 1;
+
+/// Valeur enregistrée dans un fichier, chargée champ par champ avec sa propre validation.
+pub trait Stored: Default + Serialize + Sized {
+    type Patch: DeserializeOwned;
+    /// Nom du fichier ; la copie mise de côté et le fichier temporaire en dérivent.
+    const NAME: &'static str;
+    fn apply(&self, patch: &Self::Patch) -> Result<Self, ConfigError>;
+}
+
+impl Stored for Config {
+    type Patch = ConfigPatch;
+    const NAME: &'static str = "config";
+    fn apply(&self, patch: &ConfigPatch) -> Result<Self, ConfigError> {
+        Config::apply(self, patch)
+    }
+}
+
+impl Stored for Preferences {
+    type Patch = PreferencesPatch;
+    const NAME: &'static str = "preferences";
+    fn apply(&self, patch: &PreferencesPatch) -> Result<Self, ConfigError> {
+        Preferences::apply(self, patch)
+    }
+}
 
 /// Dossier des réglages : `%APPDATA%\Wildya\CPS Limiter`. `None` sans `APPDATA`.
 pub fn dir() -> Option<PathBuf> {
@@ -26,78 +50,81 @@ pub fn dir() -> Option<PathBuf> {
 
 /// Résultat du chargement.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Loaded {
-    pub config: Config,
+pub struct Loaded<T> {
+    pub value: T,
     /// Champs invalides ou inconnus, remplacés par leur valeur par défaut ou ignorés.
     pub rejected: Vec<String>,
     /// Le fichier était illisible et a été mis de côté.
     pub corrupt: bool,
 }
 
-/// Lit les réglages du dossier. Fichier absent : réglages par défaut, sans rien signaler.
-pub fn load(dir: &Path) -> Loaded {
+/// Lit une valeur du dossier. Fichier absent : valeur par défaut, sans rien signaler.
+pub fn load<T: Stored>(dir: &Path) -> Loaded<T> {
     let defaults = Loaded {
-        config: Config::default(),
+        value: T::default(),
         rejected: Vec::new(),
         corrupt: false,
     };
-    let path = dir.join(FILE);
+    let path = dir.join(format!("{}.json", T::NAME));
     let Ok(text) = std::fs::read_to_string(&path) else {
         return defaults;
     };
     let Ok(Value::Object(fields)) = serde_json::from_str::<Value>(&text) else {
-        let _ = std::fs::rename(&path, dir.join(CORRUPT));
+        let _ = std::fs::rename(&path, dir.join(format!("{}.corrupt.json", T::NAME)));
         return Loaded {
             corrupt: true,
             ..defaults
         };
     };
-    let (config, rejected) = from_fields(fields);
+    let (value, rejected) = from_fields::<T>(fields);
     Loaded {
-        config,
+        value,
         rejected,
         corrupt: false,
     }
 }
 
 /// Applique chaque champ seul sur les valeurs par défaut, avec la validation des commandes.
-fn from_fields(fields: Map<String, Value>) -> (Config, Vec<String>) {
-    let mut config = Config::default();
+fn from_fields<T: Stored>(fields: Map<String, Value>) -> (T, Vec<String>) {
+    let mut value = T::default();
     let mut rejected = Vec::new();
-    for (name, value) in fields {
+    for (name, field) in fields {
         if name == "version" {
             continue;
         }
-        let one = Value::Object(Map::from_iter([(name.clone(), value)]));
-        let applied = serde_json::from_value::<ConfigPatch>(one)
+        let one = Value::Object(Map::from_iter([(name.clone(), field)]));
+        let applied = serde_json::from_value::<T::Patch>(one)
             .ok()
-            .and_then(|patch| config.apply(&patch).ok());
+            .and_then(|patch| value.apply(&patch).ok());
         match applied {
-            Some(next) => config = next,
+            Some(next) => value = next,
             None => rejected.push(name),
         }
     }
     rejected.sort();
-    (config, rejected)
+    (value, rejected)
 }
 
-/// Enregistre les réglages, en créant le dossier au besoin.
-pub fn save(dir: &Path, config: &Config) -> std::io::Result<()> {
+/// Enregistre une valeur, en créant le dossier au besoin.
+pub fn save<T: Stored>(dir: &Path, value: &T) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
-    let mut value = serde_json::to_value(config)?;
-    if let Value::Object(fields) = &mut value {
+    let mut json = serde_json::to_value(value)?;
+    if let Value::Object(fields) = &mut json {
         fields.insert("version".to_owned(), Value::from(VERSION));
     }
-    let text = serde_json::to_string_pretty(&value)?;
-    let temp = dir.join(TEMP);
+    let text = serde_json::to_string_pretty(&json)?;
+    let temp = dir.join(format!("{}.json.tmp", T::NAME));
     std::fs::write(&temp, text)?;
-    std::fs::rename(&temp, dir.join(FILE))
+    std::fs::rename(&temp, dir.join(format!("{}.json", T::NAME)))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::contract::{Mode, Scope, Smoothing};
+
+    const FILE: &str = "config.json";
+    const CORRUPT: &str = "config.corrupt.json";
 
     /// Dossier temporaire propre à un test, effacé à la fin.
     struct TempDir(PathBuf);
@@ -120,8 +147,8 @@ mod tests {
     #[test]
     fn missing_file_gives_defaults() {
         let dir = TempDir::new("missing");
-        let loaded = load(&dir.0);
-        assert_eq!(loaded.config, Config::default());
+        let loaded = load::<Config>(&dir.0);
+        assert_eq!(loaded.value, Config::default());
         assert!(loaded.rejected.is_empty() && !loaded.corrupt);
     }
 
@@ -138,15 +165,15 @@ mod tests {
             right_button: true,
         };
         save(&dir.0, &config).unwrap();
-        assert!(!dir.0.join(TEMP).exists());
+        assert!(!dir.0.join("config.json.tmp").exists());
         let text = std::fs::read_to_string(dir.0.join(FILE)).unwrap();
         assert!(text.contains("\"version\": 1"), "{text}");
-        let loaded = load(&dir.0);
-        assert_eq!(loaded.config, config);
+        let loaded = load::<Config>(&dir.0);
+        assert_eq!(loaded.value, config);
         assert!(loaded.rejected.is_empty());
         // Une seconde sauvegarde remplace la première.
         save(&dir.0, &Config::default()).unwrap();
-        assert_eq!(load(&dir.0).config, Config::default());
+        assert_eq!(load::<Config>(&dir.0).value, Config::default());
     }
 
     #[test]
@@ -159,16 +186,40 @@ mod tests {
                 "smoothing": "off", "scope": 3, "leftButton": false, "colour": "red" }"#,
         )
         .unwrap();
-        let loaded = load(&dir.0);
+        let loaded = load::<Config>(&dir.0);
         let expected = Config {
             debounce_ms: 4,
             smoothing: Smoothing::Off,
             left_button: false,
             ..Config::default()
         };
-        assert_eq!(loaded.config, expected);
+        assert_eq!(loaded.value, expected);
         assert_eq!(loaded.rejected, ["colour", "limit", "mode", "scope"]);
         assert!(!loaded.corrupt);
+    }
+
+    #[test]
+    fn preferences_are_stored_apart() {
+        let dir = TempDir::new("preferences");
+        let prefs = Preferences {
+            close_to_tray: false,
+            default_limit: 16,
+            default_scope: Scope::Global,
+            ..Preferences::default()
+        };
+        save(&dir.0, &prefs).unwrap();
+        save(&dir.0, &Config::default()).unwrap();
+        assert_eq!(load::<Preferences>(&dir.0).value, prefs);
+        assert_eq!(load::<Config>(&dir.0).value, Config::default());
+        std::fs::write(
+            dir.0.join("preferences.json"),
+            r#"{ "defaultLimit": 0, "startMinimized": true }"#,
+        )
+        .unwrap();
+        let loaded = load::<Preferences>(&dir.0);
+        assert!(loaded.value.start_minimized);
+        assert_eq!(loaded.value.default_limit, 18);
+        assert_eq!(loaded.rejected, ["defaultLimit"]);
     }
 
     #[test]
@@ -177,9 +228,9 @@ mod tests {
         std::fs::create_dir_all(&dir.0).unwrap();
         for text in ["{ pas du json", "[1, 2]", ""] {
             std::fs::write(dir.0.join(FILE), text).unwrap();
-            let loaded = load(&dir.0);
+            let loaded = load::<Config>(&dir.0);
             assert!(loaded.corrupt, "{text:?}");
-            assert_eq!(loaded.config, Config::default());
+            assert_eq!(loaded.value, Config::default());
             assert!(!dir.0.join(FILE).exists());
             assert_eq!(std::fs::read_to_string(dir.0.join(CORRUPT)).unwrap(), text);
         }

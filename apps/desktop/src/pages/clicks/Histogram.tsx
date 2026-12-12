@@ -3,6 +3,7 @@ import { useT } from '../../i18n';
 import { useHostSelect } from '../../state/HostContext';
 import { SERVER_LIMIT } from '../../state/derive';
 import { perSecond } from '../../state/metrics';
+import { useDisplay } from '../../state/display';
 import { useHostNow } from '../../state/useHostNow';
 import type { Click } from '../../types/contract';
 
@@ -10,14 +11,9 @@ const MAX = 25;
 const NO_CLICKS: readonly Click[] = [];
 
 /** Clics transmis (plein) et bloqués (hachuré) par seconde, sur 30 s ; rafraîchi 4 fois par seconde. */
-export function Histogram({
-  paused,
-  showBlocked = true,
-}: {
-  paused: boolean;
-  showBlocked?: boolean;
-}) {
+export function Histogram({ paused }: { paused: boolean }) {
   const t = useT().pages.clicks.histogram;
+  const { showBlocked } = useDisplay();
   const clicks = useHostSelect((v) => v.clicks, NO_CLICKS);
   const limit = useHostSelect((v) => v.config.limit, 18);
   const nd = useHostSelect((v) => v.config.mode === 'noDebounce', false);

@@ -4,6 +4,7 @@ import { Segmented } from '../../components/ui/Segmented';
 import { useT } from '../../i18n';
 import { useHostSelect } from '../../state/HostContext';
 import { fmtClock, fmtMs } from '../../state/format';
+import { useDisplay } from '../../state/display';
 import { useHostNow } from '../../state/useHostNow';
 import { outcomeOf, shortWhyOf } from '../../state/why';
 import type { Click, Outcome } from '../../types/contract';
@@ -20,7 +21,10 @@ const BADGE: Record<Outcome, string> = {
 export function Journal({ paused }: { paused: boolean }) {
   const t = useT();
   const j = t.pages.clicks.journal;
-  const [filter, setFilter] = useState<'all' | 'blocked'>('all');
+  const [chosen, setFilter] = useState<'all' | 'blocked'>('all');
+  const { showBlocked } = useDisplay();
+  // Clics bloqués masqués dans les préférences : ni filtre, ni ligne bloquée.
+  const filter = showBlocked ? chosen : 'all';
   const clicks = useHostSelect((v) => v.clicks, NO_CLICKS);
   const origin = useHostSelect((v) => v.originEpochMs, 0);
   const now = useHostNow(250, paused);
@@ -30,7 +34,8 @@ export function Journal({ paused }: { paused: boolean }) {
     if (!c || c.tMs > now) {
       continue;
     }
-    if (filter === 'blocked' && outcomeOf(c) !== 'blocked') {
+    const blocked = outcomeOf(c) === 'blocked';
+    if ((filter === 'blocked' && !blocked) || (!showBlocked && blocked)) {
       continue;
     }
     rows.push(c);
@@ -47,16 +52,18 @@ export function Journal({ paused }: { paused: boolean }) {
     >
       <div className="flex items-center justify-between gap-3">
         <CardLabel>{j.title}</CardLabel>
-        <Segmented
-          label={j.filter}
-          size="sm"
-          value={filter}
-          onChange={setFilter}
-          options={[
-            { value: 'all', label: j.all },
-            { value: 'blocked', label: j.blocked },
-          ]}
-        />
+        {showBlocked && (
+          <Segmented
+            label={j.filter}
+            size="sm"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: j.all },
+              { value: 'blocked', label: j.blocked },
+            ]}
+          />
+        )}
       </div>
       <table className="w-full table-fixed border-collapse">
         <colgroup>

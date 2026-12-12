@@ -1,10 +1,13 @@
 import type {
+  About,
   AppState,
   Click,
   Config,
   ConfigPatch,
   Cps,
   HostMessage,
+  Preferences,
+  PreferencesPatch,
   Reason,
   SessionTotals,
   Status,
@@ -14,6 +17,7 @@ import type {
 /** Ce que l'interface sait de l'hôte, remplacé en bloc à chaque message. */
 export interface HostView {
   config: Config;
+  preferences: Preferences;
   status: Status;
   totals: SessionTotals;
   version: string;
@@ -35,6 +39,9 @@ export interface HostApi {
   setEnabled: (enabled: boolean) => Promise<Status>;
   resetStats: () => Promise<SessionTotals>;
   trialPress: (press: TrialPress) => Promise<Reason | null>;
+  setPreferences: (patch: PreferencesPatch) => Promise<Preferences>;
+  getAbout: () => Promise<About>;
+  openWebsite: () => Promise<undefined>;
   subscribe: (onMessage: (message: HostMessage) => void) => Promise<void>;
 }
 
@@ -93,6 +100,7 @@ export class HostStore {
     const state = await this.api.getState();
     this.set({
       config: state.config,
+      preferences: state.preferences,
       status: state.status,
       totals: state.totals,
       version: state.version,
@@ -161,6 +169,27 @@ export class HostStore {
       this.set({ ...this.view, totals, cps: NO_CPS, clicks: [] });
     }
     return totals;
+  }
+
+  async setPreferences(patch: PreferencesPatch): Promise<Preferences> {
+    const preferences = await this.api.setPreferences(patch);
+    if (this.view) {
+      this.set({ ...this.view, preferences });
+    }
+    return preferences;
+  }
+
+  getAbout(): Promise<About> {
+    return this.api.getAbout();
+  }
+
+  openWebsite(): Promise<undefined> {
+    return this.api.openWebsite();
+  }
+
+  /** Durée d'historique gardée ; l'excédent part au prochain instantané. */
+  setKeepMs(ms: number): void {
+    this.keepMs = ms;
   }
 
   private trialQueue: Promise<unknown> = Promise.resolve();

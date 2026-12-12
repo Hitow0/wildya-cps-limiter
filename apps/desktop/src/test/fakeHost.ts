@@ -1,11 +1,14 @@
 import { DEFAULT_CONFIG } from '../state/derive';
 import type { HostApi } from '../state/hostStore';
 import type {
+  About,
   AppState,
   Click,
   Config,
   ConfigPatch,
   HostMessage,
+  Preferences,
+  PreferencesPatch,
   Reason,
   SessionTotals,
   Status,
@@ -13,6 +16,16 @@ import type {
 } from '../types/contract';
 
 export { DEFAULT_CONFIG };
+
+export const DEFAULT_PREFERENCES: Preferences = {
+  autostart: false,
+  closeToTray: true,
+  startMinimized: false,
+  filterOnLaunch: true,
+  defaultMode: 'smart',
+  defaultLimit: 18,
+  defaultScope: 'minecraft',
+};
 
 export const NO_TOTALS: SessionTotals = {
   detected: 0,
@@ -62,6 +75,13 @@ export function click(
 /** Hôte factice : répond aux commandes et laisse le test pousser des messages. */
 export class FakeHost implements HostApi {
   config: Config = { ...DEFAULT_CONFIG };
+  preferences: Preferences = { ...DEFAULT_PREFERENCES };
+  about: About = {
+    version: '1.0.0',
+    build: '1.0.0+3f2a9c1 · Windows x64',
+    signature: 'unsigned',
+    signer: null,
+  };
   status: Status = status('idle');
   totals: SessionTotals = { ...NO_TOTALS };
   /** Instant hôte renvoyé par `getState`. */
@@ -72,6 +92,7 @@ export class FakeHost implements HostApi {
   getState = (): Promise<AppState> =>
     Promise.resolve({
       config: this.config,
+      preferences: this.preferences,
       status: this.status,
       totals: this.totals,
       version: '1.0.0',
@@ -89,6 +110,19 @@ export class FakeHost implements HostApi {
     this.calls.push(`setEnabled ${String(enabled)}`);
     this.status = status(enabled ? 'idle' : 'stopped');
     return Promise.resolve(this.status);
+  };
+
+  setPreferences = (patch: PreferencesPatch): Promise<Preferences> => {
+    this.calls.push(`setPreferences ${JSON.stringify(patch)}`);
+    this.preferences = { ...this.preferences, ...patch };
+    return Promise.resolve(this.preferences);
+  };
+
+  getAbout = (): Promise<About> => Promise.resolve(this.about);
+
+  openWebsite = (): Promise<undefined> => {
+    this.calls.push('openWebsite');
+    return Promise.resolve(undefined);
   };
 
   /** Fronts reçus par la zone d'essai, et la raison qu'elle rend pour un appui. */

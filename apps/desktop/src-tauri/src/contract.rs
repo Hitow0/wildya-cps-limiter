@@ -111,6 +111,121 @@ pub struct ConfigPatch {
     pub right_button: Option<bool>,
 }
 
+/// Préférences de l'application : onglets Général et Comportement des paramètres.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Preferences {
+    /// Lancement à l'ouverture de la session Windows (clé Run), dans la zone de notification.
+    /// Relu dans le registre à chaque lancement.
+    pub autostart: bool,
+    /// Fermer la fenêtre garde le limiteur actif dans la zone de notification ; sinon, il quitte.
+    pub close_to_tray: bool,
+    /// Lancement directement dans la zone de notification, sans fenêtre.
+    pub start_minimized: bool,
+    /// Le limiteur démarre activé ; sinon, désactivé.
+    pub filter_on_launch: bool,
+    /// Mode, limite et périmètre appliqués à chaque lancement et rétablis par « Réglages par
+    /// défaut » ; le lissage, le debounce et les boutons gardent leur dernière valeur.
+    pub default_mode: Mode,
+    pub default_limit: u8,
+    pub default_scope: Scope,
+}
+
+impl Default for Preferences {
+    fn default() -> Self {
+        Self {
+            autostart: false,
+            close_to_tray: true,
+            start_minimized: false,
+            filter_on_launch: true,
+            default_mode: Mode::Smart,
+            default_limit: DEFAULT_LIMIT,
+            default_scope: Scope::Minecraft,
+        }
+    }
+}
+
+/// Modification partielle des préférences : seuls les champs présents changent.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[ts(export)]
+pub struct PreferencesPatch {
+    #[ts(optional)]
+    pub autostart: Option<bool>,
+    #[ts(optional)]
+    pub close_to_tray: Option<bool>,
+    #[ts(optional)]
+    pub start_minimized: Option<bool>,
+    #[ts(optional)]
+    pub filter_on_launch: Option<bool>,
+    #[ts(optional)]
+    pub default_mode: Option<Mode>,
+    #[ts(optional)]
+    pub default_limit: Option<u8>,
+    #[ts(optional)]
+    pub default_scope: Option<Scope>,
+}
+
+impl Preferences {
+    /// Applique une modification, ou renvoie le premier champ refusé sans rien changer.
+    pub fn apply(&self, patch: &PreferencesPatch) -> Result<Preferences, ConfigError> {
+        let next = Preferences {
+            autostart: patch.autostart.unwrap_or(self.autostart),
+            close_to_tray: patch.close_to_tray.unwrap_or(self.close_to_tray),
+            start_minimized: patch.start_minimized.unwrap_or(self.start_minimized),
+            filter_on_launch: patch.filter_on_launch.unwrap_or(self.filter_on_launch),
+            default_mode: patch.default_mode.unwrap_or(self.default_mode),
+            default_limit: patch.default_limit.unwrap_or(self.default_limit),
+            default_scope: patch.default_scope.unwrap_or(self.default_scope),
+        };
+        if !(MIN_LIMIT..=MAX_LIMIT).contains(&next.default_limit) {
+            return Err(ConfigError::new(
+                "defaultLimit",
+                format!("La limite doit être comprise entre {MIN_LIMIT} et {MAX_LIMIT} CPS."),
+            ));
+        }
+        Ok(next)
+    }
+
+    /// Réglages d'un lancement : ceux enregistrés, avec le mode, la limite et le périmètre par
+    /// défaut.
+    pub fn launch_config(&self, saved: &Config) -> Config {
+        Config {
+            mode: self.default_mode,
+            limit: self.default_limit,
+            scope: self.default_scope,
+            ..*saved
+        }
+    }
+}
+
+/// État de la signature de l'exécutable, vérifiée par Windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum SignatureState {
+    /// Signature Authenticode valide.
+    Signed,
+    /// Aucune signature : build de développement.
+    Unsigned,
+    /// Signature présente mais refusée : fichier modifié ou certificat non reconnu.
+    Invalid,
+}
+
+/// Onglet À propos.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct About {
+    pub version: String,
+    /// Version, commit et plateforme.
+    pub build: String,
+    pub signature: SignatureState,
+    /// Nom du signataire, lu dans le certificat.
+    pub signer: Option<String>,
+}
+
 /// Réglage refusé : le champ fautif (nom côté TypeScript) et un message pour le joueur.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -121,7 +236,7 @@ pub struct ConfigError {
 }
 
 impl ConfigError {
-    fn new(field: &str, message: String) -> Self {
+    pub(crate) fn new(field: &str, message: String) -> Self {
         Self {
             field: field.to_owned(),
             message,
@@ -363,6 +478,7 @@ pub enum HostMessage {
 #[ts(export)]
 pub struct AppState {
     pub config: Config,
+    pub preferences: Preferences,
     pub status: Status,
     pub totals: SessionTotals,
     pub version: String,
