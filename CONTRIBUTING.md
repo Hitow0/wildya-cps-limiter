@@ -24,6 +24,8 @@ Exemple : `feature/WCL-016-sliding-window`.
 
 `main` et `develop` ne reçoivent que des pull requests : pas de push direct, pas de force push.
 
+> **Protection non appliquée par GitHub.** Sur un dépôt privé, GitHub Free n'autorise ni la protection de branche ni les rulesets (essai du 12 décembre 2026, réponse HTTP 403). Ces règles tiennent donc par discipline. Dès que le dépôt passe en public ou le compte en GitHub Pro, activer sur `main` et `develop` : pull request obligatoire, contrôles `docs` et `secrets` requis, conversations résolues, ni force push ni suppression.
+
 ## Commits
 
 [Conventional Commits](https://www.conventionalcommits.org/fr/v1.0.0/), en anglais, au présent :
