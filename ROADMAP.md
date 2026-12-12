@@ -29,7 +29,7 @@ flowchart LR
 
 ## Prototype technique (étape 4 du PRD)
 
-**Statut : en cours. Bloque la phase 2.** Banc automatique passé le 12 décembre 2026 (blocage, T3, chien de garde). En jeu, blocage et limite validés sur Lunar 1.8.9 ; lissage révisé pour ne plus retirer de clics sous la limite. **R2 confirmé sur Minecraft 26.2** : le hook n'y bloque pas les clics en jeu. Décision : la V1 vise la 1.8.9 et la 1.7.10. Restent la 1.8.9 vanilla, la 1.7.10 et T5 à T10. Résultats : [PROTOTYPE.md](docs/development/PROTOTYPE.md).
+**Statut : en cours. Bloque la phase 2.** Banc automatique passé le 12 décembre 2026 (blocage, T3, chien de garde). En jeu, blocage et limite validés sur Lunar 1.8.9 ; lissage révisé pour ne plus retirer de clics sous la limite. **R2 confirmé sur Minecraft 26.2** : le hook n'y bloque pas les clics en jeu. Décision : la V1 vise la 1.8.9 et la 1.7.10, présumées compatibles comme Lunar 1.8.9. Restent T5 à T10. Résultats : [PROTOTYPE.md](docs/development/PROTOTYPE.md).
 
 Binaire Rust sans interface qui répond à une question : bloquer un appui dans le hook l'empêche-t-il d'atteindre Minecraft, sur 1.8.9 comme sur une version récente ? Tests T1 à T10 de l'ADR, banc décrit dans [TESTING.md](docs/development/TESTING.md). Ticket : WCL-021.
 

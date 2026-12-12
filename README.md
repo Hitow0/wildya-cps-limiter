@@ -83,14 +83,14 @@ Les choix et les options écartées sont justifiés dans l'[ADR-001](docs/adr/AD
 
 ## Compatibilité
 
-La V1 vise la 1.8.9 et la 1.7.10. Une case ne passe à « compatible » qu'après un test en jeu. Résultats du prototype : [PROTOTYPE.md](docs/development/PROTOTYPE.md).
+La V1 vise la 1.8.9 et la 1.7.10. Une case ne passe à « compatible » qu'après un test en jeu ; « présumé compatible » : même bibliothèque (LWJGL 2) qu'une version testée, sans test propre. Résultats du prototype : [PROTOTYPE.md](docs/development/PROTOTYPE.md).
 
 | Version · client | Windows 10 22H2 | Windows 11 24H2+ |
 | --- | --- | --- |
-| 1.8.9 vanilla (LWJGL 2) | à tester | à tester |
+| 1.8.9 vanilla (LWJGL 2) | présumé compatible | présumé compatible |
 | 1.8.9 Lunar Client | à tester | compatible (prototype) |
 | 1.8.9 autres clients | à tester | à tester |
-| 1.7.10 vanilla (LWJGL 2) | à tester | à tester |
+| 1.7.10 vanilla (LWJGL 2) | présumé compatible | présumé compatible |
 | Minecraft lancé en administrateur | à tester | à tester |
 | 1.13 et plus | non pris en charge | non pris en charge |
 

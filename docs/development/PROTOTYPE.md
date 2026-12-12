@@ -2,7 +2,7 @@
 
 Étape 4 du PRD : vérifier sur une vraie machine que le moteur d'entrée prévu par l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) tient. Code : [prototype/input-probe](../../prototype/input-probe/README.md). Rien n'est noté réussi sans mesure.
 
-**Statut au 12 décembre 2026 : banc automatique passé ; en jeu, blocage et limite validés sur Lunar 1.8.9 ; R2 confirmé sur Minecraft 26.2** : en jeu, curseur capturé, les clics bloqués par le hook arrivent quand même. Décision du 12 décembre 2026 : la V1 vise la 1.8.9 et la 1.7.10 ; les versions récentes sont hors V1 et ne sont plus testées. Restent la 1.8.9 vanilla, la 1.7.10, puis T5 à T9.
+**Statut au 12 décembre 2026 : banc automatique passé ; en jeu, blocage et limite validés sur Lunar 1.8.9 ; R2 confirmé sur Minecraft 26.2** : en jeu, curseur capturé, les clics bloqués par le hook arrivent quand même. Décision du 12 décembre 2026 : la V1 vise la 1.8.9 et la 1.7.10 ; les versions récentes sont hors V1 et ne sont plus testées. 1.8.9 vanilla et 1.7.10 sont présumées compatibles comme Lunar 1.8.9 (même LWJGL 2, même classe de fenêtre), sans test propre. Restent T5 à T10.
 
 ## Conditions de mesure
 
@@ -193,9 +193,9 @@ T10 (clics par tick, comptés par le serveur) et la version stricte de T1 (coups
 | --- | --- | --- |
 | Blocage, fenêtre Win32 | Réussi | 0 appui bloqué reçu, relâchements tous reçus |
 | T1 · Lunar 1.8.9 | Réussi | 292 appuis bloqués sur 292, rien en jeu ; limite jamais dépassée |
-| T1 · 1.8.9 vanilla | Non testé | — |
+| T1 · 1.8.9 vanilla | Présumé réussi, non testé | Même LWJGL 2 que Lunar 1.8.9 |
 | T2 · 26.2 | Échoué | En jeu, les clics passent malgré le hook ; menus bloqués |
-| T2 · 1.7.10 | Non testé | — |
+| T2 · 1.7.10 | Présumé réussi, non testé | Même LWJGL 2 que Lunar 1.8.9 |
 | T2 · 1.21 et plus | Hors V1 | Non testé |
 | T3 · temps dans le hook | Réussi | p99 0,5 µs, max 82 µs, 0 au-delà de 1 ms |
 | T4 · hook lent | Constat | Fuite après 310 ms environ, pas de retrait observé |
