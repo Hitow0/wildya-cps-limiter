@@ -16,6 +16,7 @@ repository = "https://github.com/Hitow0/wildya-cps-limiter"
 
 [workspace.dependencies]
 cps-engine = { path = "crates/cps-engine" }
+win-input = { path = "crates/win-input" }
 windows-sys = "0.61"
 
 [workspace.lints.rust]

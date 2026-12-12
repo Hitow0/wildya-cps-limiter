@@ -1,11 +1,13 @@
 //! État de l'hôte : réglages, statut, totaux et abonnés aux instantanés.
 //!
 //! Les verrous de ce module ne sont jamais pris par le thread du hook : les réglages lui
-//! parviendront par valeurs atomiques (WCL-031), les décisions par la file SPSC.
+//! parviennent par valeurs atomiques, les décisions reviennent par la file SPSC de `win-input`.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
+
+use crate::session::Session;
 
 use tauri::ipc::Channel;
 
@@ -24,8 +26,7 @@ pub struct Host {
     config: Mutex<Config>,
     enabled: AtomicBool,
     status: Mutex<Status>,
-    totals: Mutex<SessionTotals>,
-    session_start: Mutex<Instant>,
+    session: Mutex<Session>,
     subscribers: Mutex<Vec<Channel<HostMessage>>>,
     last_sent_cps: Mutex<Option<Cps>>,
 }
@@ -48,13 +49,12 @@ impl Host {
             // Le limiteur démarre actif (réglage « Filtrage au lancement », WCL-028).
             enabled: AtomicBool::new(true),
             status: Mutex::new(Status {
-                engine: EngineState::Active,
+                engine: EngineState::Starting,
                 minecraft: MinecraftState::NotDetected,
                 elevated,
                 injected_clicks_seen: false,
             }),
-            totals: Mutex::new(SessionTotals::default()),
-            session_start: Mutex::new(Instant::now()),
+            session: Mutex::new(Session::new()),
             subscribers: Mutex::new(Vec::new()),
             last_sent_cps: Mutex::new(None),
         }
@@ -64,7 +64,7 @@ impl Host {
         AppState {
             config: *lock(&self.config),
             status: lock(&self.status).clone(),
-            totals: *lock(&self.totals),
+            totals: lock(&self.session).totals(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
         }
     }
@@ -74,25 +74,59 @@ impl Host {
         let mut config = lock(&self.config);
         let next = config.apply(patch)?;
         *config = next;
+        drop(config);
+        lock(&self.session).apply(&next);
+        self.refresh_status();
         Ok(next)
     }
 
-    /// Active ou coupe le limiteur. Le hook sera installé ou retiré ici à partir de WCL-031.
+    /// Active le limiteur (installe le hook) ou le coupe (retire le hook : la souris n'est plus
+    /// filtrée du tout).
     pub fn set_enabled(&self, enabled: bool) -> Status {
         self.enabled.store(enabled, Ordering::Release);
-        let engine = if enabled {
-            EngineState::Active
-        } else {
-            EngineState::Stopped
-        };
-        self.update_status(|s| s.engine = engine)
+        {
+            let mut session = lock(&self.session);
+            if enabled {
+                let config = *lock(&self.config);
+                session.start(&config);
+                if let Some(err) = session.start_error() {
+                    eprintln!("limiteur non démarré : {err}");
+                }
+            } else {
+                session.stop();
+            }
+        }
+        self.refresh_status()
     }
 
-    /// Remet les totaux à zéro. La fenêtre d'une seconde du moteur n'est pas touchée.
+    /// Arrêt de l'application : retire le hook.
+    pub fn shutdown(&self) {
+        lock(&self.session).stop();
+    }
+
+    /// Remet les totaux et les CPS affichés à zéro. La fenêtre d'une seconde du moteur n'est pas
+    /// touchée : la limite reste tenue.
     pub fn reset_stats(&self) -> SessionTotals {
-        let mut totals = lock(&self.totals);
-        *totals = SessionTotals::default();
-        *totals
+        let mut session = lock(&self.session);
+        session.reset_stats();
+        session.totals()
+    }
+
+    /// Recalcule l'état du moteur, Minecraft et les clics injectés, et le pousse s'il a changé.
+    fn refresh_status(&self) -> Status {
+        let enabled = self.enabled.load(Ordering::Acquire);
+        let scope = lock(&self.config).scope;
+        let (engine, minecraft, injected) = {
+            let mut session = lock(&self.session);
+            let now = session.now_ms();
+            let engine = session.engine_state(enabled, scope, now);
+            (engine, session.minecraft(), session.injected_seen())
+        };
+        self.update_status(|s| {
+            s.engine = engine;
+            s.minecraft = minecraft;
+            s.injected_clicks_seen = injected;
+        })
     }
 
     /// Ajoute un abonné ; il reçoit tout de suite le statut, puis les instantanés.
@@ -119,23 +153,28 @@ impl Host {
         after
     }
 
-    /// Construit l'instantané courant. Les appuis viendront du thread de statistiques (WCL-031).
+    /// Vide la file du hook et construit l'instantané courant.
     fn snapshot(&self) -> Snapshot {
-        let t_ms = lock(&self.session_start).elapsed().as_secs_f64() * 1000.0;
+        let mut session = lock(&self.session);
+        let clicks = session.collect();
+        let t_ms = session.now_ms();
         Snapshot {
             t_ms,
-            cps: Cps::default(),
-            clicks: Vec::new(),
-            totals: *lock(&self.totals),
+            cps: session.cps(t_ms),
+            clicks,
+            totals: session.totals(),
         }
     }
 
-    /// Un tour de la boucle d'instantanés : envoie si quelque chose a changé.
+    /// Un tour de la boucle d'instantanés : vide la file du hook (même sans abonné, pour que les
+    /// statistiques et les totaux restent justes), met le statut à jour, envoie si quelque chose a
+    /// changé.
     pub fn pump_once(&self) {
+        let snap = self.snapshot();
+        self.refresh_status();
         if lock(&self.subscribers).is_empty() {
             return;
         }
-        let snap = self.snapshot();
         let mut last = lock(&self.last_sent_cps);
         if snap.clicks.is_empty() && *last == Some(snap.cps) {
             return;
@@ -262,10 +301,28 @@ mod tests {
     }
 
     #[test]
-    fn enable_and_reset() {
+    fn enable_installs_the_hook_and_disable_removes_it() {
         let host = Host::new(false);
+        assert_eq!(host.state().status.engine, EngineState::Starting);
         assert_eq!(host.set_enabled(false).engine, EngineState::Stopped);
-        assert_eq!(host.set_enabled(true).engine, EngineState::Active);
+        // Périmètre Minecraft sans jeu au premier plan : en veille ; avec le jeu : actif.
+        let engine = host.set_enabled(true).engine;
+        assert!(
+            matches!(engine, EngineState::Idle | EngineState::Active),
+            "{engine:?}"
+        );
+        // Périmètre global : actif partout.
+        host.set_config(&ConfigPatch {
+            scope: Some(crate::contract::Scope::Global),
+            ..ConfigPatch::default()
+        })
+        .unwrap();
+        assert_eq!(host.state().status.engine, EngineState::Active);
+        host.pump_once();
         assert_eq!(host.reset_stats(), SessionTotals::default());
+        assert_eq!(host.set_enabled(false).engine, EngineState::Stopped);
+        // Redémarrage après arrêt : le hook se réinstalle.
+        assert_eq!(host.set_enabled(true).engine, EngineState::Active);
+        host.shutdown();
     }
 }
