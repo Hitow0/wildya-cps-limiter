@@ -1,0 +1,14 @@
+{
+  // Règles Markdown vérifiées en CI (job « docs »).
+  "config": {
+    "default": true,
+    // Les paragraphes ne sont pas coupés à 80 colonnes : plus lisible en diff.
+    "MD013": false,
+    // Le README centre le logo et le titre en HTML.
+    "MD033": { "allowed_elements": ["p", "img", "h1", "br", "b", "picture", "source"] },
+    "MD041": false,
+    // Titres identiques autorisés sous des parents différents (D1, D2… dans les docs).
+    "MD024": { "siblings_only": true }
+  },
+  "ignores": ["node_modules/**", "target/**", "dist/**"]
+}

@@ -1,0 +1,37 @@
+# Rust
+/target/
+**/target/
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+*.tsbuildinfo
+
+# Tauri
+apps/desktop/src-tauri/gen/
+
+# Journaux et mesures locales du prototype (jamais commités)
+*.log
+bench-results/
+
+# Éditeurs et systèmes
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Secrets : rien de tout cela ne doit entrer dans Git (voir docs/security/SECURITY.md)
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
+*.snk
+*.minisign.key
+tauri-signing*.key
