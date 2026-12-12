@@ -60,6 +60,8 @@ sequenceDiagram
 
 Minecraft lit ses boutons de souris à partir des messages fenêtre (`WM_*BUTTON*`) via LWJGL 2 (1.8.9) ou GLFW (versions récentes). Si une version les lisait par Raw Input, supprimer l'événement dans le hook ne l'empêcherait pas d'atteindre le jeu. Tests T1 et T2 : un serveur local compte les coups reçus pendant que le limiteur bloque.
 
+Mesuré par le prototype ([PROTOTYPE.md](../development/PROTOTYPE.md#1-raw-input-nest-pas-filtré-par-le-hook)) : Raw Input voit bien les appuis que le hook supprime, sur des clics simulés. Le risque est donc réel pour tout jeu qui lirait ses boutons par Raw Input.
+
 ## Horloge
 
 | Source | Résolution | Usage |
@@ -84,6 +86,8 @@ Le hook ne fait donc aucun appel système pour savoir s'il est dans le jeu. La l
 ## Budget de temps et chien de garde
 
 Windows retire sans prévenir un hook dont le callback dépasse `LowLevelHooksTimeout` (au plus 1 s depuis Windows 10 1709). La souris n'est alors plus filtrée (risque R1).
+
+Mesuré par le prototype sur Windows 11 26H2 ([PROTOTYPE.md](../development/PROTOTYPE.md#2-un-callback-trop-lent-laisse-passer-lappui)) : Windows n'attend le callback qu'environ 310 ms, puis livre l'événement quelle que soit la décision ; le hook n'a pas été retiré en 30 callbacks lents. Le premier effet d'un hook lent est donc une fuite d'appuis. Le thread du hook tourne en priorité haute, et chaque appel de plus de 200 ms est compté comme décision possiblement ignorée.
 
 - **Budget** : 50 µs par appel, cible p99 sous 1 ms mesurée en T3. Décision en temps constant, tampons préalloués, aucune allocation, aucun verrou, aucune E/S.
 - **Chien de garde** : une fenêtre message-only reçoit les appuis en Raw Input (`RIDEV_INPUTSINK`), en lecture seule. Si Raw Input voit des appuis et que le hook n'en voit plus depuis 500 ms, le hook est réinstallé, le moteur passe en état dégradé le temps de la réinstallation, et le joueur est prévenu (bandeau et notification). Test T4.

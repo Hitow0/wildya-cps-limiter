@@ -29,7 +29,7 @@ flowchart LR
 
 ## Prototype technique (étape 4 du PRD)
 
-**Statut : à faire. Bloque la phase 2.**
+**Statut : en cours. Bloque la phase 2.** Banc automatique passé le 12 décembre 2026 (blocage, T3, chien de garde) ; tests dans Minecraft à faire. Résultats : [PROTOTYPE.md](docs/development/PROTOTYPE.md).
 
 Binaire Rust sans interface qui répond à une question : bloquer un appui dans le hook l'empêche-t-il d'atteindre Minecraft, sur 1.8.9 comme sur une version récente ? Tests T1 à T10 de l'ADR, banc décrit dans [TESTING.md](docs/development/TESTING.md). Ticket : WCL-021.
 

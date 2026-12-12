@@ -10,3 +10,4 @@ Toutes les évolutions notables sont consignées ici. Format : [Keep a Changelog
 - Règles Git, modèles d'issues et de pull request, CODEOWNERS.
 - CI initiale : vérification de la documentation (Markdown, liens) et recherche de secrets.
 - Tickets WCL-001 à WCL-044 et feuille de route.
+- Prototype du moteur d'entrée (WCL-021) : sonde `wcl-probe`, banc `wcl-bench`, CI du prototype, premiers résultats mesurés.

@@ -134,6 +134,7 @@ Pas en V1.
 | Sécurité et confidentialité | [docs/security/SECURITY.md](docs/security/SECURITY.md) |
 | Développement | [docs/development/CONTRIBUTING.md](docs/development/CONTRIBUTING.md) |
 | Tests | [docs/development/TESTING.md](docs/development/TESTING.md) |
+| Prototype technique, résultats | [docs/development/PROTOTYPE.md](docs/development/PROTOTYPE.md) |
 | Livraison | [docs/deployment/RELEASE.md](docs/deployment/RELEASE.md) |
 | Dépannage | [docs/troubleshooting/TROUBLESHOOTING.md](docs/troubleshooting/TROUBLESHOOTING.md) |
 | Règles Git et tickets | [CONTRIBUTING.md](CONTRIBUTING.md) |
