@@ -48,13 +48,15 @@ sequenceDiagram
     Eng-->>Hook: Block(raison)
     Hook-->>Win: Valeur non nulle, événement supprimé
   end
-  Hook->>Ring: Décision horodatée (quelques octets, sans allocation)
+  Hook->>Ring: Décision horodatée et son contexte (quelques octets, sans allocation)
   Souris->>Win: Relâchement gauche
   Win->>Hook: WM_LBUTTONUP
   Hook->>Eng: on_release(t)
   Hook->>Win: CallNextHookEx (toujours)
   Win->>Jeu: WM_LBUTTONUP
 ```
+
+Le contexte enregistré avec chaque décision sert à l'expliquer à l'écran sans la recalculer : appuis transmis par le bouton sur la seconde, limite et debounce en vigueur, et l'écart qui a causé le blocage (depuis le front précédent pour un rebond, depuis le dernier transmis pour un même tick). Ce sont des entiers lus dans l'état du moteur au moment de la décision : l'interface montre exactement ce que le moteur a vu, même si le réglage a changé depuis.
 
 ### Hypothèse à prouver (risque R2)
 
@@ -78,7 +80,7 @@ Après une sortie de veille de Windows (`PBT_APMRESUMEAUTOMATIC` ou `PBT_APMRESU
 En mode « Minecraft uniquement », un hook d'événements `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, …, WINEVENT_OUTOFCONTEXT)` prévient de chaque changement de fenêtre au premier plan. À chaque changement :
 
 1. lecture de la classe de fenêtre : `LWJGL` (1.7.10, 1.8.9) est filtrée ; `GLFW30` (1.13 et plus) est reconnue mais signalée comme version non prise en charge, sans filtrage ;
-2. lecture du processus propriétaire (`javaw.exe` pour Lunar) et de son élévation, pour l'affichage et pour le cas d'un jeu lancé en administrateur ;
+2. lecture du processus propriétaire (`javaw.exe` pour Lunar) et de son élévation, pour l'affichage et pour le cas d'un jeu lancé en administrateur ; pour une fenêtre de jeu, lecture du titre pour en tirer la version affichée (« Minecraft 1.8.9 », « Lunar Client 1.8.9 … ») — la version d'un launcher (« v2.15.1 ») est ignorée, et le titre d'une autre fenêtre n'est pas gardé. `GetWindowTextW` lit le titre d'une fenêtre d'un autre processus sans lui envoyer de message : un jeu figé ne bloque pas ce thread ;
 3. mise à jour d'un booléen atomique lu par le hook.
 
 Le jeu est reconnu par sa classe de fenêtre, pas par son exécutable : un client peut renommer son `javaw.exe`. Les classes reconnues sont passées au démarrage de l'entrée (`ScopeRules`) ; l'hôte pourra les lire dans un fichier de réglages pour en ajouter sans recompiler. Le hook ne fait aucun appel système pour savoir s'il est dans le jeu. Aucune injection, aucune lecture de la mémoire ou des fichiers du jeu.

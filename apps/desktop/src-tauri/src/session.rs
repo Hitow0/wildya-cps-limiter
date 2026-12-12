@@ -3,6 +3,8 @@
 //! Lu par le thread d'instantanés, jamais par le thread du hook : les décisions arrivent par la
 //! file SPSC de `win-input`, vidée à chaque instantané.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use cps_engine::{Stats, stats};
 use win_input::{Game, Input, Kind, Record, ScopeRules, clock};
 
@@ -63,6 +65,22 @@ fn stats_outcome(reason: Reason) -> stats::Outcome {
     }
 }
 
+/// Ce que l'hôte montre du jeu au premier plan.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameInfo {
+    pub state: MinecraftState,
+    pub process: Option<String>,
+    pub version: Option<String>,
+}
+
+impl GameInfo {
+    const NONE: GameInfo = GameInfo {
+        state: MinecraftState::NotDetected,
+        process: None,
+        version: None,
+    };
+}
+
 /// Appuis transformés en clics affichés, statistiques à jour.
 #[derive(Debug)]
 pub struct Session {
@@ -70,6 +88,12 @@ pub struct Session {
     start_error: Option<String>,
     /// Origine des instants affichés, en millisecondes QPC.
     origin_ms: f64,
+    /// Heure Unix de cette origine, en millisecondes.
+    origin_epoch_ms: f64,
+    /// Début de la session affichée (lancement ou remise à zéro), en millisecondes de session.
+    started_ms: f64,
+    /// Numéro du dernier appui transmis à l'interface.
+    last_id: u32,
     stats: Stats,
     last_press: [Option<f64>; 2],
     records: Vec<Record>,
@@ -81,15 +105,22 @@ pub struct Session {
     reinstalls_seen: u32,
     degraded_until: f64,
     foreground_changes: u32,
-    minecraft: MinecraftState,
+    game: GameInfo,
 }
 
 impl Session {
     pub fn new() -> Self {
+        let origin_ms = clock::to_ms(clock::now_ticks());
+        let origin_epoch_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_secs_f64() * 1000.0);
         Self {
             input: None,
             start_error: None,
-            origin_ms: clock::to_ms(clock::now_ticks()),
+            origin_ms,
+            origin_epoch_ms,
+            started_ms: 0.0,
+            last_id: 0,
             stats: Stats::new(),
             last_press: [None; 2],
             records: Vec::with_capacity(1024),
@@ -99,8 +130,13 @@ impl Session {
             reinstalls_seen: 0,
             degraded_until: f64::NEG_INFINITY,
             foreground_changes: u32::MAX,
-            minecraft: MinecraftState::NotDetected,
+            game: GameInfo::NONE,
         }
+    }
+
+    /// Heure Unix de l'instant 0 de la session, en millisecondes.
+    pub fn origin_epoch_ms(&self) -> f64 {
+        self.origin_epoch_ms
     }
 
     /// Instant courant, en millisecondes depuis le début de la session.
@@ -138,7 +174,7 @@ impl Session {
             self.dropped_offset = 0;
             input.stop();
         }
-        self.minecraft = MinecraftState::NotDetected;
+        self.game = GameInfo::NONE;
         self.foreground_changes = u32::MAX;
     }
 
@@ -157,6 +193,8 @@ impl Session {
             input.drain(&mut discard);
         }
         self.stats.reset();
+        self.started_ms = self.now_ms();
+        self.last_id = 0;
         self.injected_seen = false;
         self.dropped_before = 0;
         self.dropped_offset = self
@@ -193,11 +231,18 @@ impl Session {
                 gap
             };
             self.stats.record(t_ms, stats_outcome(reason));
+            self.last_id = self.last_id.wrapping_add(1);
+            let d = record.detail;
             clicks.push(Click {
+                id: self.last_id,
                 t_ms,
                 button,
                 reason,
                 gap_ms,
+                transmitted: d.transmitted,
+                limit: d.limit,
+                debounce_ms: f64::from(d.debounce_us) / 1000.0,
+                cause_ms: d.cause_us.map(|us| f64::from(us) / 1000.0),
             });
         }
         clicks
@@ -239,6 +284,7 @@ impl Session {
             dropped_records: self
                 .dropped_before
                 .saturating_add(dropped_now.saturating_sub(self.dropped_offset)),
+            started_ms: self.started_ms,
         }
     }
 
@@ -246,20 +292,28 @@ impl Session {
         self.injected_seen
     }
 
-    /// Ce que l'entrée sait du premier plan.
-    pub fn minecraft(&mut self) -> MinecraftState {
+    /// Ce que l'entrée sait du jeu au premier plan, relu seulement quand le premier plan change.
+    pub fn game(&mut self) -> &GameInfo {
         if let Some(input) = &self.input {
             let changes = input.foreground_changes();
             if changes != self.foreground_changes {
                 self.foreground_changes = changes;
-                self.minecraft = match input.foreground().game {
-                    Game::None => MinecraftState::NotDetected,
-                    Game::Supported => MinecraftState::Detected,
-                    Game::Unsupported => MinecraftState::Unsupported,
+                let fg = input.foreground();
+                self.game = match fg.game {
+                    Game::None => GameInfo::NONE,
+                    game => GameInfo {
+                        state: if game == Game::Supported {
+                            MinecraftState::Detected
+                        } else {
+                            MinecraftState::Unsupported
+                        },
+                        process: (!fg.process.is_empty()).then_some(fg.process),
+                        version: fg.version,
+                    },
                 };
             }
         }
-        self.minecraft
+        &self.game
     }
 
     /// État du moteur d'après le cycle de vie d'OVERVIEW.md.
@@ -281,7 +335,7 @@ impl Session {
         if t_ms < self.degraded_until {
             return EngineState::Degraded;
         }
-        if scope == Scope::Minecraft && self.minecraft() != MinecraftState::Detected {
+        if scope == Scope::Minecraft && self.game().state != MinecraftState::Detected {
             return EngineState::Idle;
         }
         EngineState::Active

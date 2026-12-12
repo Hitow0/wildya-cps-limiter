@@ -6,4 +6,12 @@ import type { Status } from "./Status";
 /**
  * Tout ce que l'interface doit savoir à l'ouverture (`get_state`).
  */
-export type AppState = { config: Config, status: Status, totals: SessionTotals, version: string, };
+export type AppState = { config: Config, status: Status, totals: SessionTotals, version: string, 
+/**
+ * Instant de la lecture, en millisecondes de session.
+ */
+tMs: number, 
+/**
+ * Heure Unix (ms) de l'instant 0 de la session : pour afficher l'heure d'un appui.
+ */
+originEpochMs: number, };

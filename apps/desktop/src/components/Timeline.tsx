@@ -1,0 +1,209 @@
+import { useMemo, useState, type MouseEvent } from 'react';
+import { useT } from '../i18n';
+import { useHostSelect, useHostStore } from '../state/HostContext';
+import { isWatching } from '../state/derive';
+import { fmtClock } from '../state/format';
+import { useHostNow } from '../state/useHostNow';
+import { outcomeOf, whyOf } from '../state/why';
+import type { Click, Outcome } from '../types/contract';
+
+const COLOR: Record<Outcome, string> = {
+  passed: 'bg-ok',
+  blocked: 'bg-blk wy-hatch',
+  ignored: 'bg-ign',
+};
+const HEIGHT: Record<'dash' | 'big', Record<Outcome, number>> = {
+  dash: { passed: 70, blocked: 44, ignored: 26 },
+  big: { passed: 126, blocked: 78, ignored: 46 },
+};
+const NO_CLICKS: readonly Click[] = [];
+
+/** Légende des trois états d'un clic. */
+export function TimelineLegend() {
+  const t = useT().timeline;
+  const item = (cls: string, label: string) => (
+    <span className="inline-flex items-center gap-1.5">
+      <span className={`size-2.5 rounded-[2px] ${cls}`} aria-hidden="true" />
+      {label}
+    </span>
+  );
+  return (
+    <span className="inline-flex items-center gap-4 text-[12px] text-tx2">
+      {item('bg-ok', t.passed)}
+      {item('bg-blk wy-hatch', t.blocked)}
+      {item('bg-ign', t.ignoredLegend)}
+    </span>
+  );
+}
+
+/**
+ * Une barre par appui physique sur les `windowMs` dernières millisecondes, qui défile à 30 images
+ * par seconde. Survolée, elle se fige et montre la raison de l'appui le plus proche.
+ */
+export function Timeline({
+  windowMs,
+  size = 'dash',
+  showBlocked = true,
+  paused = false,
+}: {
+  windowMs: number;
+  size?: 'dash' | 'big';
+  showBlocked?: boolean;
+  /** Fige l'affichage (bouton Pause de la page Clics) ; le moteur continue. */
+  paused?: boolean;
+}) {
+  const t = useT();
+  const store = useHostStore();
+  const clicks = useHostSelect((v) => v.clicks, NO_CLICKS);
+  const status = useHostSelect((v) => v.status, null);
+  const origin = useHostSelect((v) => v.originEpochMs, 0);
+  const [hover, setHover] = useState<{ frozenAt: number; id: number | null } | null>(null);
+  const live = useHostNow(33, paused || hover !== null);
+  const now = hover?.frozenAt ?? live;
+  const heights = HEIGHT[size];
+  const barWidth = windowMs <= 10_000 ? 3 : 2;
+
+  const visible = useMemo(() => {
+    const out: { click: Click; x: number; outcome: Outcome }[] = [];
+    for (let i = clicks.length - 1; i >= 0; i -= 1) {
+      const c = clicks[i];
+      if (!c || c.tMs > now) {
+        continue;
+      }
+      if (c.tMs < now - windowMs) {
+        break;
+      }
+      const outcome = outcomeOf(c);
+      if (outcome === 'blocked' && !showBlocked) {
+        continue;
+      }
+      out.push({ click: c, x: (1 - (now - c.tMs) / windowMs) * 100, outcome });
+    }
+    return out;
+  }, [clicks, now, windowMs, showBlocked]);
+
+  const ticks: number[] = [];
+  for (let sec = Math.ceil((now - windowMs) / 1000); sec * 1000 <= now; sec += 1) {
+    ticks.push((1 - (now - sec * 1000) / windowMs) * 100);
+  }
+
+  const counts = { passed: 0, blocked: 0, ignored: 0 };
+  for (const v of visible) {
+    counts[v.outcome] += 1;
+  }
+
+  const onMove = (e: MouseEvent<HTMLDivElement>) => {
+    const frozenAt = hover?.frozenAt ?? store.hostNow();
+    const r = e.currentTarget.getBoundingClientRect();
+    const at = frozenAt - (1 - (e.clientX - r.left) / r.width) * windowMs;
+    let best: number | null = null;
+    let bestGap = windowMs * 0.02;
+    for (const v of visible) {
+      const gap = Math.abs(v.click.tMs - at);
+      if (gap < bestGap) {
+        bestGap = gap;
+        best = v.click.id;
+      }
+    }
+    if (!hover || hover.id !== best) {
+      setHover({ frozenAt, id: best });
+    }
+  };
+
+  const hovered = hover?.id == null ? undefined : visible.find((v) => v.click.id === hover.id);
+  const empty = !status
+    ? ''
+    : status.engine === 'stopped'
+      ? t.timeline.emptyOff
+      : !isWatching(status)
+        ? t.timeline.emptyIdle
+        : t.timeline.empty;
+  const label: Record<Outcome, string> = {
+    passed: t.timeline.passed,
+    blocked: t.timeline.blocked,
+    ignored: t.timeline.ignored,
+  };
+
+  return (
+    <div
+      role="img"
+      aria-label={t.timeline.summary(
+        Math.round(windowMs / 1000),
+        counts.passed,
+        counts.blocked,
+        counts.ignored,
+      )}
+      onMouseEnter={() => {
+        setHover({ frozenAt: store.hostNow(), id: null });
+      }}
+      onMouseMove={onMove}
+      onMouseLeave={() => {
+        setHover(null);
+      }}
+      className={`relative overflow-hidden rounded-[12px] border border-line bg-hollow ${size === 'big' ? 'h-[156px]' : 'h-24'}`}
+    >
+      {ticks.map((x) => (
+        <span
+          key={x.toFixed(3)}
+          className="absolute inset-y-0 w-px bg-line"
+          style={{ left: `${x.toFixed(3)}%` }}
+        />
+      ))}
+      {visible.map(({ click, x, outcome }) => {
+        const on = hovered?.click.id === click.id;
+        return (
+          <span
+            key={click.id}
+            className={`absolute bottom-2 -ml-px rounded-[2px] ${COLOR[outcome]}`}
+            style={{
+              left: `${x.toFixed(3)}%`,
+              width: on ? barWidth + 2 : barWidth,
+              height: heights[outcome],
+              opacity: hovered && !on ? 0.35 : 1,
+            }}
+          />
+        );
+      })}
+      {visible.length === 0 && (
+        <span className="absolute inset-0 flex items-center justify-center text-[13px] text-mut">
+          {empty}
+        </span>
+      )}
+      {hovered && (
+        <span
+          className="pointer-events-none absolute top-1.5 z-[3] flex w-[270px] -translate-x-1/2 flex-col gap-[5px] rounded-tip bg-tipbg px-3 py-[9px] text-tiptx shadow-[0_12px_30px_-12px_rgba(0,0,0,.6)]"
+          style={{ left: `${Math.min(84, Math.max(16, hovered.x)).toFixed(2)}%` }}
+        >
+          <span className="flex items-center gap-[7px] text-[13px] leading-none font-bold">
+            <span className={`size-2 rounded-[2px] ${COLOR[hovered.outcome]}`} />
+            {label[hovered.outcome]}
+            <span className="ml-auto font-mono text-[11px] leading-none font-medium text-tipmut">
+              {fmtClock(origin + hovered.click.tMs)}
+            </span>
+          </span>
+          <span className="text-[12px] leading-[1.4]">{whyOf(hovered.click, t)}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+/** Graduation sous une timeline : de −N s à « maintenant ». */
+export function TimelineAxis({ windowMs, marks = 4 }: { windowMs: number; marks?: number }) {
+  const t = useT().timeline;
+  const labels: string[] = [];
+  for (let i = 0; i < marks; i += 1) {
+    const sec = Math.round((windowMs / 1000) * (1 - i / (marks - 1)));
+    labels.push(i === marks - 1 ? t.now : t.ago(sec));
+  }
+  return (
+    <div
+      className="flex justify-between font-mono text-[11px] leading-none font-medium text-mut"
+      aria-hidden="true"
+    >
+      {labels.map((l) => (
+        <span key={l}>{l}</span>
+      ))}
+    </div>
+  );
+}

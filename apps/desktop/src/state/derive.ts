@@ -1,3 +1,5 @@
+import type { PillTone } from '../components/ui/Pill';
+import type { Messages } from '../i18n';
 import type { Config, Cps, Status } from '../types/contract';
 
 /** Limite du serveur Wildya, en CPS. */
@@ -36,4 +38,58 @@ export function isWatching(status: Status): boolean {
 /** No Debounce et plus de 20 appuis transmis dans la dernière seconde. */
 export function isOverServer(config: Config, cps: Cps): boolean {
   return config.mode === 'noDebounce' && cps.passed > SERVER_LIMIT;
+}
+
+/** Pastille du CPS actuel : libellé et ton, d'après la phase et la dernière seconde. */
+export function pillOf(
+  phase: Phase,
+  config: Config,
+  cps: Cps,
+  t: Messages,
+): { tone: PillTone; label: string } {
+  const p = t.dashboard.pill;
+  switch (phase) {
+    case 'off':
+      return { tone: 'neutral', label: p.off };
+    case 'starting':
+      return { tone: 'muted', label: p.starting };
+    case 'error':
+      return { tone: 'danger', label: p.error };
+    case 'idle':
+      return { tone: 'warn', label: p.idle };
+    case 'degraded':
+      return { tone: 'warn', label: p.degraded };
+    case 'noFilter':
+      return isOverServer(config, cps)
+        ? { tone: 'danger', label: p.over }
+        : { tone: 'warn', label: p.noFilter };
+    case 'limiting':
+      return { tone: 'danger', label: p.limiting };
+    case 'active':
+      return cps.detected > 0
+        ? { tone: 'info', label: p.under }
+        : { tone: 'muted', label: p.waiting };
+  }
+}
+
+/** Ligne d'état sous le titre. */
+export function headLine(status: Status, config: Config, t: Messages): string {
+  const h = t.dashboard.head;
+  const version = status.minecraftVersion ?? '';
+  switch (status.engine) {
+    case 'stopped':
+      return h.off;
+    case 'starting':
+      return h.starting;
+    case 'error':
+      return h.error;
+    case 'idle':
+      return status.minecraft === 'unsupported' ? h.unsupported(version) : h.idle;
+    case 'degraded':
+      return h.degraded;
+    case 'active': {
+      const where = config.scope === 'global' ? h.global : h.minecraft(version);
+      return `${where} · ${config.mode === 'noDebounce' ? h.noFilter : h.smart(config.limit)}`;
+    }
+  }
 }

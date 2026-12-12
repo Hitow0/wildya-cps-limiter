@@ -55,6 +55,8 @@ impl Host {
             status: Mutex::new(Status {
                 engine: EngineState::Starting,
                 minecraft: MinecraftState::NotDetected,
+                process: None,
+                minecraft_version: None,
                 elevated,
                 injected_clicks_seen: false,
             }),
@@ -65,11 +67,20 @@ impl Host {
     }
 
     pub fn state(&self) -> AppState {
+        let session = lock(&self.session);
+        let (totals, t_ms, origin_epoch_ms) = (
+            session.totals(),
+            session.now_ms(),
+            session.origin_epoch_ms(),
+        );
+        drop(session);
         AppState {
             config: *lock(&self.config),
             status: lock(&self.status).clone(),
-            totals: lock(&self.session).totals(),
+            totals,
             version: env!("CARGO_PKG_VERSION").to_owned(),
+            t_ms,
+            origin_epoch_ms,
         }
     }
 
@@ -126,15 +137,17 @@ impl Host {
     fn refresh_status(&self) -> Status {
         let enabled = self.enabled.load(Ordering::Acquire);
         let scope = lock(&self.config).scope;
-        let (engine, minecraft, injected) = {
+        let (engine, game, injected) = {
             let mut session = lock(&self.session);
             let now = session.now_ms();
             let engine = session.engine_state(enabled, scope, now);
-            (engine, session.minecraft(), session.injected_seen())
+            (engine, session.game().clone(), session.injected_seen())
         };
         self.update_status(|s| {
             s.engine = engine;
-            s.minecraft = minecraft;
+            s.minecraft = game.state;
+            s.process = game.process;
+            s.minecraft_version = game.version;
             s.injected_clicks_seen = injected;
         })
     }
@@ -329,7 +342,15 @@ mod tests {
         .unwrap();
         assert_eq!(host.state().status.engine, EngineState::Active);
         host.pump_once();
-        assert_eq!(host.reset_stats(), SessionTotals::default());
+        let totals = host.reset_stats();
+        assert!(totals.started_ms > 0.0);
+        assert_eq!(
+            totals,
+            SessionTotals {
+                started_ms: totals.started_ms,
+                ..SessionTotals::default()
+            }
+        );
         assert_eq!(host.set_enabled(false).engine, EngineState::Stopped);
         // Redémarrage après arrêt : le hook se réinstalle.
         assert_eq!(host.set_enabled(true).engine, EngineState::Active);

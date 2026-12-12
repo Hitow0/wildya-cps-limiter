@@ -214,6 +214,17 @@ impl Limiter {
         self.buttons.get(button).window.count(t)
     }
 
+    /// Dernier front du bouton (appui non rebondi ou relâchement) : la référence du debounce.
+    /// `-inf` s'il n'y en a pas encore.
+    pub fn last_edge(&self, button: Button) -> f64 {
+        self.buttons.get(button).last_edge
+    }
+
+    /// Dernier appui transmis du bouton : la référence du demi-tick. `-inf` s'il n'y en a pas.
+    pub fn last_pass(&self, button: Button) -> f64 {
+        self.buttons.get(button).last_pass
+    }
+
     /// Remet tout à zéro : fenêtres vides, seaux pleins (sortie de veille de Windows).
     pub fn reset(&mut self) {
         *self = Self::new();

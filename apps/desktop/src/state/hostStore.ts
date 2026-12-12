@@ -15,6 +15,8 @@ export interface HostView {
   status: Status;
   totals: SessionTotals;
   version: string;
+  /** Heure Unix (ms) de l'instant 0 de la session. */
+  originEpochMs: number;
   cps: Cps;
   /** Instant hôte du dernier instantané, en millisecondes de session. */
   hostT: number;
@@ -34,6 +36,22 @@ export interface HostApi {
 }
 
 const NO_CPS: Cps = { detected: 0, passed: 0, blocked: 0 };
+
+function sameCps(a: Cps, b: Cps): boolean {
+  return a.detected === b.detected && a.passed === b.passed && a.blocked === b.blocked;
+}
+
+function sameTotals(a: SessionTotals, b: SessionTotals): boolean {
+  return (
+    a.detected === b.detected &&
+    a.passed === b.passed &&
+    a.blocked === b.blocked &&
+    a.ignored === b.ignored &&
+    a.peakCps === b.peakCps &&
+    a.droppedRecords === b.droppedRecords &&
+    a.startedMs === b.startedMs
+  );
+}
 
 /** Durée d'historique gardée par défaut (réglage « Conservation de l'historique », WCL-028). */
 export const DEFAULT_KEEP_MS = 120_000;
@@ -75,8 +93,9 @@ export class HostStore {
       status: state.status,
       totals: state.totals,
       version: state.version,
+      originEpochMs: state.originEpochMs,
       cps: NO_CPS,
-      hostT: 0,
+      hostT: state.tMs,
       receivedAt: performance.now(),
       clicks: [],
     });
@@ -105,10 +124,11 @@ export class HostStore {
       const kept = clicks.filter((c) => c.tMs >= horizon);
       clicks = snap.clicks.length > 0 ? kept.concat(snap.clicks) : kept;
     }
+    // Mêmes valeurs, même objet : un composant qui ne lit que les CPS ne rend pas pour rien.
     this.set({
       ...view,
-      cps: snap.cps,
-      totals: snap.totals,
+      cps: sameCps(view.cps, snap.cps) ? view.cps : snap.cps,
+      totals: sameTotals(view.totals, snap.totals) ? view.totals : snap.totals,
       hostT: snap.tMs,
       receivedAt: performance.now(),
       clicks,

@@ -73,11 +73,12 @@ function StatusCard() {
           ? 'text-blkt'
           : 'text-tx';
   return (
-    <div
-      aria-live="polite"
-      className="mb-2 flex flex-col gap-[9px] rounded-[14px] border border-line bg-card p-3.5"
-    >
-      <span className="flex items-center gap-2 text-[13px] leading-none font-semibold text-tx">
+    <div className="mb-2 flex flex-col gap-[9px] rounded-[14px] border border-line bg-card p-3.5">
+      {/* Seul le titre est annoncé : le chiffre change jusqu'à 30 fois par seconde. */}
+      <span
+        aria-live="polite"
+        className="flex items-center gap-2 text-[13px] leading-none font-semibold text-tx"
+      >
         <span className={`size-2 rounded-full ${DOT[phase]}`} />
         {title}
       </span>

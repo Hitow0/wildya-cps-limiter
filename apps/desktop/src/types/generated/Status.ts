@@ -7,6 +7,14 @@ import type { MinecraftState } from "./MinecraftState";
  */
 export type Status = { engine: EngineState, minecraft: MinecraftState, 
 /**
+ * Exécutable du jeu au premier plan (« javaw.exe »), si Minecraft est détecté ou signalé.
+ */
+process: string | null, 
+/**
+ * Version lue dans le titre de la fenêtre du jeu (« 1.8.9 »), si elle y figure.
+ */
+minecraftVersion: string | null, 
+/**
  * L'application tourne en administrateur.
  */
 elevated: boolean, 

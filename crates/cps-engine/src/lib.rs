@@ -12,7 +12,7 @@ pub mod limiter;
 pub mod stats;
 pub mod window;
 
-pub use limiter::{Limiter, Mode, Reason, Settings, Smoothing};
+pub use limiter::{Limiter, MAX_DEBOUNCE_MS, Mode, Reason, Settings, Smoothing};
 pub use stats::{Cps, Outcome, Stats, Totals};
 pub use window::Window;
 

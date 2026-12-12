@@ -35,7 +35,8 @@ describe('App', () => {
 
   it("montre l'état du limiteur dans la barre latérale", async () => {
     const fake = await renderApp();
-    expect(screen.getByText('En veille')).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Navigation principale' });
+    expect(within(nav).getByText('En veille')).toBeInTheDocument();
     act(() => {
       fake.emit({ kind: 'status', data: status('active') });
       fake.emit({
@@ -48,14 +49,14 @@ describe('App', () => {
         },
       });
     });
-    expect(screen.getByText('Limitation')).toBeInTheDocument();
-    expect(screen.getByText('21')).toBeInTheDocument();
-    expect(screen.getByText('Smart · 18 CPS max')).toBeInTheDocument();
+    expect(within(nav).getByText('Limitation')).toBeInTheDocument();
+    expect(within(nav).getByText('21')).toBeInTheDocument();
+    expect(within(nav).getByText('Smart · 18 CPS max')).toBeInTheDocument();
     act(() => {
       fake.emit({ kind: 'status', data: status('stopped') });
     });
-    expect(screen.getByText('Désactivé')).toBeInTheDocument();
-    expect(screen.getByText('Souris non filtrée')).toBeInTheDocument();
+    expect(within(nav).getByText('Désactivé')).toBeInTheDocument();
+    expect(within(nav).getByText('Souris non filtrée')).toBeInTheDocument();
   });
 
   it('ouvre les paramètres en modale, change le thème, se ferme avec Échap', async () => {
