@@ -151,7 +151,7 @@ Choix et garanties :
 - **Types générés.** `cargo test -p wcl-desktop` écrit les types TypeScript dans `apps/desktop/src/types/generated/` (ts-rs). Ils sont versionnés ; la CI échoue s'ils ne correspondent plus au Rust. Un changement de contrat casse donc la compilation de l'interface, pas son exécution.
 - **Commandes autorisées nommément.** `build.rs` déclare les six commandes ; chacune a sa permission dans la capacité de la fenêtre principale ([SECURITY.md](../security/SECURITY.md#tauri)). Toute autre commande est refusée par Tauri.
 
-Tant que le moteur n'est pas branché (WCL-031), les instantanés ne contiennent aucun appui et `set_enabled` ne change que le statut.
+Le moteur est branché (WCL-031) : l'hôte installe le hook au lancement, `set_enabled` l'installe ou le retire, et les instantanés portent les appuis réels lus dans la file du hook. Les réglages sont enregistrés dans `%APPDATA%\Wildya\CPS Limiter\config.json` à chaque changement accepté.
 
 ## Cycle de vie du moteur
 
