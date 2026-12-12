@@ -38,8 +38,10 @@ Capacités accordées à la fenêtre principale (`apps/desktop/src-tauri/capabil
 | `core:window:allow-start-dragging` | Déplacer la fenêtre par la barre de titre personnalisée (fenêtre sans décoration Windows). | WCL-009 |
 | `core:window:allow-minimize` | Bouton « Réduire » de la barre de titre. | WCL-009 |
 | `core:window:allow-close` | Bouton « Fermer » : la fenêtre est détruite, l'application reste dans la zone de notification. | WCL-009 |
+| `allow-get-state`, `allow-set-config`, `allow-set-enabled`, `allow-reset-stats`, `allow-subscribe-snapshots` | Commandes du contrat ([OVERVIEW.md](../architecture/OVERVIEW.md#communication-frontend-et-backend)). Chaque valeur reçue est validée côté Rust. | WCL-012 |
+| `allow-relaunch-elevated` | Relancer l'application en administrateur quand Minecraft tourne élevé. Windows demande l'accord du joueur (UAC) à chaque fois. | WCL-012 |
 
-Aucune autre permission : pas de `core:default`, pas de plugin de fichiers, de shell, de HTTP ni de presse-papiers. L'interface est servie par le protocole interne de Tauri, l'API globale `window.__TAURI__` est désactivée et les prototypes JavaScript sont gelés (`freezePrototype`).
+Aucune autre permission : `build.rs` déclare les six commandes de l'application, toute autre commande est refusée par Tauri (vérifié : `plugin:fs|read_file` répond « not allowed by ACL »). Pas de `core:default`, pas de plugin de fichiers, de shell, de HTTP ni de presse-papiers. L'interface est servie par le protocole interne de Tauri, l'API globale `window.__TAURI__` est désactivée et les prototypes JavaScript sont gelés (`freezePrototype`).
 
 Politique de sécurité du contenu (`tauri.conf.json`) :
 

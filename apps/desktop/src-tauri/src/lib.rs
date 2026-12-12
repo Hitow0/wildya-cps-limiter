@@ -7,20 +7,42 @@
 //!
 //! Le menu complet de la zone de notification (CPS, mode, activation) arrive avec WCL-029.
 
+mod commands;
+pub mod contract;
+mod elevation;
+mod host;
 mod tray;
 mod window;
+
+use std::time::Duration;
 
 use tauri::{Manager, RunEvent};
 
 /// Démarre l'application. Ne rend la main qu'à la sortie.
 pub fn run() {
+    // Relance en administrateur : l'ancienne instance doit être partie avant que le plugin
+    // single-instance ne regarde.
+    if let Some(pid) = elevation::relaunched_from(std::env::args()) {
+        elevation::wait_for_exit(pid, Duration::from_secs(10));
+    }
+
     let app = tauri::Builder::default()
         // Le plugin single-instance doit être enregistré en premier.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::show_main(app);
         }))
+        .manage(host::Host::new(elevation::is_elevated()))
+        .invoke_handler(tauri::generate_handler![
+            commands::get_state,
+            commands::set_config,
+            commands::set_enabled,
+            commands::reset_stats,
+            commands::subscribe_snapshots,
+            commands::relaunch_elevated,
+        ])
         .setup(|app| {
             tray::create(app.handle())?;
+            host::spawn_pump(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!());

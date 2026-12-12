@@ -1,11 +1,19 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Fenêtre principale : déplacer, réduire et fermer la fenêtre sans décoration. Rien d'autre (docs/security/SECURITY.md).",
-  "windows": ["main"],
+  "description": "Fenêtre principale : déplacer, réduire et fermer la fenêtre sans décoration, et les six commandes du contrat. Rien d'autre (docs/security/SECURITY.md).",
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:window:allow-start-dragging",
     "core:window:allow-minimize",
-    "core:window:allow-close"
+    "core:window:allow-close",
+    "allow-get-state",
+    "allow-set-config",
+    "allow-set-enabled",
+    "allow-reset-stats",
+    "allow-subscribe-snapshots",
+    "allow-relaunch-elevated"
   ]
 }

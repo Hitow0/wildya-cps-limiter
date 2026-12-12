@@ -85,6 +85,13 @@ jobs:
       - name: Tests
         run: cargo test --locked --workspace
 
+      # Les tests écrivent les types TypeScript du contrat (ts-rs) : ils doivent être à jour.
+      - name: Types du contrat à jour
+        shell: bash
+        run: |
+          git add -N apps/desktop/src/types/generated
+          git diff --exit-code -- apps/desktop/src/types/generated
+
   # Interface React et TypeScript (WCL-010).
   frontend:
     name: frontend
