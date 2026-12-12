@@ -230,6 +230,8 @@ Clics physiques en jeu (Lunar 1.8.9), enregistrés par le prototype puis rejoué
 | Idem : pause entre deux coups quand des appuis sont bloqués, 95e centile | 188 ms | 109 ms | 118 ms |
 | Butterfly jusqu'à 19 CPS, limite 12 (mesuré en jeu avec la règle retenue) : pause, 95e centile | 203 ms | 171 ms | 171 ms |
 
+Debounce sur le même butterfly (jusqu'à 18 CPS, limite 18, sans lissage pour isoler le debounce, une seule souris et un seul joueur), rejoué dans le moteur : aucun appui coupé de 0 à 4 ms ; 1 à 5 ms, 2 à 6 ms, 7 à 7 ms, 8 à 8 ms, 10 à 9 ms, 17 sur 489 (3,5 %) à 10 ms. Ce rejeu est un test de `cps-engine` (`tests/real_clicks.rs`). Il ne remplace pas T9, qui compare deux ou trois souris.
+
 Debounce et lissage : avec le lissage Standard, près de la limite, la règle du demi-tick bloque déjà les rebonds à l'appui (quelques ms) ; le debounce ne fait que les étiqueter « rebond ». Il est utile lissage désactivé, et contre les rebonds de relâchement.
 
 ## Statistiques affichées

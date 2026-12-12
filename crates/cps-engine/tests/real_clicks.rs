@@ -34,13 +34,21 @@ fn load(data: &str) -> Vec<Event> {
         .collect()
 }
 
+/// Rejoue appuis et relâchements ; renvoie les décisions des appuis seulement.
 fn replay(events: &[Event], settings: &Settings) -> Vec<Reason> {
     let mut limiter = Limiter::new();
-    events
-        .iter()
-        .filter(|e| e.press)
-        .map(|e| limiter.on_press(Button::Left, e.t, settings))
-        .collect()
+    let mut decisions = Vec::new();
+    for e in events {
+        if e.press {
+            decisions.push(limiter.on_press(Button::Left, e.t, settings));
+        } else {
+            assert_eq!(
+                limiter.on_release(Button::Left, e.t, settings),
+                Reason::Released
+            );
+        }
+    }
+    decisions
 }
 
 /// Session décidée en jeu par la règle actuelle : le moteur retrouve chaque décision.
@@ -50,6 +58,7 @@ fn limit_12_standard_matches_every_in_game_decision() {
     let settings = Settings {
         limit: 12,
         smoothing: Smoothing::Standard,
+        debounce_ms: 0.0,
     };
     let decisions = replay(&events, &settings);
     let expected: Vec<Reason> = events
@@ -78,6 +87,7 @@ fn limit_18_butterfly_keeps_almost_every_press() {
             &Settings {
                 limit: 18,
                 smoothing,
+                debounce_ms: 0.0,
             },
         )
         .iter()
@@ -87,4 +97,57 @@ fn limit_18_butterfly_keeps_almost_every_press() {
     assert_eq!(events.iter().filter(|e| e.press).count(), 489);
     assert_eq!(passed(Smoothing::Off), 489);
     assert_eq!(passed(Smoothing::Standard), 487);
+}
+
+/// Debounce sur un vrai butterfly (limite 18, sans lissage pour isoler le debounce) : un appui
+/// transmis est toujours à au moins d ms du front précédent, et plus d est long, plus il coupe.
+#[test]
+fn debounce_on_a_real_butterfly() {
+    let events = load(include_str!("data/lunar189-limit18.txt"));
+    let mut previous_cut = 0;
+    for d in 0..=10u32 {
+        let settings = Settings {
+            limit: 18,
+            smoothing: Smoothing::Off,
+            debounce_ms: f64::from(d),
+        };
+        let decisions = replay(&events, &settings);
+        let cut = decisions.iter().filter(|r| **r == Reason::Bounce).count();
+        assert!(
+            cut >= previous_cut,
+            "debounce {d} ms : {cut} coupés, moins qu'avant"
+        );
+        previous_cut = cut;
+        // Propriété 7 de TESTING.md : appui transmis à au moins d du front précédent.
+        let mut edge = f64::NEG_INFINITY;
+        let mut presses = decisions.iter();
+        for e in &events {
+            if e.press {
+                let reason = presses.next().copied().expect("une décision par appui");
+                if reason != Reason::Bounce {
+                    if reason == Reason::Passed {
+                        assert!(e.t - edge >= f64::from(d), "debounce {d} ms, t = {}", e.t);
+                    }
+                    edge = e.t;
+                }
+            } else {
+                edge = e.t;
+            }
+        }
+        println!("debounce {d:>2} ms : {cut:>3} appuis sur 489 coupés");
+    }
+    assert_eq!(
+        replay(
+            &events,
+            &Settings {
+                limit: 18,
+                smoothing: Smoothing::Off,
+                debounce_ms: 0.0
+            }
+        )
+        .iter()
+        .filter(|r| **r == Reason::Bounce)
+        .count(),
+        0
+    );
 }
