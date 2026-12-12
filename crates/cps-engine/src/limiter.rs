@@ -20,6 +20,9 @@ pub const REFILL_SHARE: f64 = 0.95;
 /// Limite proposée par défaut.
 pub const DEFAULT_LIMIT: u32 = 18;
 
+/// Debounce le plus long réglable, en millisecondes (D11).
+pub const MAX_DEBOUNCE_MS: f64 = 10.0;
+
 /// Niveau de lissage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Smoothing {
@@ -48,6 +51,8 @@ pub struct Settings {
     /// Appuis transmis au plus par seconde glissante, de 1 à 20 (ramenée dans ces bornes).
     pub limit: u32,
     pub smoothing: Smoothing,
+    /// Écart minimal entre deux fronts du même bouton, de 0 à 10 ms ; 0 désactive le debounce.
+    pub debounce_ms: f64,
 }
 
 impl Default for Settings {
@@ -55,6 +60,7 @@ impl Default for Settings {
         Self {
             limit: DEFAULT_LIMIT,
             smoothing: Smoothing::Standard,
+            debounce_ms: 0.0,
         }
     }
 }
@@ -72,12 +78,17 @@ pub enum Reason {
     SameTick,
     /// Bloqué par le lissage : seau vide.
     Burst,
+    /// Bloqué par le debounce : rebond probable.
+    Bounce,
 }
 
 impl Reason {
     /// L'événement est-il supprimé ?
     pub fn is_blocked(self) -> bool {
-        matches!(self, Reason::Limit | Reason::SameTick | Reason::Burst)
+        matches!(
+            self,
+            Reason::Limit | Reason::SameTick | Reason::Burst | Reason::Bounce
+        )
     }
 }
 
@@ -85,6 +96,8 @@ impl Reason {
 #[derive(Debug, Clone)]
 struct ButtonState {
     window: Window,
+    /// Front : dernier appui non rejeté par le debounce, ou dernier relâchement.
+    last_edge: f64,
     last_pass: f64,
     /// Jetons du seau. Infini au départ : le premier remplissage le ramène au plafond (plein).
     tokens: f64,
@@ -95,6 +108,7 @@ impl ButtonState {
     const fn new() -> Self {
         Self {
             window: Window::new(),
+            last_edge: f64::NEG_INFINITY,
             last_pass: f64::NEG_INFINITY,
             tokens: f64::INFINITY,
             tokens_at: f64::NEG_INFINITY,
@@ -102,6 +116,13 @@ impl ButtonState {
     }
 
     fn on_press(&mut self, t: f64, settings: &Settings) -> Reason {
+        let debounce = settings.debounce_ms.clamp(0.0, MAX_DEBOUNCE_MS);
+        if debounce > 0.0 && t - self.last_edge < debounce {
+            // Rebond : le front ne bouge pas.
+            return Reason::Bounce;
+        }
+        self.last_edge = t;
+
         let limit = settings.limit.clamp(1, MAX_LIMIT);
         let cap = settings.smoothing.bucket_cap();
         if cap > 0.0 {
@@ -160,8 +181,10 @@ impl Limiter {
         self.buttons.get_mut(button).on_press(t, settings)
     }
 
-    /// Un relâchement est toujours transmis.
-    pub fn on_release(&mut self, _button: Button, _t: f64, _settings: &Settings) -> Reason {
+    /// Un relâchement est toujours transmis ; il devient le front du bouton, pour qu'un appui qui
+    /// le suit de trop près soit reconnu comme un rebond de relâchement.
+    pub fn on_release(&mut self, button: Button, t: f64, _settings: &Settings) -> Reason {
+        self.buttons.get_mut(button).last_edge = t;
         Reason::Released
     }
 
@@ -188,7 +211,81 @@ mod tests {
     const L: Button = Button::Left;
 
     fn settings(limit: u32, smoothing: Smoothing) -> Settings {
-        Settings { limit, smoothing }
+        Settings {
+            limit,
+            smoothing,
+            debounce_ms: 0.0,
+        }
+    }
+
+    fn debounce(ms: f64) -> Settings {
+        Settings {
+            limit: 20,
+            smoothing: Smoothing::Off,
+            debounce_ms: ms,
+        }
+    }
+
+    /// Exemple « Debounce 4 ms » de CPS_ALGORITHM.md : rebond d'appui et rebond de relâchement.
+    #[test]
+    fn debounce_4_ms_example() {
+        let s = debounce(4.0);
+        let mut l = Limiter::new();
+        assert_eq!(l.on_press(L, 0.0, &s), Reason::Passed);
+        assert_eq!(l.on_press(L, 2.0, &s), Reason::Bounce);
+        assert_eq!(l.on_release(L, 30.0, &s), Reason::Released);
+        assert_eq!(l.on_press(L, 32.0, &s), Reason::Bounce);
+        assert_eq!(l.on_press(L, 80.0, &s), Reason::Passed);
+    }
+
+    #[test]
+    fn bounce_keeps_the_edge() {
+        // Rebonds en chaîne à 3 ms : le front reste sur l'appui transmis, chacun est rejeté
+        // tant qu'il est à moins de 10 ms de lui.
+        let s = debounce(10.0);
+        let mut l = Limiter::new();
+        assert_eq!(l.on_press(L, 0.0, &s), Reason::Passed);
+        assert_eq!(l.on_press(L, 3.0, &s), Reason::Bounce);
+        assert_eq!(l.on_press(L, 6.0, &s), Reason::Bounce);
+        assert_eq!(l.on_press(L, 9.0, &s), Reason::Bounce);
+        assert_eq!(l.on_press(L, 10.0, &s), Reason::Passed);
+    }
+
+    #[test]
+    fn debounce_zero_is_off_and_bounds_are_clamped() {
+        let mut l = Limiter::new();
+        assert_eq!(l.on_press(L, 0.0, &debounce(0.0)), Reason::Passed);
+        assert_eq!(l.on_press(L, 0.5, &debounce(0.0)), Reason::Passed);
+        // 50 ms ramenés à 10 ms ; une valeur négative vaut 0.
+        let mut l = Limiter::new();
+        assert_eq!(l.on_press(L, 0.0, &debounce(50.0)), Reason::Passed);
+        assert_eq!(l.on_press(L, 10.0, &debounce(50.0)), Reason::Passed);
+        assert_eq!(l.on_press(L, 10.5, &debounce(-3.0)), Reason::Passed);
+    }
+
+    /// Cas limite : rebond à l'appui pendant un maintien (risque R10). Le relâchement
+    /// intermédiaire passe, le second appui est rejeté : le jeu voit le bouton relâché.
+    #[test]
+    fn bounce_during_a_hold_cuts_the_hold() {
+        let s = debounce(5.0);
+        let mut l = Limiter::new();
+        assert_eq!(l.on_press(L, 0.0, &s), Reason::Passed);
+        assert_eq!(l.on_release(L, 200.0, &s), Reason::Released);
+        assert_eq!(l.on_press(L, 202.0, &s), Reason::Bounce);
+    }
+
+    #[test]
+    fn debounce_comes_before_the_window() {
+        // Limite atteinte et rebond en même temps : la raison affichée est le rebond.
+        let s = Settings {
+            limit: 1,
+            smoothing: Smoothing::Off,
+            debounce_ms: 5.0,
+        };
+        let mut l = Limiter::new();
+        assert_eq!(l.on_press(L, 0.0, &s), Reason::Passed);
+        assert_eq!(l.on_press(L, 2.0, &s), Reason::Bounce);
+        assert_eq!(l.on_press(L, 50.0, &s), Reason::Limit);
     }
 
     /// Exemple « Fenêtre seule, limite 5 » de CPS_ALGORITHM.md.
