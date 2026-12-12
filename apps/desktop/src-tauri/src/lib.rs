@@ -12,12 +12,35 @@ pub mod contract;
 mod elevation;
 mod host;
 mod session;
+mod store;
 mod tray;
 mod window;
 
 use std::time::Duration;
 
 use tauri::{Manager, RunEvent};
+
+/// Crée l'état de l'hôte avec les réglages enregistrés.
+fn load_host() -> host::Host {
+    let dir = store::dir();
+    let config = match &dir {
+        Some(dir) => {
+            let loaded = store::load(dir);
+            if loaded.corrupt {
+                eprintln!("réglages illisibles, mis de côté : réglages par défaut");
+            }
+            if !loaded.rejected.is_empty() {
+                eprintln!(
+                    "réglages invalides remplacés : {}",
+                    loaded.rejected.join(", ")
+                );
+            }
+            loaded.config
+        }
+        None => contract::Config::default(),
+    };
+    host::Host::new(elevation::is_elevated(), config, dir)
+}
 
 /// Démarre l'application. Ne rend la main qu'à la sortie.
 pub fn run() {
@@ -32,7 +55,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::show_main(app);
         }))
-        .manage(host::Host::new(elevation::is_elevated()))
+        .manage(load_host())
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::set_config,

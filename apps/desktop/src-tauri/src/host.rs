@@ -3,6 +3,7 @@
 //! Les verrous de ce module ne sont jamais pris par le thread du hook : les réglages lui
 //! parviennent par valeurs atomiques, les décisions reviennent par la file SPSC de `win-input`.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -24,6 +25,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// État partagé de l'hôte, géré par Tauri (`app.manage`).
 pub struct Host {
     config: Mutex<Config>,
+    /// Dossier où les réglages sont enregistrés ; `None` : rien n'est écrit (tests).
+    store: Option<PathBuf>,
     enabled: AtomicBool,
     status: Mutex<Status>,
     session: Mutex<Session>,
@@ -43,9 +46,10 @@ impl std::fmt::Debug for Host {
 }
 
 impl Host {
-    pub fn new(elevated: bool) -> Self {
+    pub fn new(elevated: bool, config: Config, store: Option<PathBuf>) -> Self {
         Self {
-            config: Mutex::new(Config::default()),
+            config: Mutex::new(config),
+            store,
             // Le limiteur démarre actif (réglage « Filtrage au lancement », WCL-028).
             enabled: AtomicBool::new(true),
             status: Mutex::new(Status {
@@ -69,11 +73,17 @@ impl Host {
         }
     }
 
-    /// Valide et applique une modification ; les réglages restent inchangés en cas de refus.
+    /// Valide et applique une modification, puis l'enregistre ; les réglages restent inchangés en
+    /// cas de refus. Un échec d'écriture n'annule pas le réglage : il s'applique pour la session.
     pub fn set_config(&self, patch: &ConfigPatch) -> Result<Config, ConfigError> {
         let mut config = lock(&self.config);
         let next = config.apply(patch)?;
         *config = next;
+        if let Some(dir) = &self.store
+            && let Err(err) = crate::store::save(dir, &next)
+        {
+            eprintln!("réglages non enregistrés : {err}");
+        }
         drop(config);
         lock(&self.session).apply(&next);
         self.refresh_status();
@@ -280,7 +290,7 @@ mod tests {
 
     #[test]
     fn rejected_config_keeps_the_previous_one() {
-        let host = Host::new(false);
+        let host = Host::new(false, Config::default(), None);
         let before = host.state().config;
         let err = host
             .set_config(&ConfigPatch {
@@ -302,7 +312,7 @@ mod tests {
 
     #[test]
     fn enable_installs_the_hook_and_disable_removes_it() {
-        let host = Host::new(false);
+        let host = Host::new(false, Config::default(), None);
         assert_eq!(host.state().status.engine, EngineState::Starting);
         assert_eq!(host.set_enabled(false).engine, EngineState::Stopped);
         // Périmètre Minecraft sans jeu au premier plan : en veille ; avec le jeu : actif.
