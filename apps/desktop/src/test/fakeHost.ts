@@ -35,6 +35,7 @@ export const NO_TOTALS: SessionTotals = {
   peakCps: 0,
   droppedRecords: 0,
   startedMs: 0,
+  hook: { calls: 0, p50Ns: 0, p99Ns: 0, maxNs: 0, over1ms: 0, slowCallbacks: 0 },
 };
 
 export function status(engine: Status['engine'], extra: Partial<Status> = {}): Status {

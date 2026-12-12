@@ -146,7 +146,7 @@ Le canal porte un seul type de message, `HostMessage`, étiqueté par `kind` :
 | --- | --- | --- |
 | `status` | Moteur (arrêté, démarrage, actif, en veille, dégradé, erreur), Minecraft (absent, détecté, version non prise en charge) avec l'exécutable et la version lue dans le titre de la fenêtre, élévation, clics injectés vus, jeu hors d'atteinte (UIPI), réinstallations du hook depuis l'activation | À l'abonnement, puis à chaque changement |
 | `config` | Réglages en vigueur | Après chaque changement accepté, d'où qu'il vienne : la zone de notification change aussi le mode |
-| `snapshot` | CPS détectés, transmis et bloqués sur 1 s, appuis arrivés depuis le précédent (numéro, instant, bouton, raison, écart, et le contexte de la décision : transmis sur la seconde, limite et debounce en vigueur, écart qui a causé un rebond ou un même tick), totaux et début de session | 30 fois par seconde au plus, seulement si un appui est arrivé ou si les CPS ont changé |
+| `snapshot` | CPS détectés, transmis et bloqués sur 1 s, appuis arrivés depuis le précédent (numéro, instant, bouton, raison, écart, et le contexte de la décision : transmis sur la seconde, limite et debounce en vigueur, écart qui a causé un rebond ou un même tick), totaux et début de session, temps passé dans le hook (diagnostic, non affiché) | 30 fois par seconde au plus, seulement si un appui est arrivé ou si les CPS ont changé |
 
 Choix et garanties :
 
@@ -163,7 +163,7 @@ Les préférences (WCL-028) sont dans `preferences.json`, à côté, avec les m�
 
 - **Défauts de lancement.** Le mode, la limite et le périmètre par défaut remplacent ceux de `config.json` à chaque lancement (« Utilisé à chaque lancement ») ; le lissage, le debounce et les boutons gardent la dernière valeur. « Réglages par défaut » de la page Limiteur rétablit ces défauts.
 - **Filtrage au lancement.** Désactivé, le hook n'est pas installé tant que le joueur n'active pas le limiteur.
-- **Fenêtre cachée.** L'application démarre dans la zone de notification si Windows l'a lancée (`--autostart`) ou si « Lancer minimisé » est coché ; la fenêtre principale est créée invisible et montrée seulement sinon. Une relance en administrateur montre toujours la fenêtre.
+- **Fenêtre cachée.** L'application démarre dans la zone de notification si Windows l'a lancée (`--autostart`) ou si « Lancer minimisé » est coché ; la fenêtre principale n'est créée qu'à son ouverture (`"create": false` dans `tauri.conf.json`). Démarrée cachée, l'application n'a donc aucun processus WebView2 : 2 Mo de mémoire privée au lieu d'une centaine. Une relance en administrateur montre toujours la fenêtre.
 - **Fermeture.** « Réduire dans la zone de notification » décoché, fermer la fenêtre quitte l'application.
 - **Démarrage avec Windows.** Valeur `Wildya CPS Limiter` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, qui lance l'exécutable avec `--autostart`. Le registre fait foi : la case reflète la valeur au lancement, et un exécutable déplacé met la valeur à jour. Le registre est écrit avant le fichier : si Windows refuse, rien ne change et le joueur voit pourquoi.
 

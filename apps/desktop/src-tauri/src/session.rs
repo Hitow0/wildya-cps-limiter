@@ -9,8 +9,8 @@ use cps_engine::{Stats, stats};
 use win_input::{Game, Input, Kind, Record, ScopeRules, clock};
 
 use crate::contract::{
-    Button, Click, Config, Cps, EngineState, MinecraftState, Mode, Reason, Scope, SessionTotals,
-    Smoothing,
+    Button, Click, Config, Cps, EngineState, HookTiming, MinecraftState, Mode, Reason, Scope,
+    SessionTotals, Smoothing,
 };
 
 /// Durée pendant laquelle le moteur reste affiché « dégradé » après une réinstallation du hook.
@@ -350,6 +350,21 @@ impl Session {
                 .dropped_before
                 .saturating_add(dropped_now.saturating_sub(self.dropped_offset)),
             started_ms: self.started_ms,
+            hook: self
+                .input
+                .as_ref()
+                .map_or_else(HookTiming::default, |input| {
+                    let health = input.health();
+                    let narrow = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+                    HookTiming {
+                        calls: narrow(health.latency.count),
+                        p50_ns: narrow(health.latency.p50_ns),
+                        p99_ns: narrow(health.latency.p99_ns),
+                        max_ns: narrow(health.latency.max_ns),
+                        over_1ms: health.latency.over_1ms,
+                        slow_callbacks: health.slow_callbacks,
+                    }
+                }),
         }
     }
 
