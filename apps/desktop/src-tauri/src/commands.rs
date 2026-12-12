@@ -7,15 +7,15 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
 
 use crate::contract::{
-    AppState, Config, ConfigError, ConfigPatch, HostMessage, Reason, SessionTotals, Status,
-    TrialPress,
+    About, AppState, Config, ConfigError, ConfigPatch, HostMessage, Preferences, PreferencesPatch,
+    Reason, SessionTotals, Status, TrialPress,
 };
 use crate::elevation::{self, RelaunchError};
 use crate::host::Host;
 
 /// Liste des commandes, partagée avec `build.rs` par copie : le test ci-dessous vérifie l'accord.
 #[cfg(test)]
-const NAMES: [&str; 7] = [
+const NAMES: [&str; 10] = [
     "get_state",
     "set_config",
     "set_enabled",
@@ -23,6 +23,9 @@ const NAMES: [&str; 7] = [
     "subscribe_snapshots",
     "relaunch_elevated",
     "trial_press",
+    "set_preferences",
+    "get_about",
+    "open_website",
 ];
 
 /// Réglages, statut et totaux, pour l'ouverture de la fenêtre.
@@ -47,6 +50,27 @@ pub fn set_enabled(host: State<'_, Host>, enabled: bool) -> Status {
 #[tauri::command]
 pub fn reset_stats(host: State<'_, Host>) -> SessionTotals {
     host.reset_stats()
+}
+
+/// Valide et applique les préférences ; le démarrage avec Windows est écrit dans le registre.
+#[tauri::command]
+pub fn set_preferences(
+    host: State<'_, Host>,
+    patch: PreferencesPatch,
+) -> Result<Preferences, ConfigError> {
+    host.set_preferences(&patch)
+}
+
+/// Version, build et signature. Asynchrone : la première vérification lit tout l'exécutable.
+#[tauri::command]
+pub async fn get_about() -> About {
+    crate::about::about()
+}
+
+/// Ouvre le site officiel ; aucune autre adresse ne peut être ouverte.
+#[tauri::command]
+pub fn open_website() -> Result<(), String> {
+    crate::about::open_website()
 }
 
 /// Zone d'essai : décide un front avec les réglages en vigueur, hors session.

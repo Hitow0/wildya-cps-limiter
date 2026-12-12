@@ -14,8 +14,12 @@ use tauri::ipc::Channel;
 
 use crate::contract::{
     AppState, Button, Config, ConfigError, ConfigPatch, Cps, EngineState, HostMessage,
-    MinecraftState, Reason, SNAPSHOT_HZ, SessionTotals, Snapshot, Status, TrialPress,
+    MinecraftState, Preferences, PreferencesPatch, Reason, SNAPSHOT_HZ, SessionTotals, Snapshot,
+    Status, TrialPress,
 };
+
+/// Écrit le démarrage avec Windows ; remplacé dans les tests pour ne pas toucher au registre.
+type AutostartWriter = fn(bool) -> Result<(), String>;
 
 /// Verrouille sans paniquer : un thread mort en tenant le verrou ne doit pas arrêter l'hôte.
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -25,6 +29,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// État partagé de l'hôte, géré par Tauri (`app.manage`).
 pub struct Host {
     config: Mutex<Config>,
+    preferences: Mutex<Preferences>,
+    autostart_writer: AutostartWriter,
     /// Dossier où les réglages sont enregistrés ; `None` : rien n'est écrit (tests).
     store: Option<PathBuf>,
     enabled: AtomicBool,
@@ -58,6 +64,8 @@ impl Host {
     pub fn new(elevated: bool, config: Config, store: Option<PathBuf>) -> Self {
         Self {
             config: Mutex::new(config),
+            preferences: Mutex::new(Preferences::default()),
+            autostart_writer: crate::autostart::set,
             store,
             // Le limiteur démarre actif (réglage « Filtrage au lancement », WCL-028).
             enabled: AtomicBool::new(true),
@@ -105,6 +113,38 @@ impl Host {
         engine_reason(trial.limiter.on_press(button, press.t_ms, &settings))
     }
 
+    /// Préférences chargées au lancement.
+    pub fn with_preferences(self, preferences: Preferences) -> Self {
+        *lock(&self.preferences) = preferences;
+        self
+    }
+
+    pub fn preferences(&self) -> Preferences {
+        *lock(&self.preferences)
+    }
+
+    /// Valide et applique une modification des préférences, puis l'enregistre. Le démarrage avec
+    /// Windows est écrit dans le registre d'abord : un refus de Windows laisse tout inchangé.
+    pub fn set_preferences(&self, patch: &PreferencesPatch) -> Result<Preferences, ConfigError> {
+        let mut preferences = lock(&self.preferences);
+        let next = preferences.apply(patch)?;
+        if next.autostart != preferences.autostart {
+            (self.autostart_writer)(next.autostart).map_err(|err| {
+                ConfigError::new(
+                    "autostart",
+                    format!("Windows a refusé le démarrage automatique : {err}"),
+                )
+            })?;
+        }
+        *preferences = next;
+        if let Some(dir) = &self.store
+            && let Err(err) = crate::store::save(dir, &next)
+        {
+            eprintln!("préférences non enregistrées : {err}");
+        }
+        Ok(next)
+    }
+
     pub fn state(&self) -> AppState {
         let session = lock(&self.session);
         let (totals, t_ms, origin_epoch_ms) = (
@@ -115,6 +155,7 @@ impl Host {
         drop(session);
         AppState {
             config: *lock(&self.config),
+            preferences: *lock(&self.preferences),
             status: lock(&self.status).clone(),
             totals,
             version: env!("CARGO_PKG_VERSION").to_owned(),
@@ -360,6 +401,52 @@ mod tests {
             .unwrap();
         assert_eq!(ok.limit, 12);
         assert_eq!(host.state().config.limit, 12);
+    }
+
+    #[test]
+    fn preferences_validate_and_autostart_goes_through_windows_first() {
+        let mut host = Host::new(false, Config::default(), None);
+        host.autostart_writer = |on| {
+            if on {
+                Err("accès refusé".into())
+            } else {
+                Ok(())
+            }
+        };
+        let err = host
+            .set_preferences(&PreferencesPatch {
+                default_limit: Some(21),
+                ..PreferencesPatch::default()
+            })
+            .unwrap_err();
+        assert_eq!(err.field, "defaultLimit");
+        let err = host
+            .set_preferences(&PreferencesPatch {
+                autostart: Some(true),
+                close_to_tray: Some(false),
+                ..PreferencesPatch::default()
+            })
+            .unwrap_err();
+        assert_eq!(err.field, "autostart");
+        // Refus de Windows : rien n'a changé, pas même l'autre champ.
+        assert_eq!(host.preferences(), Preferences::default());
+        let next = host
+            .set_preferences(&PreferencesPatch {
+                default_mode: Some(crate::contract::Mode::NoDebounce),
+                default_limit: Some(15),
+                ..PreferencesPatch::default()
+            })
+            .unwrap();
+        assert_eq!(next.default_limit, 15);
+        assert_eq!(host.state().preferences, next);
+        // Les valeurs par défaut s'appliquent au lancement, pas pendant la session.
+        assert_eq!(host.state().config, Config::default());
+        let launch = next.launch_config(&Config {
+            debounce_ms: 4,
+            ..Config::default()
+        });
+        assert_eq!((launch.limit, launch.debounce_ms), (15, 4));
+        assert_eq!(launch.mode, crate::contract::Mode::NoDebounce);
     }
 
     fn trial(host: &Host, button: Button, down: bool, t_ms: f64) -> Option<Reason> {

@@ -20,6 +20,8 @@ pub fn show_main(app: &AppHandle) {
     };
     match WebviewWindowBuilder::from_config(app, config).and_then(|b| b.build()) {
         Ok(window) => {
+            // Créée cachée (tauri.conf.json) : montrée seulement quand on la demande.
+            let _ = window.show();
             let _ = window.set_focus();
         }
         Err(err) => eprintln!("impossible de recréer la fenêtre : {err}"),

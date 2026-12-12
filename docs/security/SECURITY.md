@@ -40,8 +40,11 @@ Capacités accordées à la fenêtre principale (`apps/desktop/src-tauri/capabil
 | `core:window:allow-close` | Bouton « Fermer » : la fenêtre est détruite, l'application reste dans la zone de notification. | WCL-009 |
 | `allow-get-state`, `allow-set-config`, `allow-set-enabled`, `allow-reset-stats`, `allow-subscribe-snapshots` | Commandes du contrat ([OVERVIEW.md](../architecture/OVERVIEW.md#communication-frontend-et-backend)). Chaque valeur reçue est validée côté Rust. | WCL-012 |
 | `allow-relaunch-elevated` | Relancer l'application en administrateur quand Minecraft tourne élevé. Windows demande l'accord du joueur (UAC) à chaque fois. | WCL-012 |
+| `allow-trial-press` | Zone d'essai de la page Limiteur : un moteur à part décide les appuis faits dans la fenêtre, hors session. | WCL-027 |
+| `allow-set-preferences` | Préférences, dont le démarrage avec Windows (clé `Run` de l'utilisateur, sans droits administrateur). | WCL-028 |
+| `allow-get-about`, `allow-open-website` | Onglet À propos : signature vérifiée par Windows, hors ligne ; ouverture du seul site officiel, adresse fixée dans le binaire. | WCL-028 |
 
-Aucune autre permission : `build.rs` déclare les sept commandes de l'application, toute autre commande est refusée par Tauri (vérifié : `plugin:fs|read_file` répond « not allowed by ACL »). Pas de `core:default`, pas de plugin de fichiers, de shell, de HTTP ni de presse-papiers. L'interface est servie par le protocole interne de Tauri, l'API globale `window.__TAURI__` est désactivée et les prototypes JavaScript sont gelés (`freezePrototype`).
+Aucune autre permission : `build.rs` déclare les dix commandes de l'application, toute autre commande est refusée par Tauri (vérifié : `plugin:fs|read_file` répond « not allowed by ACL »). Pas de `core:default`, pas de plugin de fichiers, de shell, de HTTP ni de presse-papiers. L'interface est servie par le protocole interne de Tauri, l'API globale `window.__TAURI__` est désactivée et les prototypes JavaScript sont gelés (`freezePrototype`).
 
 Politique de sécurité du contenu (`tauri.conf.json`) :
 
@@ -58,7 +61,9 @@ Politique de sécurité du contenu (`tauri.conf.json`) :
 | Entrée | Risque | Mesure |
 | --- | --- | --- |
 | Fichier de réglages (`%APPDATA%\Wildya\CPS Limiter\config.json`) | Valeurs hors bornes, fichier corrompu | Chaque champ validé au chargement par les mêmes règles que `set_config` ; valeur invalide ou champ inconnu remplacé par la valeur par défaut, les autres gardés ; fichier illisible renommé `config.corrupt.json`, réglages par défaut, et signalé. Écriture par fichier temporaire renommé : jamais de fichier à moitié écrit. |
-| Commandes de l'interface | Appel avec des valeurs arbitraires | Validation côté Rust de chaque champ, jamais côté interface seulement. |
+| Fichier de préférences (`preferences.json`) | Valeurs hors bornes, fichier corrompu | Mêmes règles que le fichier de réglages. La case « Lancer au démarrage de Windows » suit le registre, pas le fichier. |
+| Démarrage avec Windows | Persistance au-delà de ce que le joueur a choisi | Une seule valeur dans la clé `Run` de l'utilisateur, écrite seulement quand le joueur coche la case et supprimée quand il la décoche ; aucun service, aucune tâche planifiée, aucune clé machine. |
+| Commandes de l'interface | Appel avec des valeurs arbitraires | Validation côté Rust de chaque champ, jamais côté interface seulement. `open_website` ne prend aucun argument : l'interface ne peut pas faire ouvrir une autre adresse. |
 | Mises à jour | Binaire remplacé par un tiers | Mise à jour signée (minisign), clé publique embarquée, vérifiée avant installation. |
 | Événements injectés | Contournement ou pollution des statistiques | Ignorés et signalés (D4). |
 | Interface web | Contenu distant | Aucun contenu distant chargé. |

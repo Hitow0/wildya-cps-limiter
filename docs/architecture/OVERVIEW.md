@@ -129,13 +129,16 @@ sequenceDiagram
 
 | Commande | Arguments | Réponse |
 | --- | --- | --- |
-| `get_state` | — | `AppState` : réglages, statut, totaux de session, version |
+| `get_state` | — | `AppState` : réglages, préférences, statut, totaux de session, version |
 | `set_config` | `patch: ConfigPatch` (champs présents seulement) | `Config` appliquée, ou rejet `ConfigError { field, message }` |
 | `set_enabled` | `enabled: boolean` | `Status` (installe ou retire le hook à partir de WCL-031) |
 | `reset_stats` | — | `SessionTotals` remis à zéro ; la fenêtre d'une seconde du moteur est conservée |
 | `subscribe_snapshots` | `channel: Channel<HostMessage>` | Rien ; les messages arrivent sur le canal |
 | `relaunch_elevated` | — | L'application se relance en administrateur, ou rejet avec un message (refus UAC, déjà élevée) |
 | `trial_press` | `press: TrialPress` (bouton, appui ou relâchement, instant de la fenêtre) | `Reason` de l'appui selon les réglages en vigueur, `null` pour un relâchement ; moteur à part, hors session |
+| `set_preferences` | `patch: PreferencesPatch` (champs présents seulement) | `Preferences` appliquées, ou rejet `ConfigError` (limite par défaut hors bornes, registre refusé) |
+| `get_about` | — | `About` : version, build (commit, plateforme), signature de l'exécutable vérifiée par Windows et son signataire |
+| `open_website` | — | Ouvre le site officiel dans le navigateur par défaut ; aucune autre adresse ne peut être ouverte |
 
 Le canal porte un seul type de message, `HostMessage`, étiqueté par `kind` :
 
@@ -151,13 +154,23 @@ Choix et garanties :
 - **Cadence.** Un thread dédié cadence les instantanés : deux envois sont toujours séparés d'au moins 1/30 s ; après un retard (veille de Windows), il repart sans rattraper.
 - **Abonnés.** Un canal dont la fenêtre a été détruite est oublié au premier envoi qui échoue.
 - **Types générés.** `cargo test -p wcl-desktop` écrit les types TypeScript dans `apps/desktop/src/types/generated/` (ts-rs). Ils sont versionnés ; la CI échoue s'ils ne correspondent plus au Rust. Un changement de contrat casse donc la compilation de l'interface, pas son exécution.
-- **Commandes autorisées nommément.** `build.rs` déclare les sept commandes ; chacune a sa permission dans la capacité de la fenêtre principale ([SECURITY.md](../security/SECURITY.md#tauri)). Toute autre commande est refusée par Tauri.
+- **Commandes autorisées nommément.** `build.rs` déclare les dix commandes ; chacune a sa permission dans la capacité de la fenêtre principale ([SECURITY.md](../security/SECURITY.md#tauri)). Toute autre commande est refusée par Tauri.
 
 Le moteur est branché (WCL-031) : l'hôte installe le hook au lancement, `set_enabled` l'installe ou le retire, et les instantanés portent les appuis réels lus dans la file du hook. Les réglages sont enregistrés dans `%APPDATA%\Wildya\CPS Limiter\config.json` à chaque changement accepté.
 
+Les préférences (WCL-028) sont dans `preferences.json`, à côté, avec les mêmes règles de chargement et d'écriture. Elles décident du lancement :
+
+- **Défauts de lancement.** Le mode, la limite et le périmètre par défaut remplacent ceux de `config.json` à chaque lancement (« Utilisé à chaque lancement ») ; le lissage, le debounce et les boutons gardent la dernière valeur. « Réglages par défaut » de la page Limiteur rétablit ces défauts.
+- **Filtrage au lancement.** Désactivé, le hook n'est pas installé tant que le joueur n'active pas le limiteur.
+- **Fenêtre cachée.** L'application démarre dans la zone de notification si Windows l'a lancée (`--autostart`) ou si « Lancer minimisé » est coché ; la fenêtre principale est créée invisible et montrée seulement sinon. Une relance en administrateur montre toujours la fenêtre.
+- **Fermeture.** « Réduire dans la zone de notification » décoché, fermer la fenêtre quitte l'application.
+- **Démarrage avec Windows.** Valeur `Wildya CPS Limiter` de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, qui lance l'exécutable avec `--autostart`. Le registre fait foi : la case reflète la valeur au lancement, et un exécutable déplacé met la valeur à jour. Le registre est écrit avant le fichier : si Windows refuse, rien ne change et le joueur voit pourquoi.
+
+Les préférences d'affichage (clics bloqués affichés, durée d'historique de 1, 2 ou 5 min) et le thème restent dans la WebView : ils ne changent rien au moteur.
+
 ## État de l'interface
 
-Un seul magasin par fenêtre ([`hostStore.ts`](../../apps/desktop/src/state/hostStore.ts)) charge l'état initial, s'abonne au canal de l'hôte et remplace sa vue à chaque message. Les composants le lisent par `useSyncExternalStore` ; ceux qui n'ont besoin que d'une valeur simple passent par un sélecteur et ne rendent que si elle change. Aucune bibliothèque d'état : le flux est à sens unique (hôte vers interface) et les commandes renvoient la valeur acceptée par le Rust, que le magasin applique telle quelle. L'historique des appuis est borné à la durée gardée (2 min par défaut).
+Un seul magasin par fenêtre ([`hostStore.ts`](../../apps/desktop/src/state/hostStore.ts)) charge l'état initial, s'abonne au canal de l'hôte et remplace sa vue à chaque message. Les composants le lisent par `useSyncExternalStore` ; ceux qui n'ont besoin que d'une valeur simple passent par un sélecteur et ne rendent que si elle change. Aucune bibliothèque d'état : le flux est à sens unique (hôte vers interface) et les commandes renvoient la valeur acceptée par le Rust, que le magasin applique telle quelle. L'historique des appuis est borné à la durée gardée (2 min par défaut, réglable dans les statistiques).
 
 Le thème est une préférence d'affichage, gardée dans la WebView (`localStorage`) et appliquée par `data-theme` sur `<html>` ; « Système » suit Windows en direct.
 

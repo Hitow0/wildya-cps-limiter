@@ -3,10 +3,15 @@
 //! - Une seule instance : une deuxième ouverture remet la fenêtre existante au premier plan
 //!   (deux hooks se feraient concurrence).
 //! - Fermer la fenêtre la détruit (WebView libérée) ; l'application reste dans la zone de
-//!   notification. « Quitter » dans le menu de l'icône arrête tout.
+//!   notification, sauf si la préférence « Réduire dans la zone de notification » est coupée.
+//!   « Quitter » dans le menu de l'icône arrête tout.
+//! - La fenêtre est créée cachée et montrée au démarrage, sauf lancement par la clé Run ou
+//!   préférence « Lancer minimisé » : l'application démarre alors dans la zone de notification.
 //!
 //! Le menu complet de la zone de notification (CPS, mode, activation) arrive avec WCL-029.
 
+mod about;
+mod autostart;
 mod commands;
 pub mod contract;
 mod elevation;
@@ -20,42 +25,59 @@ use std::time::Duration;
 
 use tauri::{Manager, RunEvent};
 
-/// Crée l'état de l'hôte avec les réglages enregistrés.
+/// Lit une valeur enregistrée et signale ce qui a été remplacé.
+fn load_stored<T: store::Stored>(dir: Option<&std::path::Path>) -> T {
+    let Some(dir) = dir else {
+        return T::default();
+    };
+    let loaded = store::load::<T>(dir);
+    if loaded.corrupt {
+        eprintln!(
+            "{}.json illisible, mis de côté : valeurs par défaut",
+            T::NAME
+        );
+    }
+    if !loaded.rejected.is_empty() {
+        eprintln!(
+            "{}.json : champs invalides remplacés : {}",
+            T::NAME,
+            loaded.rejected.join(", ")
+        );
+    }
+    loaded.value
+}
+
+/// Crée l'état de l'hôte : réglages enregistrés, avec le mode, la limite et le périmètre par
+/// défaut des préférences ; démarrage avec Windows relu dans le registre.
 fn load_host() -> host::Host {
     let dir = store::dir();
-    let config = match &dir {
-        Some(dir) => {
-            let loaded = store::load(dir);
-            if loaded.corrupt {
-                eprintln!("réglages illisibles, mis de côté : réglages par défaut");
-            }
-            if !loaded.rejected.is_empty() {
-                eprintln!(
-                    "réglages invalides remplacés : {}",
-                    loaded.rejected.join(", ")
-                );
-            }
-            loaded.config
-        }
-        None => contract::Config::default(),
-    };
-    host::Host::new(elevation::is_elevated(), config, dir)
+    let saved = load_stored::<contract::Config>(dir.as_deref());
+    let mut preferences = load_stored::<contract::Preferences>(dir.as_deref());
+    preferences.autostart = autostart::is_enabled();
+    autostart::refresh();
+    let config = preferences.launch_config(&saved);
+    host::Host::new(elevation::is_elevated(), config, dir).with_preferences(preferences)
 }
 
 /// Démarre l'application. Ne rend la main qu'à la sortie.
 pub fn run() {
     // Relance en administrateur : l'ancienne instance doit être partie avant que le plugin
     // single-instance ne regarde.
-    if let Some(pid) = elevation::relaunched_from(std::env::args()) {
+    let relaunched = elevation::relaunched_from(std::env::args());
+    if let Some(pid) = relaunched {
         elevation::wait_for_exit(pid, Duration::from_secs(10));
     }
+    let host = load_host();
+    // Une relance en administrateur montre toujours la fenêtre : le joueur vient de la demander.
+    let hidden = relaunched.is_none()
+        && (autostart::launched_by(std::env::args()) || host.preferences().start_minimized);
 
     let app = tauri::Builder::default()
         // Le plugin single-instance doit être enregistré en premier.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::show_main(app);
         }))
-        .manage(load_host())
+        .manage(host)
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::set_config,
@@ -64,11 +86,17 @@ pub fn run() {
             commands::subscribe_snapshots,
             commands::relaunch_elevated,
             commands::trial_press,
+            commands::set_preferences,
+            commands::get_about,
+            commands::open_website,
         ])
-        .setup(|app| {
+        .setup(move |app| {
             tray::create(app.handle())?;
-            // Le limiteur démarre actif (réglage « Filtrage au lancement », WCL-028).
-            app.state::<host::Host>().set_enabled(true);
+            let host = app.state::<host::Host>();
+            host.set_enabled(host.preferences().filter_on_launch);
+            if !hidden {
+                window::show_main(app.handle());
+            }
             host::spawn_pump(app.handle().clone());
             Ok(())
         })
@@ -86,7 +114,10 @@ pub fn run() {
         RunEvent::ExitRequested { code, api, .. } => {
             // `code` est vide quand la dernière fenêtre se ferme : on reste dans la zone de
             // notification. Un `exit(…)` explicite (menu « Quitter ») porte un code.
-            if code.is_none() && handle.webview_windows().is_empty() {
+            if code.is_none()
+                && handle.webview_windows().is_empty()
+                && handle.state::<host::Host>().preferences().close_to_tray
+            {
                 api.prevent_exit();
             }
         }
