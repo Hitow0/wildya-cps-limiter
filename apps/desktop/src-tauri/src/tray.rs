@@ -1,8 +1,14 @@
 //! Zone de notification : icône selon l'état, infobulle avec l'état et les CPS, menu natif.
 //!
 //! Le limiteur continue fenêtre fermée et se pilote d'ici : activer ou couper, changer de mode,
-//! rouvrir la fenêtre, quitter (ce qui retire le hook). Un thread relit l'état de l'hôte quatre
-//! fois par seconde et ne touche à l'icône, à l'infobulle ou au menu que s'ils ont changé.
+//! rouvrir la fenêtre, quitter (ce qui retire le hook). Quatre fois par seconde, l'état de l'hôte
+//! est relu et l'icône, l'infobulle ou le menu ne sont touchés que s'ils ont changé.
+//!
+//! Tout se fait sur le thread principal. Tauri n'y modifie le menu et l'icône que là : appelé
+//! d'ailleurs, un setter y renvoie le travail et attend. Le thread de rafraîchissement le faisait en
+//! tenant le verrou `shown` ; un clic dans le menu, traité sur le thread principal, rafraîchit aussi
+//! et voulait ce verrou : chacun attendait l'autre, l'application ne répondait plus. Le thread
+//! `wcl-tray` ne fait donc que poster le rafraîchissement, sans jamais attendre.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -213,6 +219,7 @@ impl Items {
         *shown = Some(next);
     }
 
+    /// Thread principal seulement (voir l'en-tête du module).
     fn refresh(&self, app: &AppHandle) {
         let (status, config, cps) = app.state::<Host>().live();
         self.apply(view(&status, &config, &cps));
@@ -361,7 +368,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .name("wcl-tray".into())
         .spawn(move || {
             loop {
-                handle.state::<Items>().refresh(&handle);
+                // Posté, jamais attendu : voir l'en-tête du module.
+                let app = handle.clone();
+                let _ = handle.run_on_main_thread(move || app.state::<Items>().refresh(&app));
                 std::thread::sleep(REFRESH);
             }
         });

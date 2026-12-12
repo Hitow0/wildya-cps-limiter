@@ -3,11 +3,17 @@
 //! `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, …, WINEVENT_OUTOFCONTEXT)` prévient de chaque
 //! changement ; on relit alors la fenêtre au premier plan, sa classe, le nom de son processus et son
 //! élévation.
+//!
+//! L'événement ne suffit pas : au lancement de Lunar 1.8.9, Windows annonce la fenêtre du jeu alors
+//! qu'elle n'est pas encore au premier plan, puis la passe au premier plan deux secondes plus tard
+//! sans nouvel événement. Le jeu restait non détecté, donc non filtré, jusqu'au premier Alt+Tab.
+//! Le thread relit donc aussi le premier plan toutes les [`POLL_MS`] millisecondes et réévalue
+//! quand la fenêtre a changé.
 //! Lecture seule : aucune injection, aucune lecture de la mémoire ou des fichiers du jeu.
 
 use std::ffi::c_void;
 use std::ptr::null_mut;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::thread::JoinHandle;
 
@@ -22,8 +28,8 @@ use windows_sys::Win32::System::Threading::{
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     EVENT_SYSTEM_FOREGROUND, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowTextW,
-    GetWindowThreadProcessId, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
-    WINEVENT_OUTOFCONTEXT, WM_QUIT, WM_USER,
+    GetWindowThreadProcessId, KillTimer, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
+    SetTimer, WINEVENT_OUTOFCONTEXT, WM_QUIT, WM_TIMER, WM_USER,
 };
 
 use crate::hook::IN_SCOPE;
@@ -152,6 +158,12 @@ pub(crate) static OUT_OF_REACH: AtomicBool = AtomicBool::new(false);
 pub(crate) static CHANGES: AtomicU32 = AtomicU32::new(0);
 static SELF_ELEVATED: AtomicBool = AtomicBool::new(false);
 static THREAD_ID: AtomicU32 = AtomicU32::new(0);
+/// Dernière fenêtre évaluée, comparée au premier plan à chaque relecture.
+static EVALUATED: AtomicIsize = AtomicIsize::new(0);
+
+/// Intervalle de relecture du premier plan, en millisecondes : un changement manqué par
+/// l'événement est rattrapé en 100 ms au plus.
+pub const POLL_MS: u32 = 100;
 
 /// Dernière fenêtre vue au premier plan.
 pub(crate) fn foreground() -> Foreground {
@@ -277,7 +289,17 @@ fn evaluate(hwnd: HWND) {
     );
     refresh_in_scope();
     *FOREGROUND.lock().unwrap_or_else(PoisonError::into_inner) = window;
+    EVALUATED.store(hwnd as isize, Ordering::Relaxed);
     CHANGES.fetch_add(1, Ordering::Relaxed);
+}
+
+/// Relecture périodique : réévalue si le premier plan n'est plus la fenêtre évaluée.
+fn poll() {
+    // SAFETY: simple lecture.
+    let current = unsafe { GetForegroundWindow() };
+    if !current.is_null() && current as isize != EVALUATED.load(Ordering::Relaxed) {
+        evaluate(current);
+    }
 }
 
 unsafe extern "system" fn on_foreground(
@@ -345,9 +367,17 @@ pub(crate) fn start(rules: ScopeRules) -> Result<JoinHandle<()>, ScopeError> {
             }
             // SAFETY: sans précondition.
             evaluate(unsafe { GetForegroundWindow() });
+            // SAFETY: minuterie de thread (sans fenêtre) : WM_TIMER arrive dans cette file.
+            let timer = unsafe { SetTimer(null_mut(), 0, POLL_MS, None) };
             let _ = tx.send(Ok(()));
             // SAFETY: `msg` est une variable locale valide.
-            while unsafe { GetMessageW(&mut msg, null_mut(), 0, 0) } > 0 {}
+            while unsafe { GetMessageW(&mut msg, null_mut(), 0, 0) } > 0 {
+                if msg.message == WM_TIMER {
+                    poll();
+                }
+            }
+            // SAFETY: `timer` vient de SetTimer ; 0 (échec) est ignoré par Windows.
+            unsafe { KillTimer(null_mut(), timer) };
             // SAFETY: `hook` vient de SetWinEventHook.
             unsafe { UnhookWinEvent(hook) };
             THREAD_ID.store(0, Ordering::SeqCst);
@@ -373,6 +403,7 @@ pub(crate) fn stop(handle: JoinHandle<()>) {
         unsafe { PostThreadMessageW(thread, WM_QUIT, 0, 0) };
     }
     let _ = handle.join();
+    EVALUATED.store(0, Ordering::Relaxed);
     SUPPORTED.store(false, Ordering::Relaxed);
     OUT_OF_REACH.store(false, Ordering::Relaxed);
     *FOREGROUND.lock().unwrap_or_else(PoisonError::into_inner) = Foreground::NONE;
@@ -436,5 +467,36 @@ mod tests {
         assert!(CHANGES.load(Ordering::Relaxed) >= 1 || foreground() == Foreground::NONE);
         stop(handle);
         assert_eq!(foreground(), Foreground::NONE);
+    }
+
+    /// Un changement de premier plan sans événement (lancement de Lunar 1.8.9) est rattrapé par la
+    /// relecture : on fait croire au thread qu'il a évalué une autre fenêtre.
+    #[test]
+    fn a_missed_foreground_change_is_caught_by_the_poll() {
+        let _guard = crate::test_lock();
+        // SAFETY: simple lecture.
+        if unsafe { GetForegroundWindow() }.is_null() {
+            eprintln!("aucune fenêtre au premier plan (session sans bureau) : test sans objet");
+            return;
+        }
+        let handle = start(ScopeRules::default()).expect("suivi du premier plan");
+        let stale = Foreground {
+            class: "fenêtre disparue".to_owned(),
+            ..Foreground::NONE
+        };
+        *FOREGROUND.lock().unwrap_or_else(PoisonError::into_inner) = stale.clone();
+        EVALUATED.store(1, Ordering::Relaxed);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1000);
+        while foreground() == stale && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        let caught = foreground();
+        let evaluated = EVALUATED.load(Ordering::Relaxed);
+        stop(handle);
+        assert_ne!(
+            caught, stale,
+            "la relecture n'a pas réévalué le premier plan"
+        );
+        assert_ne!(evaluated, 1);
     }
 }
