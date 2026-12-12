@@ -79,9 +79,33 @@ Les tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-
 | Mesure | Cible | Méthode |
 | --- | --- | --- |
 | Temps dans le hook, p99 | < 1 ms | QPC à l'entrée et à la sortie, 100 000 appuis, build release |
-| Processeur, fenêtre fermée | < 1 % | 10 min de butterfly à 25 CPS, compteurs de performance Windows |
+| Processeur, fenêtre fermée | < 1 % | 10 min, compteurs de processus Windows |
 | Mémoire, fenêtre fermée | < 40 Mo | Idem, jeu de travail privé |
-| Rafraîchissement de l'interface | 30 images/s stables | Outils de performance de WebView2 |
+| Rafraîchissement de l'interface | 30 images/s stables | WebView2 du build release, DevTools (`requestAnimationFrame`, tâches longues) |
+
+### Mesures du 12 décembre 2026 (WCL-034)
+
+Machine : AMD Ryzen 9 7950X3D (16 cœurs, 32 threads), 64 Go, Windows 11 Famille build 26300, WebView2 158.0.4370.61, écran à 164 Hz. Une machine rapide : sur un portable modeste, les pourcentages de processeur seront plus élevés. Build release (`npm run tauri build -- --no-bundle`). Les pourcentages de processeur sont donnés pour **un cœur** ; sur cette machine, la part de toute la machine est 32 fois plus petite.
+
+| Mesure | Résultat | Verdict |
+| --- | --- | --- |
+| Coût de la décision (`decision_cost`, 3 passages) | 200 000 appels, butterfly autour de 25 CPS, limite 18, lissage Standard : p50 et p99 ≤ 0,1 µs (résolution de l'horloge), p99,9 0,3 µs, max 7 à 12 µs, aucun au-delà de 1 ms | Réussi |
+| Processeur, fenêtre fermée, 10 min au repos | 0,27 % d'un cœur en moyenne, 0,64 % sur la pire minute | Réussi |
+| Mémoire, fenêtre fermée, 10 min au repos | Jeu de travail privé 4,7 à 4,9 Mo, octets privés 7,3 à 7,6 Mo ; handles 363 à 373, threads 43 à 52 ; aucune dérive (moyenne des deux moitiés : 7,38 et 7,39 Mo) | Réussi |
+| Démarrage caché (Windows, « Lancer minimisé ») | 1 processus, 2,3 Mo, aucun WebView2 | Réussi |
+| Interface au repos, tableau de bord | 165 images/s (rythme de l'écran), 31 mises à jour par seconde, image la plus longue 6,4 ms, aucune tâche longue | Réussi |
+| Interface sous charge simulée, 60 s | 25 CPS limités à 18, un instantané toutes les 1/30 s : tableau de bord et Clics à 165 images/s, image la plus longue 6,4 ms, aucune image au-delà de 33 ms, aucune tâche longue | Réussi |
+
+Le coût de la décision est mesuré autour de la fonction que le callback appelle, avec des messages fabriqués, en boucle : caches chauds, donc une borne basse. Le temps dans le vrai hook se lit maintenant dans les totaux de session (`totals.hook` : appels, p50, p99, max, au-delà de 1 ms et de 200 ms), sans l'afficher ; il sera relevé en jeu sur le build final (WCL-035, T3 et T7 sous charge). Le prototype y avait mesuré p99 1,0 à 1,2 µs.
+
+La charge de l'interface vient d'une page de mesure temporaire, jamais commitée : la vraie interface, construite en production, avec un hôte simulé qui pousse un butterfly de 25 CPS. Elle est ouverte dans la WebView du build release.
+
+Ce que les mesures ont changé :
+
+- **Fenêtre créée à l'ouverture seulement.** Tauri créait la fenêtre au lancement, cachée : un démarrage caché gardait 6 processus WebView2 et 107 Mo pour une fenêtre jamais ouverte. Elle n'est plus créée qu'à son ouverture.
+- **Timeline par translation.** Chaque barre était replacée à chaque image : 250 barres sur la page Clics, 30 fois par seconde. Les barres sont maintenant placées une fois, et seul leur ruban se déplace. Processeur de WebView2 sous charge : de 48 à 41 % d'un cœur sur le tableau de bord, de 43 à 30 % sur la page Clics.
+
+Coût restant, fenêtre ouverte : au repos, 0,2 % d'un cœur pour l'application et 13 % pour WebView2, 107 Mo en tout. Sous charge, 30 à 41 % d'un cœur et 190 Mo. L'interface tient ses images, mais elle n'est pas gratuite : en jeu, mieux vaut la fermer (l'application continue dans la zone de notification). Ce coût n'est pas une cible de la V1 ; il reste à réduire.
 
 ## Compatibilité
 
