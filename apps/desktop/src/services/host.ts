@@ -1,0 +1,49 @@
+import { Channel, invoke } from '@tauri-apps/api/core';
+import type {
+  AppState,
+  Config,
+  ConfigError,
+  ConfigPatch,
+  HostMessage,
+  SessionTotals,
+  Status,
+} from '../types/contract';
+
+/**
+ * Seul point de contact avec l'hôte Tauri. Les noms et les arguments suivent le contrat
+ * d'OVERVIEW.md ; les types viennent de Rust.
+ */
+export const host = {
+  /** Réglages, statut et totaux, à l'ouverture de la fenêtre. */
+  getState: () => invoke<AppState>('get_state'),
+
+  /** Valide côté Rust ; en cas de refus, la promesse est rejetée avec un {@link ConfigError}. */
+  setConfig: (patch: ConfigPatch) => invoke<Config>('set_config', { patch }),
+
+  setEnabled: (enabled: boolean) => invoke<Status>('set_enabled', { enabled }),
+
+  resetStats: () => invoke<SessionTotals>('reset_stats'),
+
+  /**
+   * Ouvre le canal de l'hôte : le statut arrive tout de suite, puis les instantanés à 30 Hz au
+   * plus. Le canal se ferme avec la fenêtre.
+   */
+  subscribe: async (onMessage: (message: HostMessage) => void): Promise<void> => {
+    const channel = new Channel<HostMessage>();
+    channel.onmessage = onMessage;
+    await invoke('subscribe_snapshots', { channel });
+  },
+
+  /** Relance en administrateur ; rejetée avec un message si le joueur refuse dans Windows. */
+  relaunchElevated: () => invoke<undefined>('relaunch_elevated'),
+};
+
+/** Vrai si une erreur rejetée par `setConfig` est un refus de validation. */
+export function isConfigError(error: unknown): error is ConfigError {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    typeof (error as Record<string, unknown>).field === 'string' &&
+    typeof (error as Record<string, unknown>).message === 'string'
+  );
+}

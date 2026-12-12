@@ -100,6 +100,8 @@ flowchart LR
 
 ## Communication frontend et backend
 
+Le contrat est implémenté (WCL-012) : types dans [`contract.rs`](../../apps/desktop/src-tauri/src/contract.rs), commandes dans [`commands.rs`](../../apps/desktop/src-tauri/src/commands.rs), service TypeScript dans [`services/host.ts`](../../apps/desktop/src/services/host.ts).
+
 ```mermaid
 sequenceDiagram
   autonumber
@@ -109,35 +111,47 @@ sequenceDiagram
   participant Hook as Thread hook
 
   UI->>Host: get_state()
-  Host-->>UI: État complet (réglages, statut, statistiques)
+  Host-->>UI: État complet (réglages, statut, totaux, version)
   UI->>Host: subscribe_snapshots(channel)
-  loop 30 fois par seconde au plus
-    Stats-->>UI: Instantané (CPS, barres récentes, totaux)
+  Host-->>UI: status (tout de suite)
+  loop 30 fois par seconde au plus, quand quelque chose change
+    Stats-->>UI: snapshot (CPS, appuis récents, totaux)
   end
   UI->>Host: set_config({ limit: 17 })
-  Host->>Host: Valide et enregistre
+  Host->>Host: Valide chaque champ
   Host->>Hook: Publie la limite (atomique)
-  Host-->>UI: Réglages appliqués
+  Host-->>UI: Réglages appliqués, ou champ refusé
   Hook->>Stats: Décisions (file SPSC)
   Note over Hook,Stats: Le hook ne parle jamais à l'interface directement
-  Host-->>UI: Événement status (Minecraft détecté, hook rétabli…)
+  Host-->>UI: status (Minecraft détecté, hook rétabli…)
 ```
 
-| Commande | Effet |
-| --- | --- |
-| `get_state` | Réglages, statut du moteur, statistiques de session |
-| `set_config` | Mode, limite, lissage, debounce, périmètre, boutons ; validés puis publiés |
-| `set_enabled` | Active ou désactive le limiteur (installe ou retire le hook) |
-| `reset_stats` | Remet les compteurs à zéro ; la fenêtre d'une seconde du moteur est conservée |
-| `subscribe_snapshots` | Ouvre le canal d'instantanés à 30 Hz |
-| `relaunch_elevated` | Relance l'application en administrateur (cas Minecraft élevé) |
+| Commande | Arguments | Réponse |
+| --- | --- | --- |
+| `get_state` | — | `AppState` : réglages, statut, totaux de session, version |
+| `set_config` | `patch: ConfigPatch` (champs présents seulement) | `Config` appliquée, ou rejet `ConfigError { field, message }` |
+| `set_enabled` | `enabled: boolean` | `Status` (installe ou retire le hook à partir de WCL-031) |
+| `reset_stats` | — | `SessionTotals` remis à zéro ; la fenêtre d'une seconde du moteur est conservée |
+| `subscribe_snapshots` | `channel: Channel<HostMessage>` | Rien ; les messages arrivent sur le canal |
+| `relaunch_elevated` | — | L'application se relance en administrateur, ou rejet avec un message (refus UAC, déjà élevée) |
 
-| Événement | Contenu |
-| --- | --- |
-| `snapshot` | CPS détectés, transmis et bloqués sur 1 s, barres depuis le dernier instantané, totaux |
-| `status` | Moteur (actif, en veille, arrêté, dégradé), Minecraft détecté, bandeaux système |
+Le canal porte un seul type de message, `HostMessage`, étiqueté par `kind` :
 
-Les types partagés sont définis en Rust et générés pour TypeScript, pour qu'un changement de contrat casse la compilation et pas l'exécution.
+| `kind` | Contenu | Quand |
+| --- | --- | --- |
+| `status` | Moteur (arrêté, démarrage, actif, en veille, dégradé, erreur), Minecraft (absent, détecté, version non prise en charge), élévation, clics injectés vus | À l'abonnement, puis à chaque changement |
+| `snapshot` | CPS détectés, transmis et bloqués sur 1 s, appuis arrivés depuis le précédent (instant, bouton, raison, écart), totaux | 30 fois par seconde au plus, seulement si un appui est arrivé ou si les CPS ont changé |
+
+Choix et garanties :
+
+- **Un canal plutôt que des événements Tauri.** Le statut passe par le même canal que les instantanés : l'interface n'a pas besoin des permissions d'écoute d'événements, et les messages arrivent dans l'ordre d'envoi.
+- **Validation côté Rust.** `ConfigPatch` refuse les champs inconnus et les valeurs hors type à la désérialisation (rejet texte de Tauri) ; `Config::apply` vérifie ensuite les bornes (limite 1–20, debounce 0–10 ms) et renvoie le champ fautif. Un refus laisse les réglages inchangés.
+- **Cadence.** Un thread dédié cadence les instantanés : deux envois sont toujours séparés d'au moins 1/30 s ; après un retard (veille de Windows), il repart sans rattraper.
+- **Abonnés.** Un canal dont la fenêtre a été détruite est oublié au premier envoi qui échoue.
+- **Types générés.** `cargo test -p wcl-desktop` écrit les types TypeScript dans `apps/desktop/src/types/generated/` (ts-rs). Ils sont versionnés ; la CI échoue s'ils ne correspondent plus au Rust. Un changement de contrat casse donc la compilation de l'interface, pas son exécution.
+- **Commandes autorisées nommément.** `build.rs` déclare les six commandes ; chacune a sa permission dans la capacité de la fenêtre principale ([SECURITY.md](../security/SECURITY.md#tauri)). Toute autre commande est refusée par Tauri.
+
+Tant que le moteur n'est pas branché (WCL-031), les instantanés ne contiennent aucun appui et `set_enabled` ne change que le statut.
 
 ## Cycle de vie du moteur
 

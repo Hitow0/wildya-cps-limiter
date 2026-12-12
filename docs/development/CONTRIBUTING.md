@@ -76,7 +76,8 @@ La stratégie complète, le banc de test et les tests du prototype sont dans [TE
 - `strict` activé, aucun `any` non justifié.
 - Composants fonctionnels, un dossier par fonctionnalité (`features/dashboard`, `features/clicks`…).
 - Couleurs, rayons et espacements uniquement via les jetons du [design system](../design/DESIGN_SYSTEM.md) ; aucune valeur en dur.
-- Les types du contrat avec Rust sont générés, jamais écrits à la main.
+- Les types du contrat avec Rust sont générés, jamais écrits à la main : après un changement dans `contract.rs`, lancer `cargo test -p wcl-desktop` et versionner `apps/desktop/src/types/generated/`. La CI échoue s'ils sont en retard.
+- L'interface ne parle à l'hôte que par `src/services/host.ts`.
 - La timeline temps réel dessine en Canvas 2D, hors du rendu React.
 
 ### Textes de l'interface
