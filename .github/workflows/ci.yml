@@ -44,6 +44,8 @@ jobs:
       - name: Toolchain (rust-toolchain.toml)
         run: rustup toolchain install
 
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
       - name: Format
         run: cargo fmt --all --check
 
@@ -53,16 +55,29 @@ jobs:
       - name: Tests
         run: cargo test --locked -p cps-engine
 
-  # Espace de travail complet, entrée Windows comprise (WCL-011).
+  # Espace de travail complet : entrée Windows et hôte Tauri (WCL-009, WCL-011).
   rust-windows:
     name: rust-windows
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # L'hôte Tauri embarque apps/desktop/dist à la compilation : l'interface doit exister.
+      - name: Interface
+        run: |
+          npm ci
+          npm run build
+
       - name: Toolchain (rust-toolchain.toml)
         run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings

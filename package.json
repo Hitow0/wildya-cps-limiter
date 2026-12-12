@@ -11,7 +11,8 @@
     "typecheck": "npm run typecheck -w apps/desktop",
     "lint": "npm run lint -w apps/desktop",
     "format": "npm run format -w apps/desktop",
-    "test": "npm run test -w apps/desktop"
+    "test": "npm run test -w apps/desktop",
+    "tauri": "npm run tauri -w apps/desktop --"
   },
   "engines": {
     "node": ">=24"

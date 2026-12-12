@@ -31,6 +31,26 @@ Un hook souris global est, techniquement, ce qu'utilise un logiciel espion. L'ap
 
 Capacités au strict minimum : aucune permission de système de fichiers générique, aucun accès shell, aucune requête HTTP depuis l'interface. Les seules commandes exposées sont celles du contrat frontend/backend ([OVERVIEW.md](../architecture/OVERVIEW.md#communication-frontend-et-backend)). Politique de sécurité du contenu stricte : aucun script distant, polices et images embarquées.
 
+Capacités accordées à la fenêtre principale (`apps/desktop/src-tauri/capabilities/main.json`). Toute permission ajoutée doit apparaître ici, avec sa raison.
+
+| Permission | Raison | Depuis |
+| --- | --- | --- |
+| `core:window:allow-start-dragging` | Déplacer la fenêtre par la barre de titre personnalisée (fenêtre sans décoration Windows). | WCL-009 |
+| `core:window:allow-minimize` | Bouton « Réduire » de la barre de titre. | WCL-009 |
+| `core:window:allow-close` | Bouton « Fermer » : la fenêtre est détruite, l'application reste dans la zone de notification. | WCL-009 |
+
+Aucune autre permission : pas de `core:default`, pas de plugin de fichiers, de shell, de HTTP ni de presse-papiers. L'interface est servie par le protocole interne de Tauri, l'API globale `window.__TAURI__` est désactivée et les prototypes JavaScript sont gelés (`freezePrototype`).
+
+Politique de sécurité du contenu (`tauri.conf.json`) :
+
+| Directive | Valeur | Raison |
+| --- | --- | --- |
+| `default-src`, `script-src`, `font-src` | `'self'` | Scripts et polices du bundle seulement. |
+| `style-src` | `'self' 'unsafe-inline'` | Styles en ligne de React (largeurs de barres, couleurs d'état) ; aucun script en ligne. |
+| `img-src` | `'self' data:` | Icônes SVG du bundle. |
+| `connect-src` | `ipc: http://ipc.localhost` | Canal de commandes avec l'hôte, rien d'autre. |
+| `object-src`, `base-uri`, `form-action`, `frame-ancestors` | `'none'` | Ni plugin, ni formulaire, ni intégration dans une autre page. |
+
 ## Surface d'attaque
 
 | Entrée | Risque | Mesure |
