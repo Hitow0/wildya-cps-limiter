@@ -10,5 +10,5 @@
     // Titres identiques autorisés sous des parents différents (D1, D2… dans les docs).
     "MD024": { "siblings_only": true }
   },
-  "ignores": ["node_modules/**", "target/**", "dist/**"]
+  "ignores": ["**/node_modules/**", "**/target/**", "**/dist/**"]
 }

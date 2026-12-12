@@ -44,9 +44,9 @@ En mode **Smart**, dans cet ordre :
 | 2 | — | front ← t | — |
 | 3 | — | Le seau de lissage se remplit du temps écoulé | — |
 | 4 | Au moins N appuis transmis dans ]t − 1000, t] | Bloqué | Limite atteinte |
-| 5 | Lissage actif et t − dernier transmis < 25 ms | Bloqué | Même tick |
-| 6 | Lissage actif et seau < 1 jeton | Bloqué | Rafale trop serrée |
-| 7 | — | Transmis : un jeton consommé, t ajouté à la fenêtre, dernier transmis ← t | — |
+| 5 | Lissage actif, au moins N − 3 appuis transmis dans ]t − 1000, t], et t − dernier transmis < 25 ms | Bloqué | Même tick |
+| 6 | Lissage actif, au moins N − 3 appuis transmis dans ]t − 1000, t], et seau < 1 jeton | Bloqué | Rafale trop serrée |
+| 7 | — | Transmis : un jeton consommé si le lissage est actif (le seau ne descend pas sous 0), t ajouté à la fenêtre, dernier transmis ← t | — |
 
 ### Décision sur un relâchement à l'instant t
 
@@ -69,6 +69,8 @@ Le lissage ajoute deux règles, pensées pour les ticks de 50 ms :
 
 Le seau est plein au démarrage. Un changement de lissage s'applique à l'appui suivant (le seau est ramené au nouveau plafond).
 
+**Seuil d'activation.** Les deux règles n'agissent qu'à partir de N − 3 appuis transmis dans la seconde (15 pour une limite de 18 ; dès le premier appui si N ≤ 3). Sous ce seuil, tout appui passe : un joueur qui respecte la limite ne perd rien. Le seau continue de suivre le rythme (un jeton par appui transmis, plancher à 0), pour que le lissage parte du bon état quand le seuil est atteint. Raison : en jeu, sans ce seuil, la règle du demi-tick retirait 10 % des clics d'un butterfly qui ne dépassait jamais la limite (mesures ci-dessous).
+
 ## Algorithme de limitation
 
 ```mermaid
@@ -80,8 +82,8 @@ flowchart TD
   D -->|non| F["front ← t<br/>remplir le seau"]
   F --> W{"N appuis transmis<br/>dans la dernière seconde ?"}
   W -->|oui| BW["Bloqué · limite atteinte"]
-  W -->|non| S{"Lissage actif ?"}
-  S -->|non| Pass["Transmis<br/>ajouté à la fenêtre"]
+  W -->|non| S{"Lissage actif et<br/>au moins N − 3 transmis ?"}
+  S -->|non| Pass["Transmis<br/>ajouté à la fenêtre<br/>jeton consommé si lissage"]
   S -->|oui| G{"t − dernier transmis < 25 ms ?"}
   G -->|oui| BG["Bloqué · même tick"]
   G -->|non| T{"Seau < 1 jeton ?"}
@@ -113,14 +115,16 @@ fn on_press(&mut self, t: f64) -> Decision {
     if self.window.count_since(t - 1000.0) >= self.limit {
         return Decision::Block(Reason::Window);
     }
-    if cap > 0.0 && t - self.last_pass < 25.0 {
+    // Le lissage n'agit que près de la limite : au moins N − 3 appuis transmis dans la seconde.
+    let smoothing = cap > 0.0 && self.window.count_since(t - 1000.0) >= self.limit.saturating_sub(3);
+    if smoothing && t - self.last_pass < 25.0 {
         return Decision::Block(Reason::SameTick);
     }
-    if cap > 0.0 && self.tokens < 1.0 {
+    if smoothing && self.tokens < 1.0 {
         return Decision::Block(Reason::Rate);
     }
     if cap > 0.0 {
-        self.tokens -= 1.0;
+        self.tokens = (self.tokens - 1.0).max(0.0);
     }
     self.window.push(t);
     self.last_pass = t;
@@ -154,23 +158,23 @@ Sur toute fenêtre d'une seconde, 5 appuis transmis au plus. Le trou de 400 à 1
 
 ### Lissage Standard, limite 18
 
-Butterfly régulier, un appui toutes les 30 ms (33 CPS). Le seau se remplit de 0,0171 jeton par ms (0,95 × 18 / 1000).
+Butterfly régulier, un appui toutes les 30 ms (33 CPS). Le seau se remplit de 0,0171 jeton par ms (0,95 × 18 / 1000). Les 15 premiers appuis, de 0 à 420 ms, passent tous : le lissage n'agit qu'à partir de 15 appuis transmis. Ils vident le seau.
 
-| t (ms) | Seau avant décision | Écart au dernier transmis | Décision |
-| --- | --- | --- | --- |
-| 0 | 2 | — | Transmis (seau 1) |
-| 30 | 1,513 | 30 | Transmis (seau 0,513) |
-| 60 | 1,026 | 30 | Transmis (seau 0,026) |
-| 90 | 0,539 | 30 | Bloqué · rafale trop serrée |
-| 120 | 1,052 | 60 | Transmis (seau 0,052) |
-| 150 | 0,565 | 30 | Bloqué · rafale trop serrée |
-| 180 | 1,078 | 60 | Transmis (seau 0,078) |
+| t (ms) | Appuis transmis dans la seconde | Seau avant décision | Écart au dernier transmis | Décision |
+| --- | --- | --- | --- | --- |
+| 450 | 15 | 0,513 | 30 | Bloqué · rafale trop serrée |
+| 480 | 15 | 1,026 | 60 | Transmis (seau 0,026) |
+| 510 | 16 | 0,539 | 30 | Bloqué · rafale trop serrée |
+| 540 | 16 | 1,052 | 60 | Transmis (seau 0,052) |
+| 570 | 17 | 0,565 | 30 | Bloqué · rafale trop serrée |
+| 600 | 17 | 1,078 | 60 | Transmis (seau 0,078) |
+| 630 | 18 | 0,591 | 30 | Bloqué · limite atteinte |
 
-Après la rafale autorisée par le seau, un appui sur deux passe, toutes les 60 ms : environ un tick sur un, sans long trou. La cadence moyenne converge vers 0,95 × 18 = 17,1 CPS.
+Près de la limite, un appui sur deux passe, toutes les 60 ms : environ un tick sur un, sans long trou. La cadence moyenne converge vers 0,95 × 18 = 17,1 CPS.
 
 ### Demi-tick
 
-Lissage Standard. Appui transmis à t = 0, appui suivant à t = 18 : moins de 25 ms, bloqué (« même tick »). Appui suivant à t = 51 : transmis.
+Lissage Standard, près de la limite (au moins N − 3 appuis transmis dans la seconde). Appui transmis à t = 0, appui suivant à t = 18 : moins de 25 ms, bloqué (« même tick »). Appui suivant à t = 51 : transmis. Loin de la limite, l'appui de t = 18 serait passé.
 
 ### Debounce 4 ms
 
@@ -201,7 +205,7 @@ Lissage Standard. Appui transmis à t = 0, appui suivant à t = 18 : moins de 25
 
 ## Mesures de simulation
 
-Flux synthétiques (butterfly et rafales, 8 graines, 5 décalages de ticks, limite 18), simulés hors du jeu. Ce sont des estimations pour choisir les réglages, **pas des mesures en jeu** : le test T10 les confirmera ou non.
+Flux synthétiques (butterfly et rafales, 8 graines, 5 décalages de ticks, limite 18), simulés hors du jeu avec un lissage qui agissait dès le premier appui. Ce sont des estimations pour choisir les réglages, **pas des mesures en jeu** : le test T10 les confirmera ou non.
 
 | Politique | CPS transmis | Ticks avec un appui par s | Appuis en double par s | Plus long trou |
 | --- | --- | --- | --- | --- |
@@ -215,7 +219,18 @@ Sur toutes les séquences, le maximum d'appuis transmis sur 20 ticks consécutif
 
 Lecture : le Standard transmet à peine moins (16,7 contre 17,6 CPS) mais touche plus de ticks (15,3 contre 13,8) et divise par près de 3 les appuis gaspillés dans un même tick. L'écart minimal de 50 ms (un appui par tick au plus) a été écarté : il coûte plus de 4 CPS.
 
-Debounce et lissage : avec le lissage Standard, la règle du demi-tick bloque déjà les rebonds à l'appui (quelques ms) ; le debounce ne fait que les étiqueter « rebond ». Il est utile lissage désactivé, et contre les rebonds de relâchement.
+### Mesures sur de vrais clics
+
+Clics physiques en jeu (Lunar 1.8.9), enregistrés par le prototype puis rejoués dans l'algorithme. Le rejeu retrouve exactement les décisions prises en jeu (même nombre d'appuis transmis). Détail : [PROTOTYPE.md](../development/PROTOTYPE.md).
+
+| Cas | Sans lissage | Standard dès le premier appui | Standard près de la limite |
+| --- | --- | --- | --- |
+| Butterfly jusqu'à 18 CPS, limite 18 : appuis transmis | 100 % | 90,2 % | 99,6 % |
+| Clics des trois premiers tests accélérés ×1,5 (jusqu'à 25 CPS), limite 18 : appuis transmis | 91,3 % | 82,1 % | 85,9 % |
+| Idem : pause entre deux coups quand des appuis sont bloqués, 95e centile | 188 ms | 109 ms | 118 ms |
+| Butterfly jusqu'à 19 CPS, limite 12 (mesuré en jeu avec la règle retenue) : pause, 95e centile | 203 ms | 171 ms | 171 ms |
+
+Debounce et lissage : avec le lissage Standard, près de la limite, la règle du demi-tick bloque déjà les rebonds à l'appui (quelques ms) ; le debounce ne fait que les étiqueter « rebond ». Il est utile lissage désactivé, et contre les rebonds de relâchement.
 
 ## Statistiques affichées
 

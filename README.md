@@ -83,15 +83,18 @@ Les choix et les options écartées sont justifiés dans l'[ADR-001](docs/adr/AD
 
 ## Compatibilité
 
-Rien n'est promis avant les tests du prototype. Matrice visée :
+La V1 vise la 1.8.9 et la 1.7.10. Une case ne passe à « compatible » qu'après un test en jeu ; « présumé compatible » : même bibliothèque (LWJGL 2) qu'une version testée, sans test propre. Résultats du prototype : [PROTOTYPE.md](docs/development/PROTOTYPE.md).
 
 | Version · client | Windows 10 22H2 | Windows 11 24H2+ |
 | --- | --- | --- |
-| 1.8.9 vanilla (LWJGL 2) | à tester | à tester |
-| 1.8.9 clients tiers | à tester | à tester |
-| 1.21 vanilla (GLFW) | à tester | à tester |
-| 1.21 client tiers | à tester | à tester |
+| 1.8.9 vanilla (LWJGL 2) | présumé compatible | présumé compatible |
+| 1.8.9 Lunar Client | à tester | compatible (prototype) |
+| 1.8.9 autres clients | à tester | à tester |
+| 1.7.10 vanilla (LWJGL 2) | présumé compatible | présumé compatible |
 | Minecraft lancé en administrateur | à tester | à tester |
+| 1.13 et plus | non pris en charge | non pris en charge |
+
+Sur les versions récentes (mesuré sur 26.2), le jeu lit les clics par une voie que l'outil ne peut pas filtrer sans driver. L'app le signale au lieu de faire semblant de limiter.
 
 ## Releases
 
@@ -134,6 +137,7 @@ Pas en V1.
 | Sécurité et confidentialité | [docs/security/SECURITY.md](docs/security/SECURITY.md) |
 | Développement | [docs/development/CONTRIBUTING.md](docs/development/CONTRIBUTING.md) |
 | Tests | [docs/development/TESTING.md](docs/development/TESTING.md) |
+| Prototype technique, résultats | [docs/development/PROTOTYPE.md](docs/development/PROTOTYPE.md) |
 | Livraison | [docs/deployment/RELEASE.md](docs/deployment/RELEASE.md) |
 | Dépannage | [docs/troubleshooting/TROUBLESHOOTING.md](docs/troubleshooting/TROUBLESHOOTING.md) |
 | Règles Git et tickets | [CONTRIBUTING.md](CONTRIBUTING.md) |

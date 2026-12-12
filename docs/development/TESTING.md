@@ -44,7 +44,7 @@ Les journaux bruts restent hors du dépôt ; seuls les résultats agrégés et l
 
 ## Prototype technique (WCL-021)
 
-Les tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) sont passés par un binaire Rust sans interface, avant tout développement du moteur. Chaque test donne un verdict écrit : réussi, échoué ou non concluant, avec les mesures.
+Les tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) sont passés par un binaire Rust sans interface, avant tout développement du moteur. Chaque test donne un verdict écrit : réussi, échoué ou non concluant, avec les mesures. Code dans [prototype/input-probe](../../prototype/input-probe/README.md), résultats et protocole des tests en jeu dans [PROTOTYPE.md](PROTOTYPE.md). Étape close le 12 décembre 2026 : T5 à T10 sont passés sur le build final (WCL-035).
 
 | Id | Sujet |
 | --- | --- |
@@ -69,7 +69,7 @@ Les tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-
 
 ## Compatibilité
 
-Matrice complète dans l'ADR : 1.8.9 vanilla et clients tiers, 1.21 vanilla et client tiers, Minecraft en administrateur, sur Windows 10 22H2 et Windows 11. Une case ne passe à « compatible » qu'après T1 ou T2 sur cette combinaison.
+Matrice complète dans l'ADR : 1.8.9 vanilla et clients tiers, 1.7.10, Minecraft en administrateur, sur Windows 10 22H2 et Windows 11. Les versions 1.13 et plus sont hors V1. Une case ne passe à « compatible » qu'après T1 ou T2 sur cette combinaison.
 
 ## Avant chaque release
 
