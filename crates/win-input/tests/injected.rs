@@ -158,8 +158,11 @@ fn button(flags: u32) -> bool {
             },
         },
     };
+    // Test seulement : un clic marqué, sur la fenêtre du test, pour suivre le chemin injecté.
+    #[allow(clippy::disallowed_methods)]
     // SAFETY: un INPUT valide, taille exacte de la structure.
-    unsafe { SendInput(1, &input, size_of::<INPUT>() as i32) == 1 }
+    let sent = unsafe { SendInput(1, &input, size_of::<INPUT>() as i32) };
+    sent == 1
 }
 
 fn no_input(why: &str) {

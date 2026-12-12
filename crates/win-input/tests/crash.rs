@@ -143,6 +143,8 @@ impl Observer {
             },
         };
         let start = Instant::now();
+        // Test seulement : un déplacement sur place, marqué, pour chronométrer les hooks.
+        #[allow(clippy::disallowed_methods)]
         // SAFETY: un INPUT valide, taille exacte de la structure.
         let sent = unsafe { SendInput(1, &input, size_of::<INPUT>() as i32) };
         let mut seen = None;
