@@ -34,7 +34,7 @@ Trois garanties, sans exception :
 
 ### Décision sur un appui à l'instant t
 
-En mode **No Debounce** : transmis. L'appui est quand même ajouté à la fenêtre, pour qu'un retour en mode Smart tienne compte de la dernière seconde.
+En mode **No Debounce** : transmis. L'appui est quand même ajouté à la fenêtre et devient le dernier transmis et le front, pour qu'un retour en mode Smart tienne compte de la dernière seconde (limite, demi-tick et debounce).
 
 En mode **Smart**, dans cet ordre :
 
@@ -99,7 +99,10 @@ flowchart TD
 // Aucun appel système, aucune allocation : t est fourni par l'appelant (QPC, en ms).
 fn on_press(&mut self, t: f64) -> Decision {
     if self.mode == Mode::NoDebounce {
+        // Tout passe, mais l'état suit : un retour en Smart tient compte de la dernière seconde.
+        self.last_edge = t;
         self.window.push(t);
+        self.last_pass = t;
         return Decision::Pass;
     }
     if self.debounce_ms > 0.0 && t - self.last_edge < self.debounce_ms {

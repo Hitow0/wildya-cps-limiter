@@ -23,6 +23,15 @@ pub const DEFAULT_LIMIT: u32 = 18;
 /// Debounce le plus long réglable, en millisecondes (D11).
 pub const MAX_DEBOUNCE_MS: f64 = 10.0;
 
+/// Mode du limiteur.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// Smart CPS Limiter : debounce, fenêtre glissante et lissage.
+    Smart,
+    /// Aucun filtrage : tout passe, la fenêtre continue d'enregistrer les appuis.
+    NoDebounce,
+}
+
 /// Niveau de lissage.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Smoothing {
@@ -48,6 +57,7 @@ impl Smoothing {
 /// Réglages lus à chaque décision.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Settings {
+    pub mode: Mode,
     /// Appuis transmis au plus par seconde glissante, de 1 à 20 (ramenée dans ces bornes).
     pub limit: u32,
     pub smoothing: Smoothing,
@@ -58,6 +68,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
+            mode: Mode::Smart,
             limit: DEFAULT_LIMIT,
             smoothing: Smoothing::Standard,
             debounce_ms: 0.0,
@@ -70,6 +81,8 @@ impl Default for Settings {
 pub enum Reason {
     /// Appui transmis.
     Passed,
+    /// Appui transmis sans filtre (No Debounce).
+    Unfiltered,
     /// Relâchement : toujours transmis.
     Released,
     /// Bloqué : N appuis déjà transmis dans la seconde glissante.
@@ -116,6 +129,14 @@ impl ButtonState {
     }
 
     fn on_press(&mut self, t: f64, settings: &Settings) -> Reason {
+        if settings.mode == Mode::NoDebounce {
+            // Tout passe, mais la fenêtre et le dernier transmis suivent : un retour en Smart
+            // tient compte de la dernière seconde.
+            self.last_edge = t;
+            self.window.push(t);
+            self.last_pass = t;
+            return Reason::Unfiltered;
+        }
         let debounce = settings.debounce_ms.clamp(0.0, MAX_DEBOUNCE_MS);
         if debounce > 0.0 && t - self.last_edge < debounce {
             // Rebond : le front ne bouge pas.
@@ -212,6 +233,7 @@ mod tests {
 
     fn settings(limit: u32, smoothing: Smoothing) -> Settings {
         Settings {
+            mode: Mode::Smart,
             limit,
             smoothing,
             debounce_ms: 0.0,
@@ -220,6 +242,7 @@ mod tests {
 
     fn debounce(ms: f64) -> Settings {
         Settings {
+            mode: Mode::Smart,
             limit: 20,
             smoothing: Smoothing::Off,
             debounce_ms: ms,
@@ -278,6 +301,7 @@ mod tests {
     fn debounce_comes_before_the_window() {
         // Limite atteinte et rebond en même temps : la raison affichée est le rebond.
         let s = Settings {
+            mode: Mode::Smart,
             limit: 1,
             smoothing: Smoothing::Off,
             debounce_ms: 5.0,
@@ -467,6 +491,61 @@ mod tests {
         assert_eq!(l.on_press(L, 10.0, &s), Reason::Limit);
         assert_eq!(l.on_release(L, 12.0, &s), Reason::Released);
         assert!(!Reason::Released.is_blocked());
+    }
+
+    fn no_debounce() -> Settings {
+        Settings {
+            mode: Mode::NoDebounce,
+            ..settings(5, Smoothing::Standard)
+        }
+    }
+
+    #[test]
+    fn no_debounce_passes_everything() {
+        let s = Settings {
+            debounce_ms: 10.0,
+            ..no_debounce()
+        };
+        let mut l = Limiter::new();
+        for i in 0..100 {
+            let t = f64::from(i) * 2.0;
+            assert_eq!(l.on_press(L, t, &s), Reason::Unfiltered);
+            assert_eq!(l.on_release(L, t + 1.0, &s), Reason::Released);
+        }
+        assert!(!Reason::Unfiltered.is_blocked());
+    }
+
+    /// Cas limite : Smart → No Debounce → Smart en pleine rafale. La fenêtre a continué
+    /// d'enregistrer : pas de rafale au-dessus de la limite au retour.
+    #[test]
+    fn back_to_smart_respects_the_last_second() {
+        let smart = settings(5, Smoothing::Off);
+        let mut l = Limiter::new();
+        let mut t = 0.0;
+        for _ in 0..3 {
+            assert_eq!(l.on_press(L, t, &smart), Reason::Passed);
+            t += 50.0;
+        }
+        for _ in 0..6 {
+            assert_eq!(l.on_press(L, t, &no_debounce()), Reason::Unfiltered);
+            t += 50.0;
+        }
+        // 9 appuis transmis entre 0 et 400 : au retour à 450, la limite 5 bloque.
+        assert_eq!(l.transmitted(L, t), 9);
+        assert_eq!(l.on_press(L, t, &smart), Reason::Limit);
+        // Il faut attendre que la fenêtre redescende sous 5 : l'appui de 200 sort à 1200.
+        assert_eq!(l.on_press(L, 1150.0, &smart), Reason::Limit);
+        assert_eq!(l.on_press(L, 1250.0, &smart), Reason::Passed);
+    }
+
+    #[test]
+    fn back_to_smart_keeps_the_half_tick() {
+        // Limite 3 : le lissage agit dès le premier appui ; le dernier appui No Debounce compte
+        // comme dernier transmis.
+        let smart = settings(3, Smoothing::Standard);
+        let mut l = Limiter::new();
+        assert_eq!(l.on_press(L, 0.0, &no_debounce()), Reason::Unfiltered);
+        assert_eq!(l.on_press(L, 10.0, &smart), Reason::SameTick);
     }
 
     /// Cas limite : sortie de veille, fenêtre vide et seau plein.
