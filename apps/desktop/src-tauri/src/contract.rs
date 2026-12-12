@@ -211,6 +211,10 @@ pub enum MinecraftState {
 pub struct Status {
     pub engine: EngineState,
     pub minecraft: MinecraftState,
+    /// Exécutable du jeu au premier plan (« javaw.exe »), si Minecraft est détecté ou signalé.
+    pub process: Option<String>,
+    /// Version lue dans le titre de la fenêtre du jeu (« 1.8.9 »), si elle y figure.
+    pub minecraft_version: Option<String>,
     /// L'application tourne en administrateur.
     pub elevated: bool,
     /// Un autre logiciel injecte des clics (D4).
@@ -273,12 +277,24 @@ impl Reason {
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct Click {
+    /// Numéro de l'appui dans la session, à partir de 1 ; repart de 1 à la remise à zéro.
+    pub id: u32,
     /// Instant de l'appui, en millisecondes depuis le début de la session.
     pub t_ms: f64,
     pub button: Button,
     pub reason: Reason,
     /// Écart avec l'appui précédent du même bouton, en millisecondes (absent pour le premier).
     pub gap_ms: Option<f64>,
+    /// Appuis transmis par ce bouton sur la seconde glissante, celui-ci compris s'il est passé.
+    /// 0 pour un clic injecté.
+    pub transmitted: u8,
+    /// Limite en vigueur au moment de la décision (0 pour un clic injecté).
+    pub limit: u8,
+    /// Debounce en vigueur au moment de la décision, en millisecondes.
+    pub debounce_ms: f64,
+    /// Rebond : écart avec le front précédent. Même tick : écart avec le dernier appui transmis.
+    /// En millisecondes ; absent pour les autres raisons.
+    pub cause_ms: Option<f64>,
 }
 
 /// CPS sur la dernière seconde glissante.
@@ -292,7 +308,7 @@ pub struct Cps {
 }
 
 /// Totaux de la session, remis à zéro par `reset_stats`.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
 pub struct SessionTotals {
@@ -304,6 +320,8 @@ pub struct SessionTotals {
     pub peak_cps: u32,
     /// Enregistrements perdus parce que la file du hook était pleine (décisions appliquées quand même).
     pub dropped_records: u32,
+    /// Début de la session (lancement ou dernière remise à zéro), en millisecondes de session.
+    pub started_ms: f64,
 }
 
 /// Instantané envoyé à 30 Hz au plus.
@@ -337,6 +355,10 @@ pub struct AppState {
     pub status: Status,
     pub totals: SessionTotals,
     pub version: String,
+    /// Instant de la lecture, en millisecondes de session.
+    pub t_ms: f64,
+    /// Heure Unix (ms) de l'instant 0 de la session : pour afficher l'heure d'un appui.
+    pub origin_epoch_ms: f64,
 }
 
 #[cfg(test)]
@@ -462,14 +484,16 @@ mod tests {
     fn host_message_is_tagged() {
         let msg = HostMessage::Status(Status {
             engine: EngineState::Idle,
-            minecraft: MinecraftState::NotDetected,
+            minecraft: MinecraftState::Detected,
+            process: Some("javaw.exe".to_owned()),
+            minecraft_version: None,
             elevated: false,
             injected_clicks_seen: false,
         });
         let json = serde_json::to_string(&msg).unwrap();
         assert_eq!(
             json,
-            r#"{"kind":"status","data":{"engine":"idle","minecraft":"notDetected","elevated":false,"injectedClicksSeen":false}}"#
+            r#"{"kind":"status","data":{"engine":"idle","minecraft":"detected","process":"javaw.exe","minecraftVersion":null,"elevated":false,"injectedClicksSeen":false}}"#
         );
     }
 }

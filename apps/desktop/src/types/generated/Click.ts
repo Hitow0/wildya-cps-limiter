@@ -7,10 +7,32 @@ import type { Reason } from "./Reason";
  */
 export type Click = { 
 /**
+ * Numéro de l'appui dans la session, à partir de 1 ; repart de 1 à la remise à zéro.
+ */
+id: number, 
+/**
  * Instant de l'appui, en millisecondes depuis le début de la session.
  */
 tMs: number, button: Button, reason: Reason, 
 /**
  * Écart avec l'appui précédent du même bouton, en millisecondes (absent pour le premier).
  */
-gapMs: number | null, };
+gapMs: number | null, 
+/**
+ * Appuis transmis par ce bouton sur la seconde glissante, celui-ci compris s'il est passé.
+ * 0 pour un clic injecté.
+ */
+transmitted: number, 
+/**
+ * Limite en vigueur au moment de la décision (0 pour un clic injecté).
+ */
+limit: number, 
+/**
+ * Debounce en vigueur au moment de la décision, en millisecondes.
+ */
+debounceMs: number, 
+/**
+ * Rebond : écart avec le front précédent. Même tick : écart avec le dernier appui transmis.
+ * En millisecondes ; absent pour les autres raisons.
+ */
+causeMs: number | null, };

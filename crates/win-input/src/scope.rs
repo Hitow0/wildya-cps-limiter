@@ -20,7 +20,7 @@ use windows_sys::Win32::System::Threading::{
 };
 use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    EVENT_SYSTEM_FOREGROUND, GetClassNameW, GetForegroundWindow, GetMessageW,
+    EVENT_SYSTEM_FOREGROUND, GetClassNameW, GetForegroundWindow, GetMessageW, GetWindowTextW,
     GetWindowThreadProcessId, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
     WINEVENT_OUTOFCONTEXT, WM_QUIT, WM_USER,
 };
@@ -66,6 +66,8 @@ pub struct Foreground {
     pub process: String,
     pub class: String,
     pub game: Game,
+    /// Version de Minecraft lue dans le titre de la fenêtre (« 1.8.9 »), si le titre en montre une.
+    pub version: Option<String>,
     /// `None` : jeton illisible, le plus souvent un processus élevé vu d'un processus non élevé.
     pub elevated: Option<bool>,
 }
@@ -75,6 +77,7 @@ impl Foreground {
         process: String::new(),
         class: String::new(),
         game: Game::None,
+        version: None,
         elevated: Some(false),
     };
 
@@ -83,6 +86,43 @@ impl Foreground {
     pub fn out_of_reach(&self, self_elevated: bool) -> bool {
         !self_elevated && self.elevated != Some(false)
     }
+}
+
+/// Première version de Minecraft Java (« 1.x » ou « 1.x.y ») d'un titre de fenêtre. Les numéros
+/// qui ne commencent pas par 1 (version d'un launcher, « v2.15.1 ») sont ignorés, comme ceux
+/// collés à un autre chiffre ou à un point.
+pub fn version_in(title: &str) -> Option<String> {
+    let bytes = title.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let starts = bytes.get(i) == Some(&b'1')
+            && bytes.get(i + 1) == Some(&b'.')
+            && bytes.get(i + 2).is_some_and(u8::is_ascii_digit)
+            && (i == 0
+                || bytes
+                    .get(i - 1)
+                    .is_some_and(|b| !b.is_ascii_digit() && *b != b'.'));
+        if starts {
+            let mut end = i + 2;
+            let mut dots = 1;
+            while let Some(b) = bytes.get(end) {
+                if b.is_ascii_digit() {
+                    end += 1;
+                } else if *b == b'.'
+                    && dots < 2
+                    && bytes.get(end + 1).is_some_and(u8::is_ascii_digit)
+                {
+                    dots += 1;
+                    end += 1;
+                } else {
+                    break;
+                }
+            }
+            return title.get(i..end).map(str::to_owned);
+        }
+        i += 1;
+    }
+    None
 }
 
 /// Classe une fenêtre d'après sa classe.
@@ -153,6 +193,15 @@ pub fn self_elevated() -> bool {
     token_elevated(unsafe { GetCurrentProcess() }).unwrap_or(false)
 }
 
+/// Titre d'une fenêtre. À n'appeler que pour la fenêtre d'un autre processus (voir `read_window`).
+fn window_title(hwnd: HWND) -> String {
+    let mut buf = [0u16; 256];
+    // SAFETY: tampon local dont la taille est annoncée ; un hwnd invalide donne 0.
+    let len = unsafe { GetWindowTextW(hwnd, buf.as_mut_ptr(), buf.len() as i32) };
+    let len = usize::try_from(len).unwrap_or(0);
+    String::from_utf16_lossy(buf.get(..len).unwrap_or_default())
+}
+
 fn read_window(hwnd: HWND, rules: &ScopeRules) -> Foreground {
     let mut pid = 0u32;
     let mut class_buf = [0u16; 256];
@@ -179,8 +228,19 @@ fn read_window(hwnd: HWND, rules: &ScopeRules) -> Foreground {
         // SAFETY: `handle` a été ouvert ci-dessus.
         unsafe { CloseHandle(handle) };
     }
+    let game = game_of(&class, rules);
+    // Titre lu seulement pour une fenêtre de jeu d'un autre processus : Windows le lit alors sans
+    // envoyer de message, un jeu figé ne bloque pas ce thread. Sur une fenêtre de ce processus
+    // (celle du limiteur, au premier plan au lancement), il enverrait WM_GETTEXT au thread
+    // principal, qui peut attendre ce thread : interblocage.
+    let version = if game != Game::None && pid != std::process::id() {
+        version_in(&window_title(hwnd))
+    } else {
+        None
+    };
     Foreground {
-        game: game_of(&class, rules),
+        version,
+        game,
         process,
         class,
         elevated,
@@ -311,6 +371,31 @@ mod tests {
         assert_eq!(game_of("SunAwtFrame", &rules), Game::None);
         assert_eq!(game_of("lwjgl", &rules), Game::None);
         assert_eq!(game_of("", &rules), Game::None);
+    }
+
+    #[test]
+    fn minecraft_version_is_read_from_the_title() {
+        assert_eq!(version_in("Minecraft 1.8.9").as_deref(), Some("1.8.9"));
+        assert_eq!(version_in("Minecraft 1.7.10").as_deref(), Some("1.7.10"));
+        assert_eq!(
+            version_in("Lunar Client 1.8.9 (v2.16.0-2412)").as_deref(),
+            Some("1.8.9")
+        );
+        assert_eq!(
+            version_in("Badlion Client v3.18.2 (1.8.9)").as_deref(),
+            Some("1.8.9")
+        );
+        assert_eq!(
+            version_in("Minecraft* 1.21.4 - Multijoueur").as_deref(),
+            Some("1.21.4")
+        );
+        assert_eq!(version_in("Minecraft 1.8").as_deref(), Some("1.8"));
+        assert_eq!(version_in("Minecraft 1.8.9.").as_deref(), Some("1.8.9"));
+        assert_eq!(version_in("Lunar Client v2.15.1"), None);
+        assert_eq!(version_in("Build 11.8.2"), None);
+        assert_eq!(version_in("Minecraft"), None);
+        assert_eq!(version_in("1."), None);
+        assert_eq!(version_in(""), None);
     }
 
     #[test]

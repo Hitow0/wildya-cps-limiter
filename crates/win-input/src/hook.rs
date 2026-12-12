@@ -10,7 +10,7 @@ use std::ptr::null_mut;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, AtomicU32, Ordering};
 use std::thread::JoinHandle;
 
-use cps_engine::{Button, Limiter};
+use cps_engine::{Button, Limiter, Reason};
 use windows_sys::Win32::Foundation::{GetLastError, LPARAM, LRESULT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Threading::{
@@ -24,7 +24,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use crate::clock;
 use crate::latency::Latency;
-use crate::ring::{Kind, Record, Ring};
+use crate::ring::{Detail, Kind, Record, Ring};
 use crate::settings;
 
 const LLMHF_INJECTED: u32 = 0x1;
@@ -58,12 +58,29 @@ pub(crate) struct Verdict {
     pub block: bool,
     /// Enregistré pour les statistiques ; `None` hors périmètre ou bouton non limité.
     pub record: Option<Kind>,
+    pub detail: Detail,
 }
 
 const PASS: Verdict = Verdict {
     block: false,
     record: None,
+    detail: Detail {
+        transmitted: 0,
+        limit: 0,
+        debounce_us: 0,
+        cause_us: None,
+    },
 };
+
+/// Écart en microsecondes, borné ; `None` si la référence n'existe pas encore.
+fn micros(ms: f64) -> Option<u32> {
+    if ms.is_finite() && ms >= 0.0 {
+        // Borné à u32::MAX µs (71 min) : la conversion ne peut pas déborder.
+        Some((ms * 1000.0).round().min(f64::from(u32::MAX)) as u32)
+    } else {
+        None
+    }
+}
 
 /// Un événement de bouton, avec ce que le callback sait de lui.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -109,18 +126,35 @@ impl Core {
         }
         if injected {
             return Verdict {
-                block: false,
                 record: Some(Kind::Injected),
+                ..PASS
             };
         }
+        let edge = self.limiter.last_edge(button);
+        let pass = self.limiter.last_pass(button);
         let reason = if press {
             self.limiter.on_press(button, t_ms, engine)
         } else {
             self.limiter.on_release(button, t_ms, engine)
         };
+        let cause_us = match reason {
+            Reason::Bounce => micros(t_ms - edge),
+            Reason::SameTick => micros(t_ms - pass),
+            _ => None,
+        };
+        let limit = engine.limit.clamp(1, cps_engine::MAX_LIMIT);
+        let debounce = engine.debounce_ms.clamp(0.0, cps_engine::MAX_DEBOUNCE_MS);
         Verdict {
             block: press && reason.is_blocked(),
             record: Some(Kind::Decided(reason)),
+            detail: Detail {
+                transmitted: u8::try_from(self.limiter.transmitted(button, t_ms))
+                    .unwrap_or(u8::MAX),
+                limit: u8::try_from(limit).unwrap_or(u8::MAX),
+                // Au plus 10 000 µs : tient dans un u16.
+                debounce_us: (debounce * 1000.0).round() as u16,
+                cause_us,
+            },
         }
     }
 
@@ -190,6 +224,7 @@ pub(crate) unsafe fn handle(message: u32, flags: u32, entry: i64) -> bool {
             button,
             press,
             kind,
+            detail: verdict.detail,
         });
         LATENCY.add(spent);
         if spent as f64 >= SLOW_CALLBACK_MS * 1e6 {
@@ -350,7 +385,7 @@ pub(crate) unsafe fn reset_idle() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cps_engine::{Mode, Reason, Smoothing};
+    use cps_engine::{Mode, Smoothing};
 
     fn ev(
         button: Button,
@@ -428,8 +463,8 @@ mod tests {
             assert_eq!(
                 v,
                 Verdict {
-                    block: false,
-                    record: Some(Kind::Injected)
+                    record: Some(Kind::Injected),
+                    ..PASS
                 }
             );
         }
@@ -444,24 +479,56 @@ mod tests {
         let first = core.on_event(ev(Button::Left, true, false, 0.0, true, true), &s);
         assert!(!first.block);
         let second = core.on_event(ev(Button::Left, true, false, 100.0, true, true), &s);
+        assert!(second.block);
+        assert_eq!(second.record, Some(Kind::Decided(Reason::Limit)));
         assert_eq!(
-            second,
-            Verdict {
-                block: true,
-                record: Some(Kind::Decided(Reason::Limit))
+            second.detail,
+            Detail {
+                transmitted: 1,
+                limit: 1,
+                debounce_us: 0,
+                cause_us: None
             }
         );
         let release = core.on_event(ev(Button::Left, false, false, 110.0, true, true), &s);
-        assert_eq!(
-            release,
-            Verdict {
-                block: false,
-                record: Some(Kind::Decided(Reason::Released))
-            }
-        );
+        assert!(!release.block);
+        assert_eq!(release.record, Some(Kind::Decided(Reason::Released)));
         core.reset();
         let after_reset = core.on_event(ev(Button::Left, true, false, 120.0, true, true), &s);
         assert!(!after_reset.block);
+    }
+
+    #[test]
+    fn detail_explains_bounces_and_same_ticks() {
+        let mut core = Core::new();
+        let mut s = smart(18);
+        s.debounce_ms = 4.0;
+        // 15 appuis espacés de 60 ms, chacun relâché 30 ms plus tard.
+        for i in 0..15 {
+            let t = f64::from(i) * 60.0;
+            let v = core.on_event(ev(Button::Left, true, false, t, true, true), &s);
+            assert_eq!(v.record, Some(Kind::Decided(Reason::Passed)), "appui {i}");
+            core.on_event(ev(Button::Left, false, false, t + 30.0, true, true), &s);
+        }
+        // Relâchement à 870 ms : un appui 2,5 ms plus tard est un rebond, mesuré depuis ce front.
+        let bounce = core.on_event(ev(Button::Left, true, false, 872.5, true, true), &s);
+        assert_eq!(bounce.record, Some(Kind::Decided(Reason::Bounce)));
+        assert_eq!(bounce.detail.cause_us, Some(2500));
+        assert_eq!(bounce.detail.debounce_us, 4000);
+        assert_eq!(bounce.detail.limit, 18);
+        // Lissage standard, 15 transmis (seuil N − 3 atteint), dernier à 840 ms : un appui à
+        // 850 ms tombe 10 ms après lui, donc dans le même tick.
+        let mut core = Core::new();
+        let mut s = smart(18);
+        s.smoothing = Smoothing::Standard;
+        for i in 0..15 {
+            let t = f64::from(i) * 60.0;
+            core.on_event(ev(Button::Left, true, false, t, true, true), &s);
+        }
+        let tick = core.on_event(ev(Button::Left, true, false, 850.0, true, true), &s);
+        assert_eq!(tick.record, Some(Kind::Decided(Reason::SameTick)));
+        assert_eq!(tick.detail.cause_us, Some(10_000));
+        assert_eq!(tick.detail.transmitted, 15);
     }
 
     #[test]

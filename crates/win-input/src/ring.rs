@@ -16,6 +16,21 @@ pub enum Kind {
     Injected,
 }
 
+/// Contexte d'une décision du moteur, pour l'expliquer à l'écran. Que des entiers : la copie reste
+/// triviale et le callback ne fait aucun calcul flottant de plus que la décision.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Detail {
+    /// Appuis transmis par ce bouton dans ]t − 1000, t] après la décision.
+    pub transmitted: u8,
+    /// Limite en vigueur, en CPS.
+    pub limit: u8,
+    /// Debounce en vigueur, en microsecondes.
+    pub debounce_us: u16,
+    /// Pour un rebond, l'écart avec le front précédent ; pour un même tick, avec le dernier appui
+    /// transmis. En microsecondes, `None` pour les autres raisons.
+    pub cause_us: Option<u32>,
+}
+
 /// Un événement de bouton limité, tel que le hook l'a vu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Record {
@@ -26,6 +41,8 @@ pub struct Record {
     pub button: Button,
     pub press: bool,
     pub kind: Kind,
+    /// Contexte de la décision ; vide pour un clic injecté.
+    pub detail: Detail,
 }
 
 impl Record {
@@ -35,6 +52,12 @@ impl Record {
         button: Button::Left,
         press: false,
         kind: Kind::Injected,
+        detail: Detail {
+            transmitted: 0,
+            limit: 0,
+            debounce_us: 0,
+            cause_us: None,
+        },
     };
 }
 

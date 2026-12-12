@@ -11,4 +11,8 @@ peakCps: number,
 /**
  * Enregistrements perdus parce que la file du hook était pleine (décisions appliquées quand même).
  */
-droppedRecords: number, };
+droppedRecords: number, 
+/**
+ * Début de la session (lancement ou dernière remise à zéro), en millisecondes de session.
+ */
+startedMs: number, };

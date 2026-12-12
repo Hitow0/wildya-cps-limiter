@@ -26,18 +26,42 @@ export const NO_TOTALS: SessionTotals = {
   ignored: 0,
   peakCps: 0,
   droppedRecords: 0,
+  startedMs: 0,
 };
 
 export function status(engine: Status['engine'], extra: Partial<Status> = {}): Status {
-  return { engine, minecraft: 'notDetected', elevated: false, injectedClicksSeen: false, ...extra };
+  return {
+    engine,
+    minecraft: 'notDetected',
+    process: null,
+    minecraftVersion: null,
+    elevated: false,
+    injectedClicksSeen: false,
+    ...extra,
+  };
 }
 
+let nextId = 0;
+
+/** Un appui du bouton gauche ; les détails de décision par défaut sont ceux d'un appui transmis. */
 export function click(
   tMs: number,
   reason: Click['reason'] = 'passed',
-  gapMs: number | null = null,
+  extra: Partial<Click> = {},
 ): Click {
-  return { tMs, button: 'left', reason, gapMs };
+  nextId += 1;
+  return {
+    id: nextId,
+    tMs,
+    button: 'left',
+    reason,
+    gapMs: null,
+    transmitted: 1,
+    limit: 18,
+    debounceMs: 0,
+    causeMs: null,
+    ...extra,
+  };
 }
 
 /** Hôte factice : répond aux commandes et laisse le test pousser des messages. */
@@ -45,6 +69,8 @@ export class FakeHost implements HostApi {
   config: Config = { ...DEFAULT_CONFIG };
   status: Status = status('idle');
   totals: SessionTotals = { ...NO_TOTALS };
+  /** Instant hôte renvoyé par `getState`. */
+  tMs = 0;
   calls: string[] = [];
   private listener: ((message: HostMessage) => void) | null = null;
 
@@ -54,6 +80,8 @@ export class FakeHost implements HostApi {
       status: this.status,
       totals: this.totals,
       version: '1.0.0',
+      tMs: this.tMs,
+      originEpochMs: Date.UTC(2026, 11, 12, 13, 0, 0),
     });
 
   setConfig = (patch: ConfigPatch): Promise<Config> => {

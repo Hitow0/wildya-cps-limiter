@@ -140,8 +140,8 @@ Le canal porte un seul type de message, `HostMessage`, étiqueté par `kind` :
 
 | `kind` | Contenu | Quand |
 | --- | --- | --- |
-| `status` | Moteur (arrêté, démarrage, actif, en veille, dégradé, erreur), Minecraft (absent, détecté, version non prise en charge), élévation, clics injectés vus | À l'abonnement, puis à chaque changement |
-| `snapshot` | CPS détectés, transmis et bloqués sur 1 s, appuis arrivés depuis le précédent (instant, bouton, raison, écart), totaux | 30 fois par seconde au plus, seulement si un appui est arrivé ou si les CPS ont changé |
+| `status` | Moteur (arrêté, démarrage, actif, en veille, dégradé, erreur), Minecraft (absent, détecté, version non prise en charge) avec l'exécutable et la version lue dans le titre de la fenêtre, élévation, clics injectés vus | À l'abonnement, puis à chaque changement |
+| `snapshot` | CPS détectés, transmis et bloqués sur 1 s, appuis arrivés depuis le précédent (numéro, instant, bouton, raison, écart, et le contexte de la décision : transmis sur la seconde, limite et debounce en vigueur, écart qui a causé un rebond ou un même tick), totaux et début de session | 30 fois par seconde au plus, seulement si un appui est arrivé ou si les CPS ont changé |
 
 Choix et garanties :
 

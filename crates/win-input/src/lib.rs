@@ -26,7 +26,7 @@ mod watchdog;
 
 pub use hook::HookError;
 pub use latency::LatencySummary;
-pub use ring::{Kind, Record};
+pub use ring::{Detail, Kind, Record};
 pub use scope::{Foreground, Game, ScopeError, ScopeRules, self_elevated};
 pub use settings::{Scope, Settings};
 pub use watchdog::WatchdogError;

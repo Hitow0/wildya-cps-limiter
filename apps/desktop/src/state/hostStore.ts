@@ -15,6 +15,8 @@ export interface HostView {
   status: Status;
   totals: SessionTotals;
   version: string;
+  /** Heure Unix (ms) de l'instant 0 de la session. */
+  originEpochMs: number;
   cps: Cps;
   /** Instant hôte du dernier instantané, en millisecondes de session. */
   hostT: number;
@@ -75,8 +77,9 @@ export class HostStore {
       status: state.status,
       totals: state.totals,
       version: state.version,
+      originEpochMs: state.originEpochMs,
       cps: NO_CPS,
-      hostT: 0,
+      hostT: state.tMs,
       receivedAt: performance.now(),
       clicks: [],
     });
