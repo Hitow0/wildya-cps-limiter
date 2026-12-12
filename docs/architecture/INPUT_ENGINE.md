@@ -77,7 +77,7 @@ Après une sortie de veille de Windows (`PBT_APMRESUMEAUTOMATIC` ou `PBT_APMRESU
 
 ## Périmètre
 
-En mode « Minecraft uniquement », un hook d'événements `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, …, WINEVENT_OUTOFCONTEXT)` prévient de chaque changement de fenêtre au premier plan. À chaque changement :
+En mode « Minecraft uniquement », un hook d'événements `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, …, WINEVENT_OUTOFCONTEXT)` prévient de chaque changement de fenêtre au premier plan. L'événement ne sert que de signal : la fenêtre lue est celle que donne `GetForegroundWindow`. Un clic sur une fenêtre sans activation (`WS_EX_NOACTIVATE`, comme certains overlays) envoie en effet cet événement sans que le premier plan change ; croire l'événement mettait le limiteur en veille par-dessus Minecraft jusqu'au prochain changement de fenêtre. Trouvé et gardé par le test d'intégration des clics injectés. À chaque changement :
 
 1. lecture de la classe de fenêtre : `LWJGL` (1.7.10, 1.8.9) est filtrée ; `GLFW30` (1.13 et plus) est reconnue mais signalée comme version non prise en charge, sans filtrage ;
 2. lecture du processus propriétaire (`javaw.exe` pour Lunar) et de son élévation, pour l'affichage et pour le cas d'un jeu lancé en administrateur ; pour une fenêtre de jeu, lecture du titre pour en tirer la version affichée (« Minecraft 1.8.9 », « Lunar Client 1.8.9 … ») — la version d'un launcher (« v2.15.1 ») est ignorée, et le titre d'une autre fenêtre n'est pas gardé. `GetWindowTextW` lit le titre d'une fenêtre d'un autre processus sans lui envoyer de message : un jeu figé ne bloque pas ce thread ;
