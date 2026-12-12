@@ -1,6 +1,6 @@
 import type { PillTone } from '../components/ui/Pill';
 import type { Messages } from '../i18n';
-import type { Config, Cps, Status } from '../types/contract';
+import type { Config, Cps, Preferences, Status } from '../types/contract';
 
 /** Limite du serveur Wildya, en CPS. */
 export const SERVER_LIMIT = 20;
@@ -19,11 +19,23 @@ export const DEFAULT_CONFIG: Config = {
   rightButton: false,
 };
 
-/** Vrai si les réglages sont ceux par défaut. */
-export function isDefaultConfig(config: Config): boolean {
-  return (Object.keys(DEFAULT_CONFIG) as (keyof Config)[]).every(
-    (k) => config[k] === DEFAULT_CONFIG[k],
-  );
+/**
+ * Réglages rétablis par « Réglages par défaut » : mode, limite et périmètre des préférences
+ * (ceux de chaque lancement), le reste comme `Config::default()`.
+ */
+export function defaultConfig(preferences: Preferences): Config {
+  return {
+    ...DEFAULT_CONFIG,
+    mode: preferences.defaultMode,
+    limit: preferences.defaultLimit,
+    scope: preferences.defaultScope,
+  };
+}
+
+/** Vrai si les réglages sont ceux que « Réglages par défaut » rétablirait. */
+export function isDefaultConfig(config: Config, preferences: Preferences): boolean {
+  const d = defaultConfig(preferences);
+  return (Object.keys(d) as (keyof Config)[]).every((k) => config[k] === d[k]);
 }
 
 /** Ce qui décide de l'affichage d'un état : limiteur coupé, en veille, sans filtre, en limitation… */

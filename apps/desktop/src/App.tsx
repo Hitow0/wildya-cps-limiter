@@ -8,7 +8,8 @@ import { Clicks } from './pages/Clicks';
 import { Dashboard } from './pages/Dashboard';
 import { Limiter } from './pages/Limiter';
 import { host } from './services/host';
-import { HostContext, useHostView } from './state/HostContext';
+import { useDisplay } from './state/display';
+import { HostContext, useHostStore, useHostView } from './state/HostContext';
 import { HostStore, type HostApi } from './state/hostStore';
 import { useTheme } from './state/theme';
 import { ToastProvider } from './components/Toasts';
@@ -19,6 +20,11 @@ function Shell() {
   const [screen, setScreen] = useState<Screen>('dashboard');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [theme, setTheme] = useTheme();
+  const store = useHostStore();
+  const { keepMs } = useDisplay();
+  useEffect(() => {
+    store.setKeepMs(keepMs);
+  }, [store, keepMs]);
   const version = view?.version ?? '';
   return (
     <div className="relative flex h-screen min-h-[720px] min-w-[1100px] flex-col overflow-hidden bg-bg text-[14px] leading-[1.45] text-tx">
@@ -45,7 +51,6 @@ function Shell() {
       </div>
       {settingsOpen && (
         <SettingsModal
-          version={version}
           theme={theme}
           onTheme={setTheme}
           onClose={() => {

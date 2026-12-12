@@ -3,6 +3,7 @@ import { useT } from '../i18n';
 import { useHostSelect, useHostStore } from '../state/HostContext';
 import { isWatching } from '../state/derive';
 import { fmtClock, fmtInt, fmtMs } from '../state/format';
+import { useDisplay } from '../state/display';
 import { useHostNow } from '../state/useHostNow';
 import { outcomeOf, whyOf } from '../state/why';
 import type { Click, Outcome } from '../types/contract';
@@ -43,7 +44,7 @@ export function TimelineLegend() {
 export function Timeline({
   windowMs,
   size = 'dash',
-  showBlocked = true,
+  showBlocked: showBlockedProp,
   paused = false,
 }: {
   windowMs: number;
@@ -54,6 +55,8 @@ export function Timeline({
 }) {
   const t = useT();
   const store = useHostStore();
+  const display = useDisplay();
+  const showBlocked = showBlockedProp ?? display.showBlocked;
   const clicks = useHostSelect((v) => v.clicks, NO_CLICKS);
   const status = useHostSelect((v) => v.status, null);
   const origin = useHostSelect((v) => v.originEpochMs, 0);

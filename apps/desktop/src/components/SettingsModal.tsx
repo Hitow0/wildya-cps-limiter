@@ -1,24 +1,14 @@
 import { X } from 'lucide-react';
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useT } from '../i18n';
 import type { ThemeChoice } from '../state/theme';
-import { Logo } from './ui/Logo';
-import { Segmented } from './ui/Segmented';
+import { AboutTab } from './settings/AboutTab';
+import { BehaviourTab } from './settings/BehaviourTab';
+import { GeneralTab } from './settings/GeneralTab';
+import { StatsTab } from './settings/StatsTab';
 
 type Tab = 'general' | 'behaviour' | 'stats' | 'about';
 const TABS: readonly Tab[] = ['general', 'behaviour', 'stats', 'about'];
-
-function Row({ label, desc, children }: { label: string; desc: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-4 border-b border-line py-[13px] last:border-b-0">
-      <span className="flex flex-auto flex-col gap-1">
-        <span className="text-[14px] leading-[1.3] font-semibold text-tx">{label}</span>
-        <span className="text-[12.5px] text-mut">{desc}</span>
-      </span>
-      {children}
-    </div>
-  );
-}
 
 /** Éléments focalisables de la modale, pour garder le focus dedans. */
 function focusables(root: HTMLElement): HTMLElement[] {
@@ -31,12 +21,10 @@ function focusables(root: HTMLElement): HTMLElement[] {
 
 /** Paramètres en modale : onglets verticaux, Échap ferme, le focus reste dans la modale. */
 export function SettingsModal({
-  version,
   theme,
   onTheme,
   onClose,
 }: {
-  version: string;
   theme: ThemeChoice;
   onTheme: (theme: ThemeChoice) => void;
   onClose: () => void;
@@ -126,45 +114,10 @@ export function SettingsModal({
             aria-labelledby={`wy-tab-${tab}`}
             className="min-w-0 flex-auto overflow-auto px-6 pt-1.5 pb-[18px]"
           >
-            {tab === 'general' && (
-              <Row label={s.theme.label} desc={s.theme.desc}>
-                <Segmented<ThemeChoice>
-                  label={s.theme.label}
-                  value={theme}
-                  onChange={onTheme}
-                  options={[
-                    { value: 'dark', label: s.theme.dark },
-                    { value: 'light', label: s.theme.light },
-                    { value: 'system', label: s.theme.system },
-                  ]}
-                />
-              </Row>
-            )}
-            {tab === 'about' && (
-              <>
-                <div className="flex items-center gap-4 pt-[18px] pb-4">
-                  <Logo size={56} />
-                  <span className="flex flex-col gap-[7px]">
-                    <b className="font-display text-[18px] leading-none font-bold text-tx">
-                      {t.app.name}
-                    </b>
-                    <span className="text-[13px] text-tx2">{s.about.tagline}</span>
-                  </span>
-                </div>
-                {[
-                  [s.about.version, version],
-                  [s.about.publisher, s.about.publisherValue],
-                  [s.about.website, s.about.websiteValue],
-                ].map(([k, v]) => (
-                  <div key={k} className="flex h-[38px] items-center gap-4 border-t border-line">
-                    <span className="w-[150px] flex-none text-[13px] text-mut">{k}</span>
-                    <span className="min-w-0 flex-auto truncate font-mono text-[13px] leading-[1.2] font-medium text-tx1">
-                      {v}
-                    </span>
-                  </div>
-                ))}
-              </>
-            )}
+            {tab === 'general' && <GeneralTab theme={theme} onTheme={onTheme} />}
+            {tab === 'behaviour' && <BehaviourTab />}
+            {tab === 'stats' && <StatsTab />}
+            {tab === 'about' && <AboutTab />}
           </div>
         </div>
       </div>

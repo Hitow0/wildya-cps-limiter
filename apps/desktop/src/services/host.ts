@@ -1,12 +1,15 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import type {
+  About,
   AppState,
   Config,
   ConfigError,
   ConfigPatch,
   HostMessage,
-  SessionTotals,
+  Preferences,
+  PreferencesPatch,
   Reason,
+  SessionTotals,
   Status,
   TrialPress,
 } from '../types/contract';
@@ -25,6 +28,15 @@ export const host = {
   setEnabled: (enabled: boolean) => invoke<Status>('set_enabled', { enabled }),
 
   resetStats: () => invoke<SessionTotals>('reset_stats'),
+
+  /** Valide côté Rust ; un refus (limite hors bornes, registre refusé) rejette un {@link ConfigError}. */
+  setPreferences: (patch: PreferencesPatch) => invoke<Preferences>('set_preferences', { patch }),
+
+  /** Version, build et signature de l'exécutable, vérifiée par Windows. */
+  getAbout: () => invoke<About>('get_about'),
+
+  /** Ouvre le site officiel dans le navigateur par défaut. */
+  openWebsite: () => invoke<undefined>('open_website'),
 
   /** Zone d'essai : raison de l'appui selon les réglages en vigueur, `null` pour un relâchement. */
   trialPress: (press: TrialPress) => invoke<Reason | null>('trial_press', { press }),

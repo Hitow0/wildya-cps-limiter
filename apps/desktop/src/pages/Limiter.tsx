@@ -13,7 +13,7 @@ import { TrialZone } from './limiter/TrialZone';
 export function Limiter() {
   const l = useT().pages.limiter;
   const actions = useActions();
-  const isDefault = useHostSelect((v) => isDefaultConfig(v.config), true);
+  const isDefault = useHostSelect((v) => isDefaultConfig(v.config, v.preferences), true);
   return (
     <div className="flex max-w-[1240px] flex-col gap-3.5">
       <PageHeader title={l.title} subtitle={l.subtitle}>
