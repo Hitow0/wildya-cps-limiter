@@ -35,6 +35,20 @@ describe('HostStore', () => {
     expect(renders).toBe(2);
   });
 
+  it("ne s'abonne qu'une fois, même démarré deux fois", async () => {
+    const fake = new FakeHost();
+    let subscriptions = 0;
+    const subscribe = fake.subscribe;
+    fake.subscribe = (onMessage) => {
+      subscriptions += 1;
+      return subscribe(onMessage);
+    };
+    const store = new HostStore(fake);
+    await Promise.all([store.start(), store.start()]);
+    await store.start();
+    expect(subscriptions).toBe(1);
+  });
+
   it("ne garde que la durée d'historique choisie", async () => {
     const { fake, store } = await started();
     fake.emit({

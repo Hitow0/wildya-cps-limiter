@@ -46,6 +46,7 @@ export class HostStore {
   private view: HostView | null = null;
   private readonly listeners = new Set<() => void>();
   private keepMs = DEFAULT_KEEP_MS;
+  private starting: Promise<void> | null = null;
 
   constructor(private readonly api: HostApi) {}
 
@@ -57,8 +58,17 @@ export class HostStore {
   /** Vue courante ; `null` tant que l'état initial n'est pas arrivé. */
   readonly getView = (): HostView | null => this.view;
 
-  /** Charge l'état initial puis s'abonne au canal. */
-  async start(): Promise<void> {
+  /**
+   * Charge l'état initial puis s'abonne au canal, une seule fois : un second appel (effet rejoué
+   * par le mode strict de React) renvoie le même démarrage au lieu d'ouvrir un second canal, qui
+   * doublerait chaque appui.
+   */
+  start(): Promise<void> {
+    this.starting ??= this.load();
+    return this.starting;
+  }
+
+  private async load(): Promise<void> {
     const state = await this.api.getState();
     this.set({
       config: state.config,
