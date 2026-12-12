@@ -2,7 +2,7 @@
 
 Étape 4 du PRD : vérifier sur une vraie machine que le moteur d'entrée prévu par l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) tient. Code : [prototype/input-probe](../../prototype/input-probe/README.md). Rien n'est noté réussi sans mesure.
 
-**Statut au 12 décembre 2026 : banc automatique passé ; en jeu, blocage et limite validés sur Lunar 1.8.9.** Restent la 1.8.9 vanilla et les versions récentes (T2), puis T5 à T9. Le go ou no-go sur R2 dépend de T1 et T2.
+**Statut au 12 décembre 2026 : banc automatique passé ; en jeu, blocage et limite validés sur Lunar 1.8.9 ; R2 confirmé sur Minecraft 26.2** : en jeu, curseur capturé, les clics bloqués par le hook arrivent quand même. Décision attendue sur le périmètre de la V1. Restent la 1.8.9 vanilla, la 1.21, puis T5 à T9.
 
 ## Conditions de mesure
 
@@ -12,8 +12,8 @@
 | Processeur | AMD Ryzen 9 7950X3D |
 | Build | Release, Rust 1.100.1, cible `x86_64-pc-windows-gnu`, `windows-sys` 0.59 |
 | Banc | Clics simulés par `wcl-bench` avec `SendInput`, marqués, envoyés vers sa propre fenêtre Win32 |
-| En jeu | Souris réelle, Lunar Client en 1.8.9 (Java 17 fourni par Lunar, fenêtre `LWJGL`), monde solo |
-| Non couvert | 1.8.9 vanilla, versions récentes, autres versions de Windows |
+| En jeu | Souris réelle, monde solo : Lunar Client en 1.8.9 (Java 17 fourni par Lunar, fenêtre `LWJGL`) ; Minecraft 26.2 vanilla (LWJGL 3.4.1 snapshot, GLFW 3.5.0, fenêtre `GLFW30`) |
+| Non couvert | 1.8.9 vanilla, 1.21, Lunar récent, autres versions de Windows |
 
 Un clic simulé est marqué « injecté » par Windows, et une fenêtre Win32 n'est pas Minecraft : les mesures du banc valident le mécanisme, celles en jeu la compatibilité de la version testée.
 
@@ -23,9 +23,9 @@ Un clic simulé est marqué « injecté » par Windows, et une fenêtre Win32 n'
 | --- | --- | --- |
 | Détection des clics | Le hook voit chaque appui et chaque relâchement, simulés (100 000 sur 100 000) comme physiques (autant que Raw Input sur 5 sessions, 0 d'écart). | — |
 | Blocage réel | Oui. Fenêtre Win32 : un appui supprimé n'arrive jamais. **Lunar 1.8.9** : 292 appuis bloqués sur 292, ni coup, ni bloc cassé, ni objet pris. | 1.8.9 vanilla et versions récentes : T1, T2. |
-| Compatibilité Minecraft | Lunar 1.8.9 : blocage et limite fonctionnent, détection automatique de la fenêtre correcte. | 1.8.9 vanilla, 1.21, 26.x, Lunar récent : T1, T2. Relâchement seul : T6. |
+| Compatibilité Minecraft | Lunar 1.8.9 : blocage et limite fonctionnent. **26.2 : incompatible en jeu**, le blocage ne marche que dans les menus. Détection de la fenêtre correcte sur les deux. | 1.8.9 vanilla, 1.21, Lunar récent : T1, T2. Relâchement seul : T6. |
 | Performances | Temps dans le hook : p99 0,5 µs au banc, 1,2 µs en jeu au plus. En jeu : 0,1 à 0,5 % d'un cœur, 7,5 à 8,4 Mo. | Session de 10 min : T7. |
-| Raw Input | **Raw Input voit les appuis supprimés par le hook**, simulés comme physiques. Lunar 1.8.9 ne lit pas ses boutons par Raw Input : le blocage y fonctionne. | Chaque version : T1, T2. |
+| Raw Input | **Raw Input voit les appuis supprimés par le hook**, simulés comme physiques. Lunar 1.8.9 lit ses boutons par les messages fenêtre : le blocage y fonctionne. 26.2 les lit autrement quand le curseur est capturé : le blocage échoue. | Chaque version : T1, T2. |
 | Appui et relâchement | Les relâchements passent toujours : 100 000 sur 100 000, aucun bloqué. Après un appui bloqué, la fenêtre reçoit un relâchement seul. | Effet dans le jeu : T6. |
 
 ## Constats
@@ -68,7 +68,15 @@ Mesure en jeu (limite 18, lissage Standard, butterfly qui ne dépasse jamais 18 
 
 Décision (12 décembre 2026, ADR D3 révisée) : le lissage n'agit qu'à partir de N − 3 appuis transmis dans la seconde. Rejoués dans la nouvelle règle, les mêmes clics passent à 99,6 % (487 sur 489, contre 441 en jeu avec l'ancienne). Au-dessus de la limite, le lissage garde son effet : voir les tests de limite ci-dessous.
 
-### 5. Toolchain
+### 5. R2 confirmé sur Minecraft 26.2
+
+En mode « tout bloquer », le hook a supprimé les 197 appuis faits dans la fenêtre de 26.2 (Raw Input en compte autant). Pourtant, en jeu, le bloc casse, le bras bouge et les mobs sont frappés. Dans l'inventaire, curseur visible, les clics sont bien bloqués.
+
+Lecture : quand le curseur est capturé, 26.2 (GLFW 3.5.0) lit ses boutons par un chemin que le hook ne filtre pas, très probablement Raw Input, que le constat 1 montre intact. C'est une hypothèse : le mécanisme exact n'est pas prouvé, l'effet l'est.
+
+Conséquence, prévue par l'ADR pour R2 : sans driver, la V1 ne peut pas limiter cette version. Le périmètre de la V1 est à redécider.
+
+### 6. Toolchain
 
 `windows-sys` 0.60 et plus demandent `dlltool` sur la cible GNU, absent de la toolchain de rustup. Le prototype reste sur 0.59. Sans effet sur le moteur, compilé avec MSVC (WCL-009).
 
@@ -120,6 +128,18 @@ Lunar Client 1.8.9, monde solo, souris réelle, périmètre « Minecraft uniquem
 | Raw Input | 532 appuis gauches vus, comme le hook (écart 0) |
 
 Verdict : **réussi sur Lunar 1.8.9**. La version stricte de T1 (coups comptés par un plugin serveur) reste à faire.
+
+### T2 · Minecraft 26.2 (« tout bloquer »)
+
+| Mesure | Résultat |
+| --- | --- |
+| Fenêtre détectée | `javaw.exe`, classe `GLFW30`, reconnue comme Minecraft |
+| Appuis dans le jeu | 197, tous supprimés par le hook, jusqu'à 17 par seconde |
+| Observé en jeu, curseur capturé | Le bloc casse, le bras bouge, les mobs sont frappés : **les clics arrivent** |
+| Observé dans l'inventaire, curseur visible | Impossible de prendre un objet : les clics sont bloqués |
+| Raw Input | 198 appuis gauches vus, comme le hook (écart 0) |
+
+Verdict : **échoué en jeu**, réussi dans les menus. Voir le constat 5.
 
 ### Limite et lissage
 
@@ -174,7 +194,8 @@ T10 (clics par tick, comptés par le serveur) et la version stricte de T1 (coups
 | Blocage, fenêtre Win32 | Réussi | 0 appui bloqué reçu, relâchements tous reçus |
 | T1 · Lunar 1.8.9 | Réussi | 292 appuis bloqués sur 292, rien en jeu ; limite jamais dépassée |
 | T1 · 1.8.9 vanilla | Non testé | — |
-| T2 · versions récentes | Non testé | — |
+| T2 · 26.2 | Échoué | En jeu, les clics passent malgré le hook ; menus bloqués |
+| T2 · 1.21, Lunar récent | Non testé | — |
 | T3 · temps dans le hook | Réussi | p99 0,5 µs, max 82 µs, 0 au-delà de 1 ms |
 | T4 · hook lent | Constat | Fuite après 310 ms environ, pas de retrait observé |
 | T4 · chien de garde | Réussi (retrait simulé) | Réinstallé en 518 à 603 ms |
