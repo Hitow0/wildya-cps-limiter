@@ -1,19 +1,77 @@
-import { Hexagon } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { SettingsModal } from './components/SettingsModal';
+import { Sidebar, type Screen } from './components/Sidebar';
+import { TitleBar } from './components/TitleBar';
+import { useT } from './i18n';
+import { I18nProvider } from './i18n/I18nProvider';
+import { Clicks } from './pages/Clicks';
+import { Dashboard } from './pages/Dashboard';
+import { Limiter } from './pages/Limiter';
+import { host } from './services/host';
+import { HostContext, useHostView } from './state/HostContext';
+import { HostStore, type HostApi } from './state/hostStore';
+import { useTheme } from './state/theme';
+import { ToastProvider } from './components/Toasts';
 
-/** Écran provisoire : les vrais écrans arrivent avec la phase 3 (WCL-022 et suivants). */
-export function App() {
+function Shell() {
+  const t = useT();
+  const view = useHostView();
+  const [screen, setScreen] = useState<Screen>('dashboard');
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [theme, setTheme] = useTheme();
+  const version = view?.version ?? '';
   return (
-    <main className="flex h-full flex-col items-center justify-center gap-5 bg-bg">
-      <Hexagon aria-hidden className="size-10 text-blue" strokeWidth={2.2} />
-      <h1 className="font-display text-2xl font-bold text-tx">Wildya CPS Limiter</h1>
-      <p className="max-w-md text-center text-tx2">
-        Squelette de l'interface. Les écrans de la maquette arrivent avec la phase 3.
-      </p>
-      <div className="flex gap-2 font-mono text-[11px] font-medium tracking-[0.14em] uppercase">
-        <span className="rounded-chip bg-ok px-2 py-1 text-white">Transmis</span>
-        <span className="rounded-chip bg-blk px-2 py-1 text-white">Bloqué</span>
-        <span className="rounded-chip bg-ign px-2 py-1 text-white">Ignoré</span>
+    <div className="relative flex h-screen min-h-[720px] min-w-[1100px] flex-col overflow-hidden bg-bg text-[14px] leading-[1.45] text-tx">
+      <TitleBar version={version} />
+      <div className="flex min-h-0 flex-auto">
+        <Sidebar
+          screen={screen}
+          onNavigate={setScreen}
+          onOpenSettings={() => {
+            setSettingsOpen(true);
+          }}
+        />
+        <main className="min-w-0 flex-auto overflow-auto px-[26px] pt-5 pb-4">
+          {!view ? (
+            <p className="text-[13px] text-mut">{t.app.loading}</p>
+          ) : screen === 'dashboard' ? (
+            <Dashboard />
+          ) : screen === 'clicks' ? (
+            <Clicks />
+          ) : (
+            <Limiter />
+          )}
+        </main>
       </div>
-    </main>
+      {settingsOpen && (
+        <SettingsModal
+          version={version}
+          theme={theme}
+          onTheme={setTheme}
+          onClose={() => {
+            setSettingsOpen(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Application : un magasin de l'hôte par fenêtre, chaînes, notifications internes. */
+export function App({ api = host }: { api?: HostApi }) {
+  const store = useMemo(() => new HostStore(api), [api]);
+  useEffect(() => {
+    store.start().catch((error: unknown) => {
+      console.error("état de l'hôte illisible", error);
+    });
+  }, [store]);
+  return (
+    <HostContext.Provider value={store}>
+      <I18nProvider>
+        <ToastProvider>
+          <Shell />
+        </ToastProvider>
+      </I18nProvider>
+    </HostContext.Provider>
   );
 }

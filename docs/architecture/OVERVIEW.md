@@ -18,10 +18,11 @@ wildya-cps-limiter/
 ├── apps/
 │   └── desktop/
 │       ├── src/                 # Interface React + TypeScript
-│       │   ├── components/      # Composants du design system
-│       │   ├── features/        # dashboard, clicks, limiter, settings
+│       │   ├── components/      # Barre de titre, navigation, modale ; ui/ : composants du design system
+│       │   ├── pages/           # Tableau de bord, Clics, Limiteur
+│       │   ├── state/           # Magasin de l'hôte (useSyncExternalStore), phases, thème
+│       │   ├── i18n/            # Chaînes de l'interface (fr.ts)
 │       │   ├── services/        # Appels de commandes et abonnements Tauri
-│       │   ├── stores/          # État de l'interface (instantanés du moteur, réglages)
 │       │   ├── styles/          # Jetons CSS du design system
 │       │   └── types/           # Types partagés, générés depuis Rust
 │       └── src-tauri/           # Hôte Tauri 2
@@ -152,6 +153,12 @@ Choix et garanties :
 - **Commandes autorisées nommément.** `build.rs` déclare les six commandes ; chacune a sa permission dans la capacité de la fenêtre principale ([SECURITY.md](../security/SECURITY.md#tauri)). Toute autre commande est refusée par Tauri.
 
 Le moteur est branché (WCL-031) : l'hôte installe le hook au lancement, `set_enabled` l'installe ou le retire, et les instantanés portent les appuis réels lus dans la file du hook. Les réglages sont enregistrés dans `%APPDATA%\Wildya\CPS Limiter\config.json` à chaque changement accepté.
+
+## État de l'interface
+
+Un seul magasin par fenêtre ([`hostStore.ts`](../../apps/desktop/src/state/hostStore.ts)) charge l'état initial, s'abonne au canal de l'hôte et remplace sa vue à chaque message. Les composants le lisent par `useSyncExternalStore` ; ceux qui n'ont besoin que d'une valeur simple passent par un sélecteur et ne rendent que si elle change. Aucune bibliothèque d'état : le flux est à sens unique (hôte vers interface) et les commandes renvoient la valeur acceptée par le Rust, que le magasin applique telle quelle. L'historique des appuis est borné à la durée gardée (2 min par défaut).
+
+Le thème est une préférence d'affichage, gardée dans la WebView (`localStorage`) et appliquée par `data-theme` sur `<html>` ; « Système » suit Windows en direct.
 
 ## Cycle de vie du moteur
 

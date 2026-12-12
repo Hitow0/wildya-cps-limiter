@@ -1,0 +1,139 @@
+import type {
+  AppState,
+  Click,
+  Config,
+  ConfigPatch,
+  Cps,
+  HostMessage,
+  SessionTotals,
+  Status,
+} from '../types/contract';
+
+/** Ce que l'interface sait de l'hôte, remplacé en bloc à chaque message. */
+export interface HostView {
+  config: Config;
+  status: Status;
+  totals: SessionTotals;
+  version: string;
+  cps: Cps;
+  /** Instant hôte du dernier instantané, en millisecondes de session. */
+  hostT: number;
+  /** Instant local (`performance.now()`) de sa réception. */
+  receivedAt: number;
+  /** Appuis récents, du plus ancien au plus récent, limités à la durée gardée. */
+  clicks: readonly Click[];
+}
+
+/** Les appels à l'hôte dont le magasin a besoin (le service `host`, ou un double en test). */
+export interface HostApi {
+  getState: () => Promise<AppState>;
+  setConfig: (patch: ConfigPatch) => Promise<Config>;
+  setEnabled: (enabled: boolean) => Promise<Status>;
+  resetStats: () => Promise<SessionTotals>;
+  subscribe: (onMessage: (message: HostMessage) => void) => Promise<void>;
+}
+
+const NO_CPS: Cps = { detected: 0, passed: 0, blocked: 0 };
+
+/** Durée d'historique gardée par défaut (réglage « Conservation de l'historique », WCL-028). */
+export const DEFAULT_KEEP_MS = 120_000;
+
+/**
+ * Magasin de l'état de l'hôte, lu par `useSyncExternalStore`. Un seul magasin par fenêtre : il
+ * s'abonne au canal de l'hôte une fois, puis remplace sa vue à chaque message.
+ */
+export class HostStore {
+  private view: HostView | null = null;
+  private readonly listeners = new Set<() => void>();
+  private keepMs = DEFAULT_KEEP_MS;
+
+  constructor(private readonly api: HostApi) {}
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** Vue courante ; `null` tant que l'état initial n'est pas arrivé. */
+  readonly getView = (): HostView | null => this.view;
+
+  /** Charge l'état initial puis s'abonne au canal. */
+  async start(): Promise<void> {
+    const state = await this.api.getState();
+    this.set({
+      config: state.config,
+      status: state.status,
+      totals: state.totals,
+      version: state.version,
+      cps: NO_CPS,
+      hostT: 0,
+      receivedAt: performance.now(),
+      clicks: [],
+    });
+    await this.api.subscribe(this.onMessage);
+  }
+
+  /** Instant hôte estimé maintenant, en millisecondes de session. */
+  hostNow(now = performance.now()): number {
+    const view = this.view;
+    return view ? view.hostT + (now - view.receivedAt) : 0;
+  }
+
+  readonly onMessage = (message: HostMessage): void => {
+    const view = this.view;
+    if (!view) {
+      return;
+    }
+    if (message.kind === 'status') {
+      this.set({ ...view, status: message.data });
+      return;
+    }
+    const snap = message.data;
+    const horizon = snap.tMs - this.keepMs;
+    let clicks = view.clicks;
+    if (snap.clicks.length > 0 || (clicks.length > 0 && (clicks[0]?.tMs ?? 0) < horizon)) {
+      const kept = clicks.filter((c) => c.tMs >= horizon);
+      clicks = snap.clicks.length > 0 ? kept.concat(snap.clicks) : kept;
+    }
+    this.set({
+      ...view,
+      cps: snap.cps,
+      totals: snap.totals,
+      hostT: snap.tMs,
+      receivedAt: performance.now(),
+      clicks,
+    });
+  };
+
+  async setConfig(patch: ConfigPatch): Promise<Config> {
+    const config = await this.api.setConfig(patch);
+    if (this.view) {
+      this.set({ ...this.view, config });
+    }
+    return config;
+  }
+
+  async setEnabled(enabled: boolean): Promise<Status> {
+    const status = await this.api.setEnabled(enabled);
+    if (this.view) {
+      this.set({ ...this.view, status });
+    }
+    return status;
+  }
+
+  /** Remet les totaux à zéro et vide l'historique affiché. */
+  async resetStats(): Promise<SessionTotals> {
+    const totals = await this.api.resetStats();
+    if (this.view) {
+      this.set({ ...this.view, totals, cps: NO_CPS, clicks: [] });
+    }
+    return totals;
+  }
+
+  private set(view: HostView): void {
+    this.view = view;
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+}
