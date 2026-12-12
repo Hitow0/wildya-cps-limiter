@@ -46,7 +46,7 @@ wildya-cps-limiter/
 | Module | Rôle | Dépend de | Ne doit jamais |
 | --- | --- | --- | --- |
 | `cps-engine` | Décider pour chaque appui : transmettre ou supprimer, avec la raison. Agréger les statistiques. | Rien (bibliothèque standard) | Lire l'horloge lui-même, allouer dans `on_press`, utiliser `unsafe` |
-| `win-input` | Installer le hook, horodater, lire le périmètre, appeler le moteur, publier les décisions. Surveiller le hook. | `cps-engine`, crate `windows` | Toucher au clavier, injecter un événement, bloquer un relâchement |
+| `win-input` | Installer le hook, horodater, lire le périmètre, appeler le moteur, publier les décisions. Surveiller le hook. | `cps-engine`, `windows-sys` | Toucher au clavier, injecter un événement, bloquer un relâchement |
 | `src-tauri` | Démarrer et arrêter l'entrée, porter les réglages, pousser les instantanés, gérer la zone de notification. | `win-input`, `cps-engine`, Tauri 2 | Faire passer un événement de clic par le thread de l'interface |
 | `src` (React) | Afficher et régler. | API Tauri | Contenir de la logique de limitation |
 

@@ -33,7 +33,14 @@ Les exemples de [CPS_ALGORITHM.md](../architecture/CPS_ALGORITHM.md#exemples) so
 
 ## Intégration Windows
 
-Les événements injectés étant ignorés par conception, les tests automatiques du hook vérifient précisément ce chemin : un appui envoyé par `SendInput` doit être transmis, non compté et signalé comme injecté. Le reste (installation, retrait, réinstallation par le chien de garde, arrêt propre) se teste sans clic réel. Le blocage de vrais appuis se vérifie sur le banc physique.
+Tests automatiques de `crates/win-input`, sans aucun clic réel ni simulé :
+
+- **Chemin du callback** : la fonction appelée par le callback reçoit des messages fabriqués (appuis, relâchements, mouvements, molette, drapeau `LLMHF_INJECTED`). Vérifié : mouvements, molette et boutons latéraux non examinés ; bouton non limité ou hors périmètre transmis sans être compté ; injecté transmis, non compté, signalé ; relâchement jamais supprimé ; réglages publiés lus à l'événement suivant.
+- **Aucune allocation** : un allocateur de test compte les allocations du thread pendant 6000 événements (rebonds, limite, lissage, injectés). Le test échoue bien si une allocation est ajoutée au callback.
+- **Cycle de vie** : vrai hook installé, deuxième démarrage refusé, remise à zéro traitée par le thread du hook, arrêt, redémarrage.
+- **Chien de garde** : règle des 500 ms, délai de 2 s entre réinstallations, inaction quand la fenêtre est hors d'atteinte.
+
+Compromis : un clic envoyé par `SendInput` serait transmis par conception, donc cliquerait réellement sous le curseur de la machine de test. Le chemin injecté est donc vérifié par message fabriqué plutôt que par `SendInput`. Le blocage de vrais appuis se vérifie sur le banc physique et en jeu (T1, T2).
 
 ## Banc physique
 

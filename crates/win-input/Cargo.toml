@@ -10,11 +10,21 @@ repository.workspace = true
 
 [dependencies]
 cps-engine.workspace = true
+thiserror = "2.0.21"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
   "Win32_Foundation",
+  # WNDCLASSW, pour la fenêtre message-only du chien de garde.
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_LibraryLoader",
   "Win32_System_Performance",
+  "Win32_System_Power",
+  "Win32_System_Threading",
+  "Win32_UI_Accessibility",
+  "Win32_UI_Input",
+  "Win32_UI_WindowsAndMessaging",
 ] }
 
 [lints]
