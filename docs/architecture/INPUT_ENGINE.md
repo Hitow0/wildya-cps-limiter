@@ -98,7 +98,7 @@ Mesuré par le prototype sur Windows 11 26H2 ([PROTOTYPE.md](../development/PROT
 
 ## Minecraft lancé en administrateur
 
-Un processus non élevé ne reçoit pas les événements destinés à une fenêtre élevée (UIPI). Si le processus au premier plan est élevé et que le limiteur ne l'est pas, un bandeau le dit et propose de relancer le limiteur en administrateur. Test T5.
+Un processus non élevé ne reçoit pas les événements destinés à une fenêtre élevée (UIPI). Si le jeu au premier plan est élevé et que le limiteur ne l'est pas, le statut porte `gameOutOfReach`, un bandeau le dit et propose de relancer le limiteur en administrateur. Un jeton illisible compte comme élevé : c'est le cas habituel d'un processus élevé vu d'un processus qui ne l'est pas. Seules les fenêtres de jeu sont concernées. Test T5.
 
 ## Appui bloqué, relâchement transmis
 

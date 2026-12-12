@@ -78,6 +78,8 @@ impl Host {
                 minecraft_version: None,
                 elevated,
                 injected_clicks_seen: false,
+                game_out_of_reach: false,
+                hook_restores: 0,
             }),
             session: Mutex::new(Session::new()),
             subscribers: Mutex::new(Vec::new()),
@@ -193,6 +195,10 @@ impl Host {
         {
             let mut session = lock(&self.session);
             if enabled {
+                // Depuis l'erreur (hook perdu, relance échouée), activer relance l'entrée.
+                if lock(&self.status).engine == EngineState::Error {
+                    session.stop();
+                }
                 let config = *lock(&self.config);
                 session.start(&config);
                 if let Some(err) = session.start_error() {
@@ -236,18 +242,26 @@ impl Host {
     fn refresh_status(&self) -> Status {
         let enabled = self.enabled.load(Ordering::Acquire);
         let scope = lock(&self.config).scope;
-        let (engine, game, injected) = {
+        let (engine, game, injected, restores) = {
             let mut session = lock(&self.session);
             let now = session.now_ms();
             let engine = session.engine_state(enabled, scope, now);
-            (engine, session.game().clone(), session.injected_seen())
+            let game = session.game().clone();
+            (
+                engine,
+                game,
+                session.injected_seen(),
+                session.hook_restores(),
+            )
         };
         self.update_status(|s| {
             s.engine = engine;
             s.minecraft = game.state;
             s.process = game.process;
             s.minecraft_version = game.version;
+            s.game_out_of_reach = game.out_of_reach && enabled;
             s.injected_clicks_seen = injected;
+            s.hook_restores = restores;
         })
     }
 

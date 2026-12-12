@@ -76,6 +76,8 @@ pub struct GameInfo {
     pub state: MinecraftState,
     pub process: Option<String>,
     pub version: Option<String>,
+    /// Jeu élevé, limiteur non élevé : Windows cache ses clics au hook (UIPI).
+    pub out_of_reach: bool,
 }
 
 impl GameInfo {
@@ -83,6 +85,7 @@ impl GameInfo {
         state: MinecraftState::NotDetected,
         process: None,
         version: None,
+        out_of_reach: false,
     };
 }
 
@@ -312,6 +315,7 @@ impl Session {
                         } else {
                             MinecraftState::Unsupported
                         },
+                        out_of_reach: fg.out_of_reach(win_input::self_elevated()),
                         process: (!fg.process.is_empty()).then_some(fg.process),
                         version: fg.version,
                     },
@@ -319,6 +323,13 @@ impl Session {
             }
         }
         &self.game
+    }
+
+    /// Réinstallations du hook depuis l'activation.
+    pub fn hook_restores(&self) -> u32 {
+        self.input
+            .as_ref()
+            .map_or(0, |input| input.health().reinstalls)
     }
 
     /// État du moteur d'après le cycle de vie d'OVERVIEW.md.

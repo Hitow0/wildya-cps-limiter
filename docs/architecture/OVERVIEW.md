@@ -144,7 +144,7 @@ Le canal porte un seul type de message, `HostMessage`, étiqueté par `kind` :
 
 | `kind` | Contenu | Quand |
 | --- | --- | --- |
-| `status` | Moteur (arrêté, démarrage, actif, en veille, dégradé, erreur), Minecraft (absent, détecté, version non prise en charge) avec l'exécutable et la version lue dans le titre de la fenêtre, élévation, clics injectés vus | À l'abonnement, puis à chaque changement |
+| `status` | Moteur (arrêté, démarrage, actif, en veille, dégradé, erreur), Minecraft (absent, détecté, version non prise en charge) avec l'exécutable et la version lue dans le titre de la fenêtre, élévation, clics injectés vus, jeu hors d'atteinte (UIPI), réinstallations du hook depuis l'activation | À l'abonnement, puis à chaque changement |
 | `config` | Réglages en vigueur | Après chaque changement accepté, d'où qu'il vienne : la zone de notification change aussi le mode |
 | `snapshot` | CPS détectés, transmis et bloqués sur 1 s, appuis arrivés depuis le précédent (numéro, instant, bouton, raison, écart, et le contexte de la décision : transmis sur la seconde, limite et debounce en vigueur, écart qui a causé un rebond ou un même tick), totaux et début de session | 30 fois par seconde au plus, seulement si un appui est arrivé ou si les CPS ont changé |
 
@@ -176,11 +176,14 @@ L'icône vit tant que l'application tourne, fenêtre ouverte ou non ([`tray.rs`]
 - **Icône et infobulle.** Un thread relit l'état de l'hôte quatre fois par seconde (statut, réglages, CPS de la dernière seconde) et ne touche à l'icône, à l'infobulle ou au menu que s'ils ont changé. Les cinq icônes (actif, limitation, No Debounce, en veille, désactivé) suivent la même règle que la phase de l'interface (`phaseOf`). Les PNG 32 × 32 sont rendus depuis les SVG voisins (`icons/tray/`) et décodés à la compilation.
 - **Menu natif.** CPS actuel (grisé), Ouvrir, Limiteur activé, Changer de mode (Smart avec la limite, No Debounce), Quitter. Le menu appelle les mêmes fonctions de l'hôte que les commandes ; la fenêtre ouverte l'apprend par le canal (`status`, `config`). Quitter passe par la sortie normale, qui retire le hook.
 - **Notification de première fermeture.** Fermer la fenêtre pour la première fois affiche une notification Windows (« Toujours actif en arrière-plan ») ; un fichier témoin `tray-notice-shown`, à côté des réglages, empêche de la répéter. Le plugin de notifications de Tauri n'est appelé que depuis le Rust.
+- **Notifications d'état système (WCL-030).** « Écoute souris rétablie » quand le nombre de réinstallations du hook augmente, « Filtrage arrêté » quand le moteur passe en erreur. Elles partent seulement si la fenêtre n'a pas le focus (sinon le bandeau suffit), et au plus une par minute et par genre : un jeu qui rame peut faire retirer le hook plusieurs fois de suite.
 - **Infobulle de création.** L'icône est créée avec le seul nom de l'application : Windows 11 garde cette première infobulle dans le nom accessible de l'icône, devant l'infobulle courante, et un état y deviendrait faux.
 
 ## État de l'interface
 
 Un seul magasin par fenêtre ([`hostStore.ts`](../../apps/desktop/src/state/hostStore.ts)) charge l'état initial, s'abonne au canal de l'hôte et remplace sa vue à chaque message. Les composants le lisent par `useSyncExternalStore` ; ceux qui n'ont besoin que d'une valeur simple passent par un sélecteur et ne rendent que si elle change. Aucune bibliothèque d'état : le flux est à sens unique (hôte vers interface) et les commandes renvoient la valeur acceptée par le Rust, que le magasin applique telle quelle. L'historique des appuis est borné à la durée gardée (2 min par défaut, réglable dans les statistiques).
+
+Un bandeau en haut de la zone principale signale ce qui empêche le filtrage ; un seul à la fois, le plus grave gagne : filtrage arrêté (relancer), Minecraft en administrateur (relancer le limiteur en administrateur), écoute rétablie (jusqu'à « Masquer »), clics injectés dans les 10 dernières secondes (voir dans Clics, masquer). Activer le limiteur depuis l'erreur relance l'entrée.
 
 Le thème est une préférence d'affichage, gardée dans la WebView (`localStorage`) et appliquée par `data-theme` sur `<html>` ; « Système » suit Windows en direct.
 
