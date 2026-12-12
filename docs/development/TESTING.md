@@ -15,15 +15,17 @@
 
 ## Propriétés de `cps-engine`
 
-Vérifiées sur des milliers de flux aléatoires (rafales, butterfly, rebonds, changements de réglages en cours de flux) :
+Vérifiées par proptest (`crates/cps-engine/tests/properties.rs`), 2000 flux aléatoires par propriété : rebonds, butterfly, rafales, pauses, deux boutons, changements de mode, de limite, de lissage et de debounce en cours de flux.
 
 1. Sur toute fenêtre ]t − 1000, t], le nombre d'appuis transmis ne dépasse pas la limite en vigueur.
 2. Chaque relâchement est transmis.
 3. Chaque événement reçu obtient exactement une décision, et seuls des événements reçus sont transmis (rien n'est ajouté).
 4. Une décision ne dépend que des événements passés (rien n'est retardé ni révisé).
 5. En No Debounce, tout est transmis.
-6. Avec lissage actif, deux appuis transmis sont séparés d'au moins 25 ms.
+6. Avec lissage actif et au moins N − 3 appuis transmis dans la seconde, un appui transmis est à au moins 25 ms du précédent transmis.
 7. Avec debounce d, un appui transmis est à au moins d du front précédent.
+
+Contrôle des propriétés elles-mêmes, le 12 décembre 2026 : deux erreurs volontaires injectées dans le moteur (demi-tick ramené à 20 ms, relâchement qui ne déplace plus le front) font chacune échouer une propriété, puis le moteur est restauré.
 
 ## Tests unitaires de référence
 
