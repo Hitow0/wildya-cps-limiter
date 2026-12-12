@@ -2,14 +2,14 @@
 
 Installation, environnement, commandes, tests et conventions. Les règles Git, de tickets et de revue sont dans le [CONTRIBUTING.md](../../CONTRIBUTING.md) à la racine.
 
-> **État actuel : documentation seule.** Le squelette Tauri, React et Rust arrive avec WCL-009, WCL-010 et WCL-011. Les commandes marquées « à venir » n'existent pas encore.
+> **État actuel : espace de travail Rust en place (WCL-011).** Le squelette Tauri et React arrive avec WCL-009 et WCL-010. Les commandes marquées « à venir » n'existent pas encore.
 
 ## Environnement
 
 | Outil | Version | Rôle |
 | --- | --- | --- |
 | Windows 10 22H2 ou Windows 11, x64 | — | Le hook et l'application ne tournent que sous Windows. |
-| Rust, chaîne `stable-x86_64-pc-windows-msvc` | Fixée par `rust-toolchain.toml` (WCL-011) | Moteur et hôte Tauri |
+| Rust, chaîne MSVC (`x86_64-pc-windows-msvc`) | 1.100.1, fixée par `rust-toolchain.toml` | Moteur et hôte Tauri |
 | Visual Studio Build Tools, charge « Développement Desktop en C++ » | 2022 ou plus récent | Éditeur de liens MSVC et SDK Windows |
 | WebView2 Runtime | Préinstallé sous Windows 11 | Rendu de l'interface |
 | Node.js | LTS, fixée par `.nvmrc` (WCL-010) | Interface, Vite, outils |
@@ -47,10 +47,10 @@ npm run tauri dev
 | `npm run typecheck` | Vérifie les types TypeScript | À venir |
 | `npm run lint` | ESLint et Prettier | À venir |
 | `npm test` | Tests de l'interface (Vitest) | À venir |
-| `cargo test --workspace` | Tests Rust | À venir |
-| `cargo fmt --all --check` | Format Rust | À venir |
-| `cargo clippy --workspace --all-targets -- -D warnings` | Analyse Rust | À venir |
-| `cargo deny check` | Licences, sources et vulnérabilités des dépendances | À venir |
+| `cargo test --workspace` | Tests Rust | Oui |
+| `cargo fmt --all --check` | Format Rust | Oui |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Analyse Rust | Oui |
+| `cargo deny check` | Licences, sources et vulnérabilités des dépendances (`cargo install cargo-deny`) | Oui |
 
 ## Tests
 

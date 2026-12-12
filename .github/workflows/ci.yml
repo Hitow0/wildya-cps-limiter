@@ -33,9 +33,44 @@ jobs:
           args: --offline --no-progress "./**/*.md"
           fail: true
 
-  # Jobs du code, ajoutés par WCL-037 quand le squelette existe (WCL-009 à WCL-011) :
-  #   frontend      npm ci, typecheck, lint, Vitest
-  #   rust-linux    cargo fmt --check, clippy, tests de cps-engine
-  #   rust-windows  clippy et tests du workspace
+  # Logique pure : se vérifie sous Linux, plus rapide et moins coûteux (WCL-011).
+  rust-linux:
+    name: rust-linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --locked -p cps-engine --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked -p cps-engine
+
+  # Espace de travail complet, entrée Windows comprise (WCL-011).
+  rust-windows:
+    name: rust-windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked --workspace
+
+  # Jobs ajoutés ensuite :
+  #   frontend      npm ci, typecheck, lint, Vitest (WCL-010, WCL-037)
   #   build-check   tauri build sans signature (WCL-038)
   #   audit         cargo deny, npm audit (WCL-036)
