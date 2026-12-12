@@ -1,0 +1,35 @@
+# Espace de travail Rust de Wildya CPS Limiter.
+# Le prototype (prototype/input-probe) reste hors de l'espace : c'est du code jetable de l'étape 4.
+
+[workspace]
+resolver = "3"
+members = ["crates/cps-engine", "crates/win-input"]
+exclude = ["prototype/input-probe"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "LicenseRef-Proprietary"
+publish = false
+repository = "https://github.com/Hitow0/wildya-cps-limiter"
+
+[workspace.dependencies]
+cps-engine = { path = "crates/cps-engine" }
+windows-sys = "0.61"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+undocumented_unsafe_blocks = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "debuginfo"

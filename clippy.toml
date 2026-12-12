@@ -1,0 +1,3 @@
+# Les tests peuvent utiliser unwrap et expect ; le code livré, non.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true

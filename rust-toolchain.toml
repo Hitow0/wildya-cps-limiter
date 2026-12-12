@@ -1,0 +1,5 @@
+# Toolchain fixée pour tout le dépôt (WCL-011). Sous Windows, la cible est MSVC (Tauri 2).
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
