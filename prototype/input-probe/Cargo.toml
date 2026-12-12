@@ -1,0 +1,38 @@
+[package]
+name = "wcl-input-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Prototype technique WCL-021 : hook WH_MOUSE_LL et mesures T1 à T10. Code jetable."
+license = "LicenseRef-Proprietary"
+
+[lib]
+name = "wcl_input_probe"
+path = "src/lib.rs"
+
+[[bin]]
+name = "wcl-probe"
+path = "src/bin/wcl-probe.rs"
+
+[[bin]]
+name = "wcl-bench"
+path = "src/bin/wcl-bench.rs"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_Console",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Performance",
+  "Win32_System_ProcessStatus",
+  "Win32_System_Threading",
+  "Win32_UI_Accessibility",
+  "Win32_UI_Input",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+debug = 1
