@@ -33,16 +33,21 @@ Les exemples de [CPS_ALGORITHM.md](../architecture/CPS_ALGORITHM.md#exemples) so
 
 ## Intégration Windows
 
-Tests automatiques de `crates/win-input`, sans aucun clic réel ni simulé :
+Tests automatiques de `crates/win-input`. Sauf les deux derniers, aucun ne touche à la souris :
 
 - **Chemin du callback** : la fonction appelée par le callback reçoit des messages fabriqués (appuis, relâchements, mouvements, molette, drapeau `LLMHF_INJECTED`). Vérifié : mouvements, molette et boutons latéraux non examinés ; bouton non limité ou hors périmètre transmis sans être compté ; injecté transmis, non compté, signalé ; relâchement jamais supprimé ; réglages publiés lus à l'événement suivant.
 - **Aucune allocation** : un allocateur de test compte les allocations du thread pendant 6000 événements (rebonds, limite, lissage, injectés). Le test échoue bien si une allocation est ajoutée au callback.
 - **Cycle de vie** : vrai hook installé, deuxième démarrage refusé, remise à zéro traitée par le thread du hook, arrêt, redémarrage. Chaque transition du diagramme d'[OVERVIEW.md](../architecture/OVERVIEW.md#cycle-de-vie-du-moteur) est testée dans l'hôte (`lifecycle_follows_the_diagram`).
 - **Sortie de veille** : une notification de reprise remet le moteur à zéro sur le thread du hook ; une mise en veille ne touche à rien.
-- **Plantage simulé** (`tests/crash.rs`) : un processus enfant installe le vrai hook puis meurt d'un `abort`, comme un `panic` en release. Un hook témoin, installé avant celui de l'enfant, chronomètre un déplacement injecté sur place. Enfant vivant : le déplacement arrive aussitôt. Enfant suspendu : il n'arrive plus, preuve que le hook de l'enfant est sur le chemin de la souris. Après le plantage : il arrive aussitôt, le hook a été retiré par Windows. Ce test gèle la souris une seconde : il est ignoré par défaut et lancé par la CI (`cargo test -p win-input -- --ignored`). Un objet de travail tue l'enfant si le test s'interrompt.
 - **Chien de garde** : règle des 500 ms, délai de 2 s entre réinstallations, inaction quand la fenêtre est hors d'atteinte.
+- **Plantage simulé** (`tests/crash.rs`) : un processus enfant installe le vrai hook puis meurt d'un `abort`, comme un `panic` en release. Un hook témoin, installé avant celui de l'enfant, chronomètre un déplacement injecté sur place. Enfant vivant : le déplacement arrive aussitôt. Enfant suspendu : il n'arrive plus, preuve que le hook de l'enfant est sur le chemin de la souris. Après le plantage : il arrive aussitôt, le hook a été retiré par Windows. Un objet de travail tue l'enfant si le test s'interrompt.
+- **Clics injectés de bout en bout** (`tests/injected.rs`) : le test crée sa propre fenêtre, toujours au-dessus et sans activation, y place le curseur et envoie trois clics par `SendInput`, en périmètre global avec une limite de 1. Vérifié : les trois appuis arrivent à la fenêtre (transmis), aucun n'est décidé par le moteur (non comptés, sinon le deuxième serait supprimé), les appuis et relâchements sont signalés injectés, et le périmètre ne prend pas la fenêtre du test pour le premier plan. Aucun clic n'est envoyé si la fenêtre n'est pas sous le curseur ; le curseur est remis à sa place. Contrôle : le test échoue si le moteur compte les clics injectés (1 appui reçu sur 3) ou si le périmètre croit l'événement de premier plan.
 
-Compromis : un clic envoyé par `SendInput` serait transmis par conception, donc cliquerait réellement sous le curseur de la machine de test. Le chemin injecté est donc vérifié par message fabriqué plutôt que par `SendInput`. Le blocage de vrais appuis se vérifie sur le banc physique et en jeu (T1, T2).
+Les deux derniers tests déplacent ou gèlent la souris un instant : ignorés par défaut, ils tournent dans une étape à part de la CI Windows (`cargo test -p win-input -- --ignored`), où `WCL_REQUIRE_INPUT=1` change l'absence d'entrée souris en échec plutôt qu'en faux succès.
+
+Le blocage de vrais appuis, qu'aucun logiciel ne peut produire, se vérifie sur le banc physique et en jeu (T1, T2).
+
+L'interface est testée par Vitest sur un hôte simulé (`FakeHost`) : instantanés, états du moteur, bandeaux système, modale des paramètres, pages Clics et Limiteur.
 
 ## Banc physique
 
