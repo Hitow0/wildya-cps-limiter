@@ -241,9 +241,9 @@ Debounce et lissage : avec le lissage Standard, près de la limite, la règle du
 
 | Indicateur | Calcul |
 | --- | --- |
-| CPS détectés, transmis, bloqués | Appuis de chaque catégorie dans la dernière seconde glissante |
-| Fluidité | Sur 10 s : part des tranches de 50 ms contenant au moins un appui détecté qui contiennent aussi au moins un appui transmis |
-| Régularité | Écart-type des intervalles entre appuis transmis, en ms |
-| Pic | CPS détectés maximal de la session |
+| CPS détectés, transmis, bloqués | Appuis de chaque catégorie dans ]t − 1000, t] ; les clics injectés n'y comptent pas |
+| Fluidité | Sur 10 s : part des tranches de 50 ms (comptées depuis l'instant affiché) contenant au moins un appui détecté qui contiennent aussi au moins un appui transmis, en pour cent ; rien sans appui détecté |
+| Régularité | Sur 10 s : écart-type des intervalles entre appuis transmis consécutifs, en ms, pauses de 300 ms et plus exclues ; rien sous 5 intervalles |
+| Pic | CPS détectés maximal de la session, relevé à chaque appui |
 
-Ces calculs sont faits par le thread de statistiques, jamais dans le hook.
+Ces calculs sont faits par le thread de statistiques, jamais dans le hook (`cps_engine::Stats`, qui garde les appuis des 10 dernières secondes). Les formules sont celles de la maquette validée.
