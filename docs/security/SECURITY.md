@@ -1,6 +1,6 @@
 # Sécurité et confidentialité
 
-> **Cible V1.** Ce document fixe les engagements de sécurité du produit. Chaque point est vérifié par l'audit WCL-036 avant la release candidate.
+> **Cible V1.** Ce document fixe les engagements de sécurité du produit. Chaque point a été vérifié par l'audit WCL-036 le 12 décembre 2026 ([résultats](#audit-wcl-036)), à refaire avant la release candidate.
 
 Un hook souris global est, techniquement, ce qu'utilise un logiciel espion. L'application doit donc être irréprochable sur ce qu'elle fait, ce qu'elle garde et ce qu'elle signe, et le dire clairement.
 
@@ -9,9 +9,9 @@ Un hook souris global est, techniquement, ce qu'utilise un logiciel espion. L'ap
 | Engagement | Comment il est tenu |
 | --- | --- |
 | Aucun driver noyau | Hook en mode utilisateur uniquement (D1). |
-| Aucune injection dans le jeu | Détection du premier plan par le nom du processus et la classe de fenêtre ; aucune DLL chargée dans Minecraft, aucune lecture de sa mémoire ou de ses fichiers. |
-| Aucun clic fabriqué | Le moteur ne peut que transmettre ou supprimer un événement réel. `SendInput` n'est jamais appelé. |
-| Clavier jamais observé | Aucun hook clavier, aucun Raw Input clavier. |
+| Aucune injection dans le jeu | Détection du premier plan par la classe de fenêtre ; aucune DLL chargée dans Minecraft, aucune lecture de sa mémoire ou de ses fichiers. Les processus sont ouverts avec `PROCESS_QUERY_LIMITED_INFORMATION` seulement. |
+| Aucun événement fabriqué | Le moteur ne peut que transmettre ou supprimer un événement réel. Le code livré n'appelle jamais `SendInput`, `keybd_event` ni `mouse_event` : `clippy.toml` les interdit (`disallowed-methods`), seuls deux tests d'intégration les utilisent, avec un `allow` justifié. `tao`, la couche fenêtres de Tauri, contient un contournement qui simule Alt par `SendInput` quand Windows refuse le premier plan ; il n'est atteint que par `set_focus`, que l'application n'appelle jamais (interdit aussi par `clippy.toml`) et que l'interface n'a pas la permission d'appeler. |
+| Clavier jamais observé | Aucun hook clavier, aucun Raw Input clavier. Les seules lectures de l'état du clavier (`GetKeyboardState`, `GetAsyncKeyState`) sont celles de `tao`, pour les touches reçues par la fenêtre de l'application elle-même. |
 | Aucune dissimulation | Fenêtre et icône visibles, nom de processus explicite, aucun masquage aux outils système ou aux anticheats. |
 | Aucun service persistant | Pas de service Windows, pas de tâche planifiée. Le démarrage automatique passe par la clé `Run` de l'utilisateur, désactivable dans les paramètres. |
 | Droits minimaux | Installation par utilisateur, sans administrateur. L'élévation n'est demandée que sur action explicite du joueur (Minecraft lancé en administrateur). |
@@ -23,9 +23,16 @@ Un hook souris global est, techniquement, ce qu'utilise un logiciel espion. L'ap
 | API | Usage | Données lues |
 | --- | --- | --- |
 | `SetWindowsHookExW(WH_MOUSE_LL)` | Décider pour chaque appui | Type d'événement, drapeaux d'injection. Les coordonnées du curseur sont ignorées. |
-| `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)` | Savoir si Minecraft est au premier plan | Identifiant de fenêtre |
-| `GetWindowThreadProcessId`, `QueryFullProcessImageNameW`, `GetClassNameW` | Reconnaître Minecraft | Nom de l'exécutable et classe de la fenêtre au premier plan. Jamais le titre de fenêtre, jamais d'autres processus. |
-| `RegisterRawInputDevices` (souris, `RIDEV_INPUTSINK`) | Chien de garde du hook | Présence d'appuis, en lecture seule |
+| `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)`, `GetForegroundWindow` | Savoir si Minecraft est au premier plan | Identifiant de fenêtre |
+| `GetWindowThreadProcessId`, `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`, `QueryFullProcessImageNameW`, `GetClassNameW` | Reconnaître Minecraft | Nom de l'exécutable et classe de la fenêtre au premier plan, jamais d'autres processus. |
+| `GetWindowTextW` | Afficher la version du jeu | Titre de la fenêtre au premier plan, lu seulement si c'est une fenêtre de jeu ; jamais gardé pour une autre fenêtre. |
+| `OpenProcessToken`, `GetTokenInformation(TokenElevation)` | Jeu lancé en administrateur (UIPI), application élevée | Élévation du jeu au premier plan et de l'application |
+| `RegisterRawInputDevices` (souris : page 1, usage 2, `RIDEV_INPUTSINK`), `GetRawInputData` | Chien de garde du hook | Présence d'appuis, en lecture seule |
+| `PowerRegisterSuspendResumeNotification` | Remettre le moteur à zéro à la sortie de veille | Événement de reprise |
+| `RegCreateKeyExW`, `RegSetValueExW`, `RegDeleteValueW`, `RegQueryValueExW` | Démarrage avec Windows | Une valeur de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, celle de l'application |
+| `WinVerifyTrust`, `CertGetNameStringW` | Onglet À propos : signature de l'exécutable | Signature de l'exécutable de l'application, vérifiée hors ligne |
+| `ShellExecuteW` (« open »), `ShellExecuteExW` (« runas ») | Site officiel ; relance en administrateur, avec l'accord UAC du joueur | Adresse fixée dans le binaire ; chemin de l'exécutable de l'application |
+| `SetForegroundWindow` | Mettre la fenêtre de l'application au premier plan quand le joueur l'ouvre | Aucune. Un refus de Windows est accepté, sans contournement. |
 
 ### Tauri
 
@@ -64,16 +71,16 @@ Politique de sécurité du contenu (`tauri.conf.json`) :
 | Fichier de préférences (`preferences.json`) | Valeurs hors bornes, fichier corrompu | Mêmes règles que le fichier de réglages. La case « Lancer au démarrage de Windows » suit le registre, pas le fichier. |
 | Démarrage avec Windows | Persistance au-delà de ce que le joueur a choisi | Une seule valeur dans la clé `Run` de l'utilisateur, écrite seulement quand le joueur coche la case et supprimée quand il la décoche ; aucun service, aucune tâche planifiée, aucune clé machine. |
 | Commandes de l'interface | Appel avec des valeurs arbitraires | Validation côté Rust de chaque champ, jamais côté interface seulement. `open_website` ne prend aucun argument : l'interface ne peut pas faire ouvrir une autre adresse. |
-| Mises à jour | Binaire remplacé par un tiers | Mise à jour signée (minisign), clé publique embarquée, vérifiée avant installation. |
+| Mises à jour (WCL-040, pas encore en place) | Binaire remplacé par un tiers | Prévu : mise à jour signée (minisign), clé publique embarquée, vérifiée avant installation. |
 | Événements injectés | Contournement ou pollution des statistiques | Ignorés et signalés (D4). |
-| Interface web | Contenu distant | Aucun contenu distant chargé. |
+| Interface web | Contenu distant | Aucun contenu distant chargé. La fenêtre refuse toute navigation hors de l'interface embarquée (`on_navigation`) : un lien ou un script injecté ne peut pas y ouvrir une autre page. Les capacités Tauri ne valent que pour l'interface embarquée. |
 | Instance multiple | Deux hooks concurrents | Instance unique. |
 
 ## Événements et données
 
 - **Ce qui est traité** : type d'événement souris, bouton, instant, drapeaux d'injection, processus au premier plan.
 - **Ce qui est conservé** : compteurs et appuis récents, en mémoire uniquement, effacés à la fermeture ou à la réinitialisation.
-- **Ce qui est écrit sur le disque** : les réglages. En option, un journal technique local sans aucun horodatage de clic (états du moteur, erreurs).
+- **Ce qui est écrit sur le disque** : dans `%APPDATA%\Wildya\CPS Limiter`, les réglages (`config.json`), les préférences (`preferences.json`), un fichier illisible mis de côté (`*.corrupt.json`) et le marqueur de la première fermeture (`tray-notice-shown`, vide). Dans le registre, la valeur `Run` si le joueur l'a choisie. Aucun journal, aucun horodatage de clic.
 - **Ce qui sort du PC** : rien en V1. Pas de télémétrie, pas de rapport de plantage automatique. La vérification de mise à jour, quand elle existera, ne transmettra que la version installée.
 
 ## Confidentialité
@@ -90,8 +97,8 @@ L'application ne connaît pas le pseudo du joueur, ne lit pas le jeu, n'enregist
 
 ## Chaîne d'approvisionnement
 
-- Dépendances Rust auditées par `cargo audit` et `cargo deny` (licences, sources, doublons).
-- Dépendances npm verrouillées (`npm ci`) et auditées.
+- Dépendances Rust auditées par `cargo deny` (`deny.toml`) : avis de sécurité RustSec, versions retirées, licences, sources, doublons. Job `rust-deps` du workflow Security, à chaque push et chaque lundi.
+- Dépendances npm verrouillées (`npm ci`) et auditées par `npm audit`, développement compris : job `npm-deps`, même cadence.
 - Actions GitHub mises à jour par Dependabot ; secrets recherchés par Gitleaks à chaque push.
 - Aucune dépendance ajoutée sans justification dans la pull request.
 
@@ -109,3 +116,16 @@ Un hook global, un binaire récent et peu diffusé : certaines heuristiques peuv
 - pas de compression ni d'obfuscation de l'exécutable ;
 - soumission des binaires aux éditeurs d'antivirus en cas de faux positif ;
 - documentation publique de ce que fait le hook (ce document).
+
+## Audit WCL-036
+
+Fait le 12 décembre 2026 sur `develop` et le build release de la branche. À refaire avant la release candidate (WCL-043).
+
+| Point | Méthode | Résultat |
+| --- | --- | --- |
+| Dépendances Rust | `cargo deny --all-features check` | Avis, retraits, licences et sources : aucun problème. Avertissements seulement : doublons de versions venus de Tauri (`getrandom`, `hashbrown`, `windows-sys`, `zbus`…), sans action possible de notre côté. |
+| Dépendances npm | `npm audit` et `npm audit --omit=dev` | 0 vulnérabilité. |
+| Code livré | Revue et recherche dans `crates/` et `src-tauri/` | Un seul hook, `WH_MOUSE_LL` ; Raw Input souris seulement ; aucun `SendInput`, `keybd_event` ni `mouse_event` ; processus ouverts en `PROCESS_QUERY_LIMITED_INFORMATION` seulement ; aucune lecture de mémoire, aucune DLL, aucune requête réseau. Inventaire des appels dans [Permissions](#windows). |
+| Exécutable release | Table d'imports (`dumpbin /imports`) | Importe `SendInput`, `GetAsyncKeyState` et `GetKeyboardState`, tous trois depuis `tao`. Le premier sert au contournement de `set_focus`, que l'application appelait : **corrigé**, la fenêtre demande maintenant le premier plan par `SetForegroundWindow` seul, et `clippy.toml` interdit `set_focus`. Les deux autres lisent les touches reçues par la fenêtre de l'application. |
+| Capacités Tauri et CSP | Relecture de `capabilities/main.json` et `tauri.conf.json` | Conformes aux tableaux ci-dessus. Ajout : navigation limitée à l'interface embarquée. |
+| Secrets | Gitleaks sur tout l'historique (workflow Security lancé à la main) | Voir la pull request de WCL-036. |
