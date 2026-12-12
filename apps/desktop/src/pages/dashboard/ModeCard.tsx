@@ -43,7 +43,7 @@ export function ModeCard() {
           <SwitchTrack on={on} />
         </button>
       </div>
-      <div role="radiogroup" aria-label={t.group} className="flex flex-col gap-1.5">
+      <div role="radiogroup" aria-label={t.group} className="@container flex flex-col gap-1.5">
         {rows.map((r) => {
           const checked = config.mode === r.mode;
           const warn = r.mode === 'noDebounce';
@@ -72,8 +72,11 @@ export function ModeCard() {
               >
                 <span className={`size-2 rounded-full ${dot}`} />
               </span>
-              <span className="flex-auto text-[13px] leading-none font-semibold">{r.label}</span>
-              <span className="font-mono text-[11.5px] leading-none font-medium text-mut">
+              <span className="flex-auto text-[13px] leading-none font-semibold whitespace-nowrap">
+                {r.label}
+              </span>
+              {/* Fenêtre étroite : le rappel de la limite cède la place au nom du mode. */}
+              <span className="font-mono text-[11.5px] leading-none font-medium whitespace-nowrap text-mut @max-[250px]:hidden">
                 {r.hint}
               </span>
             </button>

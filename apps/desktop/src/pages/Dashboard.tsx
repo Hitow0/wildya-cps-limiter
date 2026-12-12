@@ -61,13 +61,13 @@ export function Dashboard({ onNavigate }: { onNavigate: (screen: 'clicks' | 'lim
         <SessionCard />
         <section
           aria-label={l.title}
-          className="col-span-3 flex flex-col gap-2.5 rounded-card border border-line bg-card px-5 pt-4 pb-3.5"
+          className="@container col-span-3 flex flex-col gap-2.5 rounded-card border border-line bg-card px-5 pt-4 pb-3.5"
         >
           <div className="flex flex-wrap items-center gap-[18px]">
             <CardLabel>{l.title}</CardLabel>
             <TimelineLegend />
             <span className="flex-auto" />
-            {watching && <span className="text-[12px] text-mut">{l.hint}</span>}
+            {watching && <span className="text-[12px] text-mut @max-[900px]:hidden">{l.hint}</span>}
             <button
               type="button"
               onClick={() => {
