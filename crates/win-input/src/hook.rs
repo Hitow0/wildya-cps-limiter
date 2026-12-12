@@ -572,6 +572,57 @@ mod tests {
         unsafe { reset_idle() };
     }
 
+    /// WCL-031 : un réglage publié vaut dès l'appui suivant, sans remise à zéro du moteur.
+    #[test]
+    fn a_new_setting_applies_to_the_very_next_press() {
+        let _guard = crate::test_lock();
+        // SAFETY: aucun hook installé pendant les tests unitaires, accès sous test_lock.
+        unsafe { reset_idle() };
+        IN_SCOPE.store(true, Ordering::Relaxed);
+        let f = clock::frequency();
+        let press = |t: i64| {
+            // SAFETY: idem.
+            let blocked = unsafe { handle(WM_LBUTTONDOWN, 0, t) };
+            // SAFETY: idem.
+            unsafe { handle(WM_LBUTTONUP, 0, t + f / 100) };
+            blocked
+        };
+        settings::publish(&crate::Settings {
+            engine: smart(1),
+            ..crate::Settings::default()
+        });
+        assert!(!press(0), "premier appui transmis");
+        assert!(
+            press(f / 10),
+            "limite 1 : le deuxième appui de la seconde est bloqué"
+        );
+        settings::publish(&crate::Settings {
+            engine: smart(20),
+            ..crate::Settings::default()
+        });
+        assert!(!press(f / 5), "limite 20 : l'appui suivant passe");
+        settings::publish(&crate::Settings {
+            engine: cps_engine::Settings {
+                mode: Mode::NoDebounce,
+                ..smart(1)
+            },
+            ..crate::Settings::default()
+        });
+        assert!(!press(f * 3 / 10), "No Debounce : rien n'est bloqué");
+        settings::publish(&crate::Settings {
+            left: false,
+            engine: smart(1),
+            ..crate::Settings::default()
+        });
+        assert!(!press(f * 2 / 5), "clic gauche non limité : transmis");
+        let mut out = Vec::new();
+        RING.drain(&mut out);
+        IN_SCOPE.store(false, Ordering::Relaxed);
+        settings::publish(&crate::Settings::default());
+        // SAFETY: idem.
+        unsafe { reset_idle() };
+    }
+
     #[test]
     fn callback_never_allocates() {
         use windows_sys::Win32::UI::WindowsAndMessaging::{WM_MOUSEMOVE, WM_MOUSEWHEEL};
