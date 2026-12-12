@@ -6,7 +6,7 @@
 // Les données sont versionnées avec le test : un fichier mal formé doit faire échouer le test.
 #![allow(clippy::expect_used)]
 
-use cps_engine::{Button, Limiter, Mode, Reason, Settings, Smoothing};
+use cps_engine::{Button, Limiter, Mode, Outcome, Reason, Settings, Smoothing, Stats};
 
 struct Event {
     t: f64,
@@ -153,5 +153,55 @@ fn debounce_on_a_real_butterfly() {
         .filter(|r| **r == Reason::Bounce)
         .count(),
         0
+    );
+}
+
+/// Flux de référence complet : vrais clics → limiteur → statistiques.
+#[test]
+fn stats_on_the_limit_12_session() {
+    let events = load(include_str!("data/lunar189-limit12-standard.txt"));
+    let settings = Settings {
+        mode: Mode::Smart,
+        limit: 12,
+        smoothing: Smoothing::Standard,
+        debounce_ms: 0.0,
+    };
+    let presses: Vec<f64> = events.iter().filter(|e| e.press).map(|e| e.t).collect();
+    let decisions = replay(&events, &settings);
+    let mut stats = Stats::new();
+    let mut max_passed_cps = 0;
+    for (&t, reason) in presses.iter().zip(&decisions) {
+        let outcome = if reason.is_blocked() {
+            Outcome::Blocked
+        } else {
+            Outcome::Passed
+        };
+        stats.record(t, outcome);
+        // Jamais plus de 12 transmis sur la seconde glissante, vu par les statistiques aussi.
+        max_passed_cps = max_passed_cps.max(stats.cps(t).passed);
+    }
+    let totals = stats.totals();
+    assert_eq!(
+        (totals.detected, totals.passed, totals.blocked),
+        (373, 296, 77)
+    );
+    assert_eq!(max_passed_cps, 12);
+    // Pic : recalculé ici directement sur le flux.
+    let brute_peak = presses
+        .iter()
+        .map(|&t| {
+            presses
+                .iter()
+                .filter(|&&p| p > t - 1000.0 && p <= t)
+                .count()
+        })
+        .max()
+        .unwrap_or(0);
+    assert_eq!(stats.peak() as usize, brute_peak);
+    println!(
+        "pic {} CPS, fluidité finale {:?} %, régularité finale {:?} ms",
+        stats.peak(),
+        stats.fluidity(*presses.last().unwrap_or(&0.0)),
+        stats.regularity(*presses.last().unwrap_or(&0.0))
     );
 }

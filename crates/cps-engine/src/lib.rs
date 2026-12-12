@@ -9,9 +9,11 @@
 #![forbid(unsafe_code)]
 
 pub mod limiter;
+pub mod stats;
 pub mod window;
 
 pub use limiter::{Limiter, Mode, Reason, Settings, Smoothing};
+pub use stats::{Cps, Outcome, Stats, Totals};
 pub use window::Window;
 
 /// Largeur de la fenêtre glissante, en millisecondes : 20 ticks du jeu.
