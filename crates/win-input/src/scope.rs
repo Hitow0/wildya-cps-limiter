@@ -1,7 +1,8 @@
 //! Périmètre : quelle fenêtre est au premier plan, et est-ce un Minecraft pris en charge ?
 //!
 //! `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, …, WINEVENT_OUTOFCONTEXT)` prévient de chaque
-//! changement ; on lit alors la classe de la fenêtre, le nom du processus et son élévation.
+//! changement ; on relit alors la fenêtre au premier plan, sa classe, le nom de son processus et son
+//! élévation.
 //! Lecture seule : aucune injection, aucune lecture de la mémoire ou des fichiers du jeu.
 
 use std::ffi::c_void;
@@ -288,7 +289,14 @@ unsafe extern "system" fn on_foreground(
     _thread: u32,
     _time: u32,
 ) {
-    evaluate(hwnd);
+    // La fenêtre de l'événement n'est pas toujours le premier plan : un clic sur une fenêtre sans
+    // activation (WS_EX_NOACTIVATE, comme un overlay) l'annonce sans que le premier plan change.
+    // Croire l'événement mettrait le limiteur en veille par-dessus Minecraft, jusqu'au prochain
+    // changement de fenêtre. Le premier plan réel fait foi ; l'événement sert seulement s'il n'y
+    // en a pas (pendant une bascule).
+    // SAFETY: simple lecture.
+    let current = unsafe { GetForegroundWindow() };
+    evaluate(if current.is_null() { hwnd } else { current });
 }
 
 /// Erreur au démarrage du suivi du premier plan.

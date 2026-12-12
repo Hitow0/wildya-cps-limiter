@@ -85,8 +85,8 @@ jobs:
       - name: Tests
         run: cargo test --locked --workspace
 
-      # Tests qui passent par la souris de la session (plantage simulé) : ignorés en local par
-      # défaut, obligatoires ici.
+      # Tests qui passent par la souris de la session (plantage simulé, clics injectés) :
+      # ignorés en local par défaut, obligatoires ici.
       - name: Tests avec la souris de la session
         env:
           WCL_REQUIRE_INPUT: "1"
