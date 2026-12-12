@@ -559,6 +559,7 @@ mod tests {
             totals,
             SessionTotals {
                 started_ms: totals.started_ms,
+                hook: totals.hook,
                 ..SessionTotals::default()
             }
         );

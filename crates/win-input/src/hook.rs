@@ -623,6 +623,70 @@ mod tests {
         unsafe { reset_idle() };
     }
 
+    /// WCL-034 (T3) : coût de la décision sur 100 000 appuis et 100 000 relâchements d'un
+    /// butterfly autour de 25 CPS, limite 18, lissage Standard. Mesuré autour de `handle`, la
+    /// fonction que le callback appelle, avec l'horloge QPC.
+    /// `cargo test --release -p win-input --lib decision_cost -- --ignored --nocapture`
+    #[test]
+    #[ignore = "mesure de performance, à lancer en release avec --ignored"]
+    fn decision_cost() {
+        let _guard = crate::test_lock();
+        // SAFETY: aucun hook installé pendant les tests unitaires, accès sous test_lock.
+        unsafe { reset_idle() };
+        settings::publish(&crate::Settings {
+            engine: cps_engine::Settings {
+                mode: Mode::Smart,
+                limit: 18,
+                smoothing: Smoothing::Standard,
+                debounce_ms: 0.0,
+            },
+            ..crate::Settings::default()
+        });
+        IN_SCOPE.store(true, Ordering::Relaxed);
+        let mut out = Vec::with_capacity(crate::ring::CAPACITY);
+        let mut costs: Vec<u64> = Vec::with_capacity(200_000);
+        let (mut t_ms, mut seed, mut blocked) = (0.0_f64, 12_345_u32, 0_u32);
+        for i in 0..100_000 {
+            // Écarts pseudo-aléatoires de 25 à 55 ms : 25 CPS en moyenne, rafales comprises.
+            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+            t_ms += 25.0 + f64::from(seed >> 24) / 255.0 * 30.0;
+            for (message, at) in [(WM_LBUTTONDOWN, t_ms), (WM_LBUTTONUP, t_ms + 8.0)] {
+                let entry = clock::ms_to_ticks(at);
+                let start = clock::now_ticks();
+                // SAFETY: idem.
+                let block = unsafe { handle(message, 0, entry) };
+                costs.push(clock::elapsed_ns(start, clock::now_ticks()));
+                blocked += u32::from(std::hint::black_box(block));
+            }
+            if i % 4096 == 0 {
+                RING.drain(&mut out);
+                out.clear();
+            }
+        }
+        RING.drain(&mut out);
+        IN_SCOPE.store(false, Ordering::Relaxed);
+        settings::publish(&crate::Settings::default());
+        // SAFETY: idem.
+        unsafe { reset_idle() };
+
+        costs.sort_unstable();
+        let at = |q: f64| costs[((costs.len() - 1) as f64 * q) as usize];
+        let over = costs.iter().filter(|&&ns| ns > 1_000_000).count();
+        let resolution = 1e9 / clock::frequency() as f64;
+        eprintln!(
+            "{} appels, {blocked} appuis bloqués ; p50 {} ns, p90 {} ns, p99 {} ns, p99,9 {} ns, max {} ns, \
+             au-delà de 1 ms : {over} (résolution QPC {resolution:.0} ns)",
+            costs.len(),
+            at(0.5),
+            at(0.9),
+            at(0.99),
+            at(0.999),
+            at(1.0),
+        );
+        assert!(blocked > 0, "le butterfly doit dépasser la limite");
+        assert!(at(0.99) < 1_000_000, "p99 au-delà de 1 ms");
+    }
+
     #[test]
     fn callback_never_allocates() {
         use windows_sys::Win32::UI::WindowsAndMessaging::{WM_MOUSEMOVE, WM_MOUSEWHEEL};

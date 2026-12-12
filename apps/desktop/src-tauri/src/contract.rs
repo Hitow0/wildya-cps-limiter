@@ -454,6 +454,27 @@ pub struct SessionTotals {
     pub dropped_records: u32,
     /// Début de la session (lancement ou dernière remise à zéro), en millisecondes de session.
     pub started_ms: f64,
+    /// Temps passé dans le hook, pour le diagnostic et les mesures de performance. Non affiché.
+    pub hook: HookTiming,
+}
+
+/// Temps passé dans le callback du hook depuis la dernière activation, de l'entrée à la décision.
+/// Seuls les appuis et relâchements examinés sont mesurés.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct HookTiming {
+    /// Appels mesurés.
+    pub calls: u32,
+    /// Borne haute de la case du 50e centile, en nanosecondes.
+    pub p50_ns: u32,
+    /// Borne haute de la case du 99e centile, en nanosecondes.
+    pub p99_ns: u32,
+    pub max_ns: u32,
+    /// Appels de plus d'une milliseconde.
+    pub over_1ms: u32,
+    /// Appels de plus de 200 ms : décision possiblement ignorée par Windows.
+    pub slow_callbacks: u32,
 }
 
 /// Instantané envoyé à 30 Hz au plus.

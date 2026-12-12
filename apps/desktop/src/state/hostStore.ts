@@ -52,6 +52,7 @@ function sameCps(a: Cps, b: Cps): boolean {
   return a.detected === b.detected && a.passed === b.passed && a.blocked === b.blocked;
 }
 
+/** Le temps passé dans le hook (`hook`) n'est pas affiché : il ne provoque pas de rendu. */
 function sameTotals(a: SessionTotals, b: SessionTotals): boolean {
   return (
     a.detected === b.detected &&
