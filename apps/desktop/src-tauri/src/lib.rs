@@ -77,6 +77,9 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::show_main(app);
         }))
+        // Notifications Windows, appelées seulement depuis le Rust : aucune permission côté
+        // interface (capabilities/main.json).
+        .plugin(tauri_plugin_notification::init())
         .manage(host)
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
@@ -91,9 +94,9 @@ pub fn run() {
             commands::open_website,
         ])
         .setup(move |app| {
-            tray::create(app.handle())?;
             let host = app.state::<host::Host>();
             host.set_enabled(host.preferences().filter_on_launch);
+            tray::create(app.handle())?;
             if !hidden {
                 window::show_main(app.handle());
             }
@@ -119,6 +122,7 @@ pub fn run() {
                 && handle.state::<host::Host>().preferences().close_to_tray
             {
                 api.prevent_exit();
+                tray::notify_first_close(handle);
             }
         }
         // Retire le hook avant la fin du processus (Windows le ferait aussi, à la fin du thread).
