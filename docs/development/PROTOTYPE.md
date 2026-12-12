@@ -2,7 +2,7 @@
 
 Étape 4 du PRD : vérifier sur une vraie machine que le moteur d'entrée prévu par l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) tient. Code : [prototype/input-probe](../../prototype/input-probe/README.md). Rien n'est noté réussi sans mesure.
 
-**Statut au 12 décembre 2026 : banc automatique passé, tests dans Minecraft à faire.** Le go ou no-go sur R2 dépend de T1 et T2, qui demandent de jouer.
+**Statut au 12 décembre 2026 : banc automatique passé ; en jeu, blocage et limite validés sur Lunar 1.8.9.** Restent la 1.8.9 vanilla et les versions récentes (T2), puis T5 à T9. Le go ou no-go sur R2 dépend de T1 et T2.
 
 ## Conditions de mesure
 
@@ -11,20 +11,21 @@
 | Système | Windows 11 Famille 26H2, build 26300, `LowLevelHooksTimeout` non défini |
 | Processeur | AMD Ryzen 9 7950X3D |
 | Build | Release, Rust 1.100.1, cible `x86_64-pc-windows-gnu`, `windows-sys` 0.59 |
-| Clics | Simulés par `wcl-bench` avec `SendInput`, marqués, envoyés vers sa propre fenêtre Win32 |
-| Non couvert | Clics physiques, Minecraft, autres versions de Windows |
+| Banc | Clics simulés par `wcl-bench` avec `SendInput`, marqués, envoyés vers sa propre fenêtre Win32 |
+| En jeu | Souris réelle, Lunar Client en 1.8.9 (Java 17 fourni par Lunar, fenêtre `LWJGL`), monde solo |
+| Non couvert | 1.8.9 vanilla, versions récentes, autres versions de Windows |
 
-Un clic simulé est marqué « injecté » par Windows, et une fenêtre Win32 n'est pas Minecraft : ces mesures valident le mécanisme, pas la compatibilité.
+Un clic simulé est marqué « injecté » par Windows, et une fenêtre Win32 n'est pas Minecraft : les mesures du banc valident le mécanisme, celles en jeu la compatibilité de la version testée.
 
 ## Réponses aux questions du PRD
 
 | Question | Réponse mesurée | Reste à faire |
 | --- | --- | --- |
-| Détection des clics | Le hook voit chaque appui et chaque relâchement simulés : 100 000 sur 100 000. | Appuis physiques (test de détection ci-dessous). |
-| Blocage réel | Oui, pour une fenêtre Win32 : un appui supprimé dans le hook n'arrive jamais (0 sur 10 en mode « tout bloquer », 702 reçus pour 702 transmis sur 100 000). | Minecraft : T1 et T2. |
-| Compatibilité Minecraft | Non testée. | T1, T2, T6. |
-| Performances | Temps dans le hook : p99 0,5 µs, max 82 µs. Mémoire du banc : 17 Mo. | Processeur et mémoire en jeu : T7. |
-| Raw Input | **Raw Input voit les appuis supprimés par le hook** : 20 vus sur 20 envoyés, dont 15 bloqués. | Voir le constat 1. |
+| Détection des clics | Le hook voit chaque appui et chaque relâchement, simulés (100 000 sur 100 000) comme physiques (autant que Raw Input sur 5 sessions, 0 d'écart). | — |
+| Blocage réel | Oui. Fenêtre Win32 : un appui supprimé n'arrive jamais. **Lunar 1.8.9** : 292 appuis bloqués sur 292, ni coup, ni bloc cassé, ni objet pris. | 1.8.9 vanilla et versions récentes : T1, T2. |
+| Compatibilité Minecraft | Lunar 1.8.9 : blocage et limite fonctionnent, détection automatique de la fenêtre correcte. | 1.8.9 vanilla, 1.21, 26.x, Lunar récent : T1, T2. Relâchement seul : T6. |
+| Performances | Temps dans le hook : p99 0,5 µs au banc, 1,2 µs en jeu au plus. En jeu : 0,1 à 0,5 % d'un cœur, 7,5 à 8,4 Mo. | Session de 10 min : T7. |
+| Raw Input | **Raw Input voit les appuis supprimés par le hook**, simulés comme physiques. Lunar 1.8.9 ne lit pas ses boutons par Raw Input : le blocage y fonctionne. | Chaque version : T1, T2. |
 | Appui et relâchement | Les relâchements passent toujours : 100 000 sur 100 000, aucun bloqué. Après un appui bloqué, la fenêtre reçoit un relâchement seul. | Effet dans le jeu : T6. |
 
 ## Constats
@@ -33,7 +34,9 @@ Un clic simulé est marqué « injecté » par Windows, et une fenêtre Win32 n'
 
 Mesure (`wcl-bench block`, deux passages) : avec une limite de 5, sur 20 clics en 1 s, le hook en transmet 5, la fenêtre reçoit 5 appuis, et l'écouteur Raw Input du prototype en voit 20.
 
-Conséquence : un jeu qui lirait ses boutons par Raw Input (`WM_INPUT`) ne serait pas limité. C'est exactement le risque R2. L'hypothèse de l'ADR (LWJGL 2 et GLFW lisent les boutons par `WM_*BUTTON*`) reste à prouver dans le jeu : T1 et T2 sont décisifs. Réserve : la mesure porte sur des clics injectés ; le test de détection ci-dessous refait la comparaison avec la vraie souris.
+Confirmé avec la vraie souris : en mode « tout bloquer » dans Lunar 1.8.9, Raw Input a compté 532 appuis gauches, autant que le hook, dont les 292 bloqués.
+
+Conséquence : un jeu qui lirait ses boutons par Raw Input (`WM_INPUT`) ne serait pas limité. C'est exactement le risque R2. Lunar 1.8.9 ne le fait pas (le blocage y fonctionne) ; chaque autre version reste à vérifier par T1 et T2.
 
 Côté positif, c'est ce qui permet au chien de garde de voir les appuis quand le hook ne les voit plus.
 
@@ -59,7 +62,13 @@ L'appui envoyé pendant le retrait atteint la fenêtre sans filtre : pendant env
 
 Point à vérifier en T5 : un hook non élevé ne voit pas les clics destinés à une fenêtre élevée, alors que Raw Input les voit peut-être. Le chien de garde pourrait alors réinstaller le hook en boucle (toutes les 2 s). Le moteur devra se taire quand le premier plan est élevé.
 
-### 4. Toolchain
+### 4. Le lissage retirait des clics sous la limite
+
+Mesure en jeu (limite 18, lissage Standard, butterfly qui ne dépasse jamais 18 CPS) : 48 appuis bloqués sur 489, dont 46 par la règle du demi-tick. Deux doigts frappent souvent à moins de 25 ms d'écart : le second clic était supprimé alors que le joueur respectait la limite.
+
+Décision (12 décembre 2026, ADR D3 révisée) : le lissage n'agit qu'à partir de N − 3 appuis transmis dans la seconde. Rejoués dans la nouvelle règle, les mêmes clics passent à 99,6 % (487 sur 489, contre 441 en jeu avec l'ancienne). Au-dessus de la limite, le lissage garde son effet : voir les tests de limite ci-dessous.
+
+### 5. Toolchain
 
 `windows-sys` 0.60 et plus demandent `dlltool` sur la cible GNU, absent de la toolchain de rustup. Le prototype reste sur 0.59. Sans effet sur le moteur, compilé avec MSVC (WCL-009).
 
@@ -91,10 +100,51 @@ Le temps processeur du banc (21 s pour 41 s) vient de l'envoi des clics et de l'
 
 | Partie | Mesure | Verdict |
 | --- | --- | --- |
-| Callback de 1,2 s | Événement livré après 310 ms environ ; 3 appuis bloqués sur 3 ont fui ; hook non retiré en 15 essais | Constat (voir 2) |
+| Callback de 1,2 s | Événement livré après 310 ms environ ; 3 appuis bloqués sur 3 ont fui ; hook non retiré en 30 essais | Constat (voir 2) |
 | Retrait simulé | Réinstallé en 518 à 603 ms, de nouveau fonctionnel | Réussi sur le mécanisme |
 
 Le critère complet de l'ADR (bandeau et notification) concerne l'interface : à vérifier dans le moteur.
+
+## Tests en jeu
+
+Lunar Client 1.8.9, monde solo, souris réelle, périmètre « Minecraft uniquement ». Chaque session dure 2 à 3 minutes ; le joueur alterne jeu et pauses. Le rejeu hors ligne des mêmes clics dans l'algorithme retrouve exactement les décisions prises en jeu.
+
+### T1 · Blocage (« tout bloquer »)
+
+| Mesure | Résultat |
+| --- | --- |
+| Fenêtre détectée | `javaw.exe` de Lunar, classe `LWJGL`, reconnue comme Minecraft ; filtrage coupé hors du jeu |
+| Appuis dans le jeu | 292, tous bloqués, jusqu'à 17 par seconde |
+| Observé par le joueur | Le bras ne bouge pas, aucun bloc cassé, aucun objet pris dans l'inventaire |
+| Relâchements | 557 vus, 0 bloqué |
+| Raw Input | 532 appuis gauches vus, comme le hook (écart 0) |
+
+Verdict : **réussi sur Lunar 1.8.9**. La version stricte de T1 (coups comptés par un plugin serveur) reste à faire.
+
+### Limite et lissage
+
+« Pause » : écart entre deux appuis transmis quand au moins un appui a été bloqué entre eux.
+
+| Session | Pic d'entrée | Pic transmis sur 1 s | Appuis transmis | Raisons des blocages | Pause, 95e centile | Pause max | Ressenti |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Limite 10, sans lissage | 16 CPS | 10 | 508 sur 638 | Limite 130 | 329 ms | 418 ms | L'épée s'arrête par moments |
+| Limite 10, Standard (ancienne règle) | 17 CPS | 10 | 375 sur 501 | Limite 81, même tick 15, rafale 30 | 192 ms | 218 ms | Beaucoup moins de coupures |
+| Limite 18, Standard (ancienne règle) | 18 CPS | 17 | 441 sur 489 | Même tick 46, rafale 2 | — | — | Joueur sous la limite : constat 4 |
+| Limite 12, Standard (nouvelle règle) | 19 CPS | 12 | 296 sur 373 | Limite 24, même tick 33, rafale 20 | 171 ms | 194 ms | L'épée ne s'arrête pas |
+
+La limite n'a jamais été dépassée. Sur les mêmes clics sans lissage, les pauses auraient été plus longues : 95e centile à 290 ms (limite 10) et 203 ms (limite 12).
+
+Le joueur ne dépasse pas 19 CPS : la limite 18 au-dessus de la limite n'a pas pu être testée en jeu. La limite 12 en tient lieu (même rapport entre vitesse de clic et limite qu'un butterfly à 25 CPS limité à 18). Un vrai butterfly rapide, ou le banc Arduino de l'ADR, reste à passer.
+
+### Coût en jeu
+
+| Session | Processeur (un cœur) | Mémoire | Temps dans le hook, p99 | Réinstallations | Enregistrements perdus |
+| --- | --- | --- | --- | --- | --- |
+| Tout bloquer, 3 min | 0,49 % | 8,4 Mo | 1,0 µs | 0 | 0 |
+| Limite 10, 3 min | 0,45 % | 7,5 Mo | 1,2 µs | 0 | 0 |
+| Limite 12, 2 min | 0,09 % | 8,3 Mo | 1,0 µs | 0 | 0 |
+
+Sessions courtes : ce n'est pas encore T7 (10 min de jeu continu).
 
 ## Tests manuels
 
@@ -122,14 +172,15 @@ T10 (clics par tick, comptés par le serveur) et la version stricte de T1 (coups
 | Test | Statut | Mesure |
 | --- | --- | --- |
 | Blocage, fenêtre Win32 | Réussi | 0 appui bloqué reçu, relâchements tous reçus |
-| T1 · 1.8.9 | Non testé | — |
+| T1 · Lunar 1.8.9 | Réussi | 292 appuis bloqués sur 292, rien en jeu ; limite jamais dépassée |
+| T1 · 1.8.9 vanilla | Non testé | — |
 | T2 · versions récentes | Non testé | — |
 | T3 · temps dans le hook | Réussi | p99 0,5 µs, max 82 µs, 0 au-delà de 1 ms |
 | T4 · hook lent | Constat | Fuite après 310 ms environ, pas de retrait observé |
 | T4 · chien de garde | Réussi (retrait simulé) | Réinstallé en 518 à 603 ms |
 | T5 · jeu élevé | Non testé | — |
 | T6 · relâchement seul | Non testé | Relâchements tous transmis sur fenêtre Win32 |
-| T7 · endurance | Non testé | — |
+| T7 · endurance | Non testé | Sessions de 2 à 3 min : 0,1 à 0,5 % d'un cœur, 8 Mo |
 | T8 · cohabitation | Non testé | — |
 | T9 · debounce | Non testé | Logique couverte par les tests unitaires |
 | T10 · clics par tick | Non testé | Demande le serveur de test |
