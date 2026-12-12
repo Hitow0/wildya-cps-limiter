@@ -71,9 +71,7 @@ describe('Tableau de bord', () => {
     // Limitation en cours.
     snapshot(fake, 1100, [21, 18, 3]);
     expect(within(cps).getByText('Limitation en cours')).toBeInTheDocument();
-    expect(
-      within(cps).getByText(/21 clics détectés sur la dernière seconde, 18 transmis, 3 bloqués/),
-    ).toBeInTheDocument();
+    expect(within(cps).getByText(/Détectés : 21, transmis : 18, bloqués : 3/)).toBeInTheDocument();
 
     // No Debounce au-dessus de 20 CPS.
     act(() => {
@@ -131,7 +129,7 @@ describe('Tableau de bord', () => {
     );
     // L'affichage suit l'instant hôte à l'image suivante.
     const timeline = await screen.findByRole('img', {
-      name: /Clics des 6 dernières secondes : 1 transmis, 1 bloqués, 0 ignorés/,
+      name: /Clics des 6 dernières secondes. Transmis : 1, bloqués : 1, ignorés : 0/,
     });
     timeline.getBoundingClientRect = () => ({
       left: 0,

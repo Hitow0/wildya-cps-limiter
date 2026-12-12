@@ -2,7 +2,7 @@ import { useMemo, useState, type MouseEvent } from 'react';
 import { useT } from '../i18n';
 import { useHostSelect, useHostStore } from '../state/HostContext';
 import { isWatching } from '../state/derive';
-import { fmtClock } from '../state/format';
+import { fmtClock, fmtInt, fmtMs } from '../state/format';
 import { useHostNow } from '../state/useHostNow';
 import { outcomeOf, whyOf } from '../state/why';
 import type { Click, Outcome } from '../types/contract';
@@ -140,7 +140,7 @@ export function Timeline({
       onMouseLeave={() => {
         setHover(null);
       }}
-      className={`relative overflow-hidden rounded-[12px] border border-line bg-hollow ${size === 'big' ? 'h-[156px]' : 'h-24'}`}
+      className={`relative overflow-hidden rounded-[12px] border border-line bg-hollow ${size === 'big' ? 'h-[170px]' : 'h-24'}`}
     >
       {ticks.map((x) => (
         <span
@@ -154,7 +154,7 @@ export function Timeline({
         return (
           <span
             key={click.id}
-            className={`absolute bottom-2 -ml-px rounded-[2px] ${COLOR[outcome]}`}
+            className={`absolute -ml-px rounded-[2px] ${size === 'big' ? 'bottom-2.5' : 'bottom-2'} ${COLOR[outcome]}`}
             style={{
               left: `${x.toFixed(3)}%`,
               width: on ? barWidth + 2 : barWidth,
@@ -169,7 +169,7 @@ export function Timeline({
           {empty}
         </span>
       )}
-      {hovered && (
+      {hovered && size === 'dash' && (
         <span
           className="pointer-events-none absolute top-1.5 z-[3] flex w-[270px] -translate-x-1/2 flex-col gap-[5px] rounded-tip bg-tipbg px-3 py-[9px] text-tiptx shadow-[0_12px_30px_-12px_rgba(0,0,0,.6)]"
           style={{ left: `${Math.min(84, Math.max(16, hovered.x)).toFixed(2)}%` }}
@@ -182,6 +182,28 @@ export function Timeline({
             </span>
           </span>
           <span className="text-[12px] leading-[1.4]">{whyOf(hovered.click, t)}</span>
+        </span>
+      )}
+      {hovered && size === 'big' && (
+        <span
+          className="pointer-events-none absolute top-2.5 z-[3] flex w-[290px] -translate-x-1/2 flex-col gap-1.5 rounded-tip bg-tipbg px-3 py-2.5 text-tiptx shadow-[0_12px_30px_-12px_rgba(0,0,0,.6)]"
+          style={{ left: `${Math.min(84, Math.max(16, hovered.x)).toFixed(2)}%` }}
+        >
+          <span className="flex justify-between font-mono text-[11px] leading-none font-medium text-tipmut">
+            <span>{t.tip.click(fmtInt(hovered.click.id))}</span>
+            <span>{fmtClock(origin + hovered.click.tMs)}</span>
+          </span>
+          <span className="flex items-center gap-[7px] text-[13px] leading-none font-bold">
+            <span className={`size-2 rounded-[2px] ${COLOR[hovered.outcome]}`} />
+            {label[hovered.outcome]}
+            {hovered.click.gapMs !== null && (
+              <span className="ml-auto font-mono text-[11px] leading-none font-medium text-tipmut">
+                {t.tip.gap(fmtMs(hovered.click.gapMs))}
+              </span>
+            )}
+          </span>
+          <span className="text-[12px] leading-[1.45]">{whyOf(hovered.click, t)}</span>
+          <span className="text-[11.5px] text-tipmut">{t.tip.release}</span>
         </span>
       )}
     </div>
