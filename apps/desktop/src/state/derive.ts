@@ -5,6 +5,27 @@ import type { Config, Cps, Status } from '../types/contract';
 /** Limite du serveur Wildya, en CPS. */
 export const SERVER_LIMIT = 20;
 
+/** Limite recommandée : 2 CPS de marge sous le serveur. */
+export const RECOMMENDED_LIMIT = 18;
+
+/** Réglages par défaut du limiteur, identiques à `Config::default()` côté Rust (contract.rs). */
+export const DEFAULT_CONFIG: Config = {
+  mode: 'smart',
+  limit: RECOMMENDED_LIMIT,
+  smoothing: 'standard',
+  debounceMs: 0,
+  scope: 'minecraft',
+  leftButton: true,
+  rightButton: false,
+};
+
+/** Vrai si les réglages sont ceux par défaut. */
+export function isDefaultConfig(config: Config): boolean {
+  return (Object.keys(DEFAULT_CONFIG) as (keyof Config)[]).every(
+    (k) => config[k] === DEFAULT_CONFIG[k],
+  );
+}
+
 /** Ce qui décide de l'affichage d'un état : limiteur coupé, en veille, sans filtre, en limitation… */
 export type Phase =
   'off' | 'starting' | 'error' | 'idle' | 'degraded' | 'noFilter' | 'limiting' | 'active';

@@ -2,7 +2,7 @@
 export function SwitchTrack({ on }: { on: boolean }) {
   return (
     <span
-      className={`relative h-6 w-[42px] flex-none rounded-full transition-colors duration-150 ${on ? 'bg-blue' : 'bg-line2'}`}
+      className={`relative inline-block h-6 w-[42px] flex-none rounded-full transition-colors duration-150 ${on ? 'bg-blue' : 'bg-line2'}`}
     >
       <span
         className={`absolute top-[3px] size-[18px] rounded-full transition-[left] duration-150 ${on ? 'left-[21px] bg-white' : 'left-[3px] bg-knob'}`}

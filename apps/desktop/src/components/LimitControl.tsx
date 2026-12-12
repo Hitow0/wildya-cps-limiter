@@ -1,11 +1,11 @@
 import { Minus, Plus } from 'lucide-react';
 import { useT } from '../i18n';
+import { RECOMMENDED_LIMIT } from '../state/derive';
 import { useActions } from '../state/useActions';
+import { RangeSlider } from './ui/RangeSlider';
 
 const MIN = 1;
 const MAX = 20;
-const RECOMMENDED = 18;
-const at = (v: number) => `${String(((v - MIN) / (MAX - MIN)) * 100)}%`;
 
 const STEP =
   'inline-flex size-9 cursor-pointer items-center justify-center rounded-ctl border border-line2 bg-transparent text-tx hover:bg-raise disabled:cursor-not-allowed';
@@ -44,33 +44,15 @@ export function LimitControl({ limit, disabled }: { limit: number; disabled: boo
           </button>
         </span>
       </div>
-      <div className="relative flex h-[22px] items-center">
-        <input
-          type="range"
-          min={MIN}
-          max={MAX}
-          step={1}
-          value={limit}
-          disabled={disabled}
-          aria-label={t.range}
-          onChange={(e) => void actions.setLimit(Number(e.target.value))}
-          className="wy-rng"
-        />
-        <div className="relative h-1.5 flex-auto rounded-full bg-raise" aria-hidden="true">
-          <div
-            className="absolute inset-y-0 left-0 rounded-full bg-blue"
-            style={{ width: at(limit) }}
-          />
-          <span
-            className="absolute -top-[5px] -ml-px h-4 w-0.5 rounded-[2px] bg-mut"
-            style={{ left: at(RECOMMENDED) }}
-          />
-          <span
-            className="wy-knob absolute top-1/2 -mt-2.5 -ml-2.5 size-5 rounded-full border-4 border-blue bg-white"
-            style={{ left: at(limit) }}
-          />
-        </div>
-      </div>
+      <RangeSlider
+        value={limit}
+        min={MIN}
+        max={MAX}
+        marker={RECOMMENDED_LIMIT}
+        label={t.range}
+        disabled={disabled}
+        onChange={(v) => void actions.setLimit(v)}
+      />
       <div className="flex justify-between font-mono text-[11px] leading-none font-medium text-mut">
         <span>{MIN}</span>
         <span>{t.recommended}</span>
