@@ -22,20 +22,22 @@ flowchart LR
 
 ## Phase 1 · Dépôt et architecture
 
-**Statut : en cours.**
+**Statut : terminée le 12 décembre 2026.**
 
-- Fait : dépôt, documentation, diagrammes, règles Git, modèles GitHub, CI de documentation, tickets (WCL-008, WCL-013).
-- Reste : squelette Tauri 2, React et TypeScript, espace de travail Rust, contrat frontend/backend (WCL-009 à WCL-012), CI complète du code (WCL-037).
+- Dépôt, documentation, diagrammes, règles Git, modèles GitHub, CI de documentation, tickets (WCL-008, WCL-013).
+- Squelette Tauri 2 (#49), React et TypeScript (#48), espace de travail Rust (#47), contrat frontend/backend typé (#50), CI complète du code (#51).
 
 ## Prototype technique (étape 4 du PRD)
 
-**Statut : terminé le 12 décembre 2026.** Banc automatique passé (blocage, T3, chien de garde). En jeu, blocage et limite validés sur Lunar 1.8.9 ; lissage révisé pour ne plus retirer de clics sous la limite. **R2 confirmé sur Minecraft 26.2** : le hook n'y bloque pas les clics en jeu. Décision : la V1 vise la 1.8.9 et la 1.7.10, présumées compatibles comme Lunar 1.8.9. T5 à T10 sont reportés sur le build final (WCL-035). La phase 2 attend le feu vert. Résultats : [PROTOTYPE.md](docs/development/PROTOTYPE.md).
+**Statut : terminé le 12 décembre 2026.** Banc automatique passé (blocage, T3, chien de garde). En jeu, blocage et limite validés sur Lunar 1.8.9 ; lissage révisé pour ne plus retirer de clics sous la limite. **R2 confirmé sur Minecraft 26.2** : le hook n'y bloque pas les clics en jeu. Décision : la V1 vise la 1.8.9 et la 1.7.10, présumées compatibles comme Lunar 1.8.9. T5 à T10 sont reportés sur le build final (WCL-035). Résultats : [PROTOTYPE.md](docs/development/PROTOTYPE.md).
 
 Binaire Rust sans interface qui répond à une question : bloquer un appui dans le hook l'empêche-t-il d'atteindre Minecraft, sur 1.8.9 comme sur une version récente ? Tests T1 à T10 de l'ADR, banc décrit dans [TESTING.md](docs/development/TESTING.md). Ticket : WCL-021.
 
 Si R2 (blocage invisible pour le jeu) ou R4 (avis défavorable de l'équipe anticheat) se confirme, la suite est rediscutée avant toute ligne de moteur.
 
 ## Phase 2 · Moteur
+
+**Statut : en cours depuis le 12 décembre 2026.** Fait : fenêtre glissante (#52).
 
 Détection des appuis, fenêtre glissante, lissage, debounce, No Debounce, sécurité appui et relâchement, tests unitaires. Tickets WCL-014 à WCL-020 et WCL-044.
 

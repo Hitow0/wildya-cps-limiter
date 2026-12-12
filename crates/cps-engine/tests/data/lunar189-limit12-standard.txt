@@ -1,0 +1,749 @@
+# Clics physiques réels, Lunar 1.8.9, enregistrés par le prototype le 12 décembre 2026.
+# Session décidée en jeu avec la règle actuelle : limite 12, lissage Standard, debounce 0.
+# Colonnes : t_ms ; p (appui) ou r (relâchement) ; décision en jeu (t transmis, b bloqué) ; raison en jeu.
+6421.686;r;t;relâchement
+6772.610;p;t;transmis
+6784.612;r;t;relâchement
+6798.570;p;t;transmis
+6862.545;r;t;relâchement
+6888.539;p;t;transmis
+6903.542;r;t;relâchement
+6996.575;p;t;transmis
+7008.615;r;t;relâchement
+7021.541;p;t;transmis
+7042.540;r;t;relâchement
+7090.577;p;t;transmis
+7101.557;r;t;relâchement
+7168.553;p;t;transmis
+7232.592;r;t;relâchement
+7270.537;p;t;transmis
+7280.578;r;t;relâchement
+7348.545;p;t;transmis
+7408.638;r;t;relâchement
+7445.560;p;t;transmis
+7455.607;r;t;relâchement
+7535.549;p;t;transmis
+7547.624;r;t;relâchement
+7562.553;p;b;rafale trop serrée
+7592.565;r;t;relâchement
+7656.579;p;t;transmis
+7665.602;r;t;relâchement
+7721.552;p;b;limite atteinte
+7778.656;r;t;relâchement
+7820.566;p;t;transmis
+7852.579;r;t;relâchement
+7921.598;p;t;transmis
+7932.587;r;t;relâchement
+7949.547;p;t;transmis
+7964.630;r;t;relâchement
+8007.553;p;b;rafale trop serrée
+8037.547;r;t;relâchement
+8093.552;p;t;transmis
+8105.561;r;t;relâchement
+8120.560;p;t;transmis
+8144.560;r;t;relâchement
+8185.570;p;t;transmis
+8195.553;r;t;relâchement
+8276.583;p;t;transmis
+8346.691;r;t;relâchement
+8383.574;p;t;transmis
+8396.539;r;t;relâchement
+8468.540;p;t;transmis
+8480.560;r;t;relâchement
+8492.551;p;b;même tick
+8530.571;r;t;relâchement
+8568.555;p;t;transmis
+8579.564;r;t;relâchement
+8657.585;p;t;transmis
+8667.580;r;t;relâchement
+8684.548;p;b;rafale trop serrée
+8708.574;r;t;relâchement
+8751.560;p;t;transmis
+8769.593;r;t;relâchement
+8843.576;p;t;transmis
+8853.587;r;t;relâchement
+8873.576;p;b;limite atteinte
+8887.552;r;t;relâchement
+8930.564;p;t;transmis
+8943.551;r;t;relâchement
+9025.598;p;t;transmis
+9038.642;r;t;relâchement
+9047.567;p;b;limite atteinte
+9087.583;r;t;relâchement
+9127.579;p;t;transmis
+9140.553;r;t;relâchement
+9216.593;p;t;transmis
+9227.614;r;t;relâchement
+9245.576;p;t;transmis
+9290.637;r;t;relâchement
+9307.563;p;b;rafale trop serrée
+9339.559;r;t;relâchement
+9402.588;p;t;transmis
+9413.579;r;t;relâchement
+9429.612;p;t;transmis
+9462.608;r;t;relâchement
+9502.571;p;t;transmis
+9532.575;r;t;relâchement
+9592.656;p;t;transmis
+9603.567;r;t;relâchement
+9617.577;p;b;limite atteinte
+9653.554;r;t;relâchement
+9683.588;p;t;transmis
+9723.570;r;t;relâchement
+9783.597;p;t;transmis
+9794.569;r;t;relâchement
+9812.662;p;b;limite atteinte
+9861.640;r;t;relâchement
+9884.558;p;t;transmis
+9917.630;r;t;relâchement
+9984.634;p;t;transmis
+9995.621;r;t;relâchement
+10011.590;p;b;limite atteinte
+10043.634;r;t;relâchement
+10055.591;p;t;transmis
+10060.569;r;t;relâchement
+10082.588;p;b;limite atteinte
+10113.578;r;t;relâchement
+10177.623;p;t;transmis
+10187.561;r;t;relâchement
+10207.617;p;b;limite atteinte
+10221.597;r;t;relâchement
+10271.608;p;t;transmis
+10306.617;r;t;relâchement
+10368.588;p;t;transmis
+10379.574;r;t;relâchement
+10397.580;p;b;limite atteinte
+10430.581;r;t;relâchement
+10435.568;p;t;transmis
+10446.574;r;t;relâchement
+10480.580;p;t;transmis
+10491.591;r;t;relâchement
+10561.574;p;t;transmis
+10572.580;r;t;relâchement
+10588.595;p;b;limite atteinte
+10618.586;r;t;relâchement
+10660.583;p;t;transmis
+10689.556;r;t;relâchement
+10755.570;p;t;transmis
+10768.660;r;t;relâchement
+10781.572;p;b;limite atteinte
+10831.604;r;t;relâchement
+10867.603;p;t;transmis
+10879.587;r;t;relâchement
+10946.602;p;t;transmis
+10958.619;r;t;relâchement
+10973.603;p;b;limite atteinte
+11005.608;r;t;relâchement
+11041.608;p;t;transmis
+11081.632;r;t;relâchement
+11141.663;p;t;transmis
+11153.582;r;t;relâchement
+11167.583;p;b;limite atteinte
+11203.580;r;t;relâchement
+11235.595;p;t;transmis
+11277.599;r;t;relâchement
+11337.585;p;t;transmis
+11350.608;r;t;relâchement
+11364.575;p;b;limite atteinte
+11401.589;r;t;relâchement
+11408.669;p;t;transmis
+11415.571;r;t;relâchement
+11439.571;p;t;transmis
+11470.577;r;t;relâchement
+11538.668;p;t;transmis
+11549.659;r;t;relâchement
+11565.623;p;b;rafale trop serrée
+11615.592;r;t;relâchement
+11636.584;p;t;transmis
+11674.590;r;t;relâchement
+11734.595;p;t;transmis
+11745.584;r;t;relâchement
+11761.573;p;b;rafale trop serrée
+11792.604;r;t;relâchement
+11799.570;p;t;transmis
+11807.594;r;t;relâchement
+11817.571;p;b;limite atteinte
+11865.592;r;t;relâchement
+11938.595;p;t;transmis
+11949.600;r;t;relâchement
+11965.598;p;t;transmis
+12009.599;r;t;relâchement
+12031.604;p;b;limite atteinte
+12068.590;r;t;relâchement
+12129.587;p;t;transmis
+12141.580;r;t;relâchement
+12155.584;p;t;transmis
+12186.608;r;t;relâchement
+12228.598;p;b;limite atteinte
+12261.606;r;t;relâchement
+12325.616;p;t;transmis
+12336.631;r;t;relâchement
+12352.585;p;t;transmis
+12387.592;r;t;relâchement
+12397.612;p;b;limite atteinte
+12406.603;r;t;relâchement
+12431.593;p;t;transmis
+12458.586;r;t;relâchement
+12525.609;p;t;transmis
+12537.597;r;t;relâchement
+12550.605;p;b;même tick
+12585.592;r;t;relâchement
+12628.654;p;t;transmis
+12655.595;r;t;relâchement
+12722.596;p;t;transmis
+12733.589;r;t;relâchement
+12748.608;p;b;rafale trop serrée
+12779.574;r;t;relâchement
+12821.585;p;t;transmis
+12863.577;r;t;relâchement
+12926.706;p;t;transmis
+12937.642;r;t;relâchement
+12952.579;p;t;transmis
+12983.596;r;t;relâchement
+13024.602;p;b;rafale trop serrée
+13063.647;r;t;relâchement
+13121.615;p;t;transmis
+13133.639;r;t;relâchement
+13147.572;p;t;transmis
+13202.628;r;t;relâchement
+13237.587;p;t;transmis
+13249.625;r;t;relâchement
+13323.633;p;b;limite atteinte
+13334.586;r;t;relâchement
+13347.593;p;t;transmis
+13380.595;r;t;relâchement
+13420.610;p;t;transmis
+13454.590;r;t;relâchement
+13515.592;p;t;transmis
+13527.647;r;t;relâchement
+13538.670;p;b;même tick
+13578.609;r;t;relâchement
+13614.593;p;t;transmis
+13649.642;r;t;relâchement
+13715.594;p;t;transmis
+13727.592;r;t;relâchement
+13741.615;p;t;transmis
+13777.639;r;t;relâchement
+13788.592;p;b;limite atteinte
+13796.594;r;t;relâchement
+13814.586;p;b;limite atteinte
+13850.607;r;t;relâchement
+13935.647;p;t;transmis
+13945.616;r;t;relâchement
+13959.613;p;b;même tick
+14008.638;r;t;relâchement
+14032.630;p;t;transmis
+14059.627;r;t;relâchement
+14136.599;p;t;transmis
+14146.670;r;t;relâchement
+14162.669;p;t;transmis
+14195.608;r;t;relâchement
+14232.611;p;t;transmis
+14268.641;r;t;relâchement
+14342.604;p;t;transmis
+14353.640;r;t;relâchement
+14368.620;p;b;rafale trop serrée
+14416.647;r;t;relâchement
+14429.608;p;t;transmis
+14473.610;r;t;relâchement
+14545.667;p;t;transmis
+14555.662;r;t;relâchement
+14574.600;p;b;rafale trop serrée
+14641.638;r;t;relâchement
+14683.637;p;t;transmis
+14690.614;r;t;relâchement
+14762.618;p;t;transmis
+14771.604;r;t;relâchement
+14886.635;p;t;transmis
+14906.644;r;t;relâchement
+14971.644;p;t;transmis
+14986.661;r;t;relâchement
+14995.603;p;b;même tick
+15035.641;r;t;relâchement
+15070.631;p;t;transmis
+15117.657;r;t;relâchement
+15170.622;p;t;transmis
+15184.774;r;t;relâchement
+15195.666;p;t;transmis
+15226.661;r;t;relâchement
+15263.624;p;t;transmis
+15308.673;r;t;relâchement
+15365.650;p;t;transmis
+15377.640;r;t;relâchement
+15389.609;p;b;même tick
+15432.644;r;t;relâchement
+15467.612;p;t;transmis
+15509.664;r;t;relâchement
+15568.608;p;t;transmis
+15636.691;r;t;relâchement
+15663.613;p;t;transmis
+15708.612;r;t;relâchement
+15775.622;p;t;transmis
+15786.631;r;t;relâchement
+15799.613;p;b;même tick
+15842.621;r;t;relâchement
+15848.613;p;t;transmis
+15856.603;r;t;relâchement
+15871.623;p;b;limite atteinte
+15916.604;r;t;relâchement
+15987.657;p;t;transmis
+15998.759;r;t;relâchement
+16013.612;p;t;transmis
+16061.603;r;t;relâchement
+16088.707;p;t;transmis
+16117.672;r;t;relâchement
+16192.630;p;t;transmis
+16204.621;r;t;relâchement
+16221.621;p;b;rafale trop serrée
+16266.620;r;t;relâchement
+16289.618;p;t;transmis
+16320.617;r;t;relâchement
+16386.640;p;t;transmis
+16397.625;r;t;relâchement
+16416.622;p;b;rafale trop serrée
+16443.642;r;t;relâchement
+16475.652;p;t;transmis
+16521.712;r;t;relâchement
+16595.765;p;t;transmis
+16606.693;r;t;relâchement
+16621.630;p;t;transmis
+16671.628;r;t;relâchement
+16693.607;p;t;transmis
+16718.632;r;t;relâchement
+16798.676;p;t;transmis
+16809.620;r;t;relâchement
+16820.618;p;b;limite atteinte
+16847.623;r;t;relâchement
+16883.748;p;t;transmis
+16916.652;r;t;relâchement
+16992.677;p;t;transmis
+17002.675;r;t;relâchement
+17014.635;p;b;même tick
+17047.708;r;t;relâchement
+17082.647;p;t;transmis
+17130.702;r;t;relâchement
+17200.622;p;t;transmis
+17209.621;r;t;relâchement
+17227.637;p;t;transmis
+17251.723;r;t;relâchement
+17285.635;p;b;limite atteinte
+17335.623;r;t;relâchement
+17401.654;p;t;transmis
+17412.696;r;t;relâchement
+17425.629;p;b;même tick
+17482.627;r;t;relâchement
+17511.639;p;t;transmis
+17545.640;r;t;relâchement
+17608.652;p;t;transmis
+17621.681;r;t;relâchement
+17631.626;p;b;même tick
+17671.645;r;t;relâchement
+17708.652;p;t;transmis
+17753.620;r;t;relâchement
+17829.730;p;t;transmis
+17841.647;r;t;relâchement
+17850.650;p;b;même tick
+17903.726;r;t;relâchement
+17928.688;p;t;transmis
+17942.640;r;t;relâchement
+18030.651;p;t;transmis
+18042.685;r;t;relâchement
+18055.631;p;b;même tick
+18094.634;r;t;relâchement
+18127.687;p;t;transmis
+18164.663;r;t;relâchement
+18242.655;p;t;transmis
+18254.643;r;t;relâchement
+18266.639;p;b;même tick
+18316.633;r;t;relâchement
+18338.679;p;t;transmis
+18360.648;r;t;relâchement
+18464.730;p;t;transmis
+18476.695;r;t;relâchement
+18486.637;p;b;même tick
+18539.636;r;t;relâchement
+18572.641;p;t;transmis
+18589.660;r;t;relâchement
+18674.665;p;t;transmis
+18684.631;r;t;relâchement
+18702.644;p;t;transmis
+18729.633;r;t;relâchement
+18786.817;p;t;transmis
+18806.681;r;t;relâchement
+18879.660;p;t;transmis
+18890.707;r;t;relâchement
+18905.663;p;b;rafale trop serrée
+18943.639;r;t;relâchement
+18952.664;p;t;transmis
+18961.634;r;t;relâchement
+18982.640;p;b;rafale trop serrée
+19023.664;r;t;relâchement
+19083.648;p;t;transmis
+19094.644;r;t;relâchement
+19109.646;p;b;rafale trop serrée
+19146.687;r;t;relâchement
+19179.645;p;t;transmis
+19218.674;r;t;relâchement
+19299.656;p;t;transmis
+19375.736;r;t;relâchement
+19405.657;p;t;transmis
+19421.663;r;t;relâchement
+19511.667;p;t;transmis
+19522.656;r;t;relâchement
+19535.664;p;b;même tick
+19570.658;r;t;relâchement
+19609.662;p;t;transmis
+19654.752;r;t;relâchement
+19718.649;p;t;transmis
+19733.647;r;t;relâchement
+19741.641;p;b;même tick
+19802.661;r;t;relâchement
+19822.706;p;t;transmis
+19860.651;r;t;relâchement
+19938.755;p;t;transmis
+20016.704;r;t;relâchement
+20036.648;p;t;transmis
+20073.666;r;t;relâchement
+20154.703;p;t;transmis
+20165.674;r;t;relâchement
+20179.664;p;b;même tick
+20232.682;r;t;relâchement
+20268.660;p;t;transmis
+20280.644;r;t;relâchement
+20363.687;p;t;transmis
+20375.697;r;t;relâchement
+20386.702;p;b;même tick
+20423.665;r;t;relâchement
+20467.660;p;t;transmis
+20496.716;r;t;relâchement
+20565.674;p;t;transmis
+20577.659;r;t;relâchement
+20588.656;p;b;même tick
+20653.690;r;t;relâchement
+20684.681;p;t;transmis
+20698.660;r;t;relâchement
+20773.703;p;t;transmis
+20786.651;r;t;relâchement
+20796.642;p;b;même tick
+20858.710;r;t;relâchement
+20887.664;p;t;transmis
+20906.735;r;t;relâchement
+20984.718;p;t;transmis
+20997.698;r;t;relâchement
+21005.668;p;b;même tick
+21070.676;r;t;relâchement
+21108.697;p;t;transmis
+21118.671;r;t;relâchement
+21191.671;p;t;transmis
+21258.708;r;t;relâchement
+21303.730;p;t;transmis
+21357.745;r;t;relâchement
+21403.722;p;t;transmis
+21474.800;r;t;relâchement
+21505.996;p;t;transmis
+21565.752;r;t;relâchement
+21633.668;p;t;transmis
+21716.747;r;t;relâchement
+21739.735;p;t;transmis
+21785.657;r;t;relâchement
+21849.680;p;t;transmis
+21936.713;r;t;relâchement
+21960.677;p;t;transmis
+22001.661;r;t;relâchement
+22061.725;p;t;transmis
+22071.801;r;t;relâchement
+22084.671;p;b;même tick
+22135.673;r;t;relâchement
+22170.683;p;t;transmis
+22187.678;r;t;relâchement
+22283.685;p;t;transmis
+22368.743;r;t;relâchement
+22394.669;p;t;transmis
+22406.677;r;t;relâchement
+22500.667;p;t;transmis
+22511.765;r;t;relâchement
+22522.666;p;b;même tick
+22574.676;r;t;relâchement
+22607.684;p;t;transmis
+22622.665;r;t;relâchement
+22709.666;p;t;transmis
+22720.727;r;t;relâchement
+22732.676;p;b;même tick
+22786.696;r;t;relâchement
+22825.681;p;t;transmis
+22837.706;r;t;relâchement
+22925.790;p;t;transmis
+22939.681;r;t;relâchement
+22949.686;p;b;même tick
+22994.689;r;t;relâchement
+23041.670;p;t;transmis
+23060.672;r;t;relâchement
+23129.706;p;t;transmis
+23215.766;r;t;relâchement
+23240.716;p;t;transmis
+23254.686;r;t;relâchement
+23338.685;p;t;transmis
+23404.776;r;t;relâchement
+23442.682;p;t;transmis
+23456.694;r;t;relâchement
+23543.683;p;t;transmis
+23626.746;r;t;relâchement
+23648.686;p;t;transmis
+23666.706;r;t;relâchement
+23756.785;p;t;transmis
+23837.739;r;t;relâchement
+23865.680;p;t;transmis
+23880.685;r;t;relâchement
+23968.714;p;t;transmis
+24031.749;r;t;relâchement
+24857.716;p;t;transmis
+24865.774;r;t;relâchement
+24889.703;p;t;transmis
+24900.686;r;t;relâchement
+24918.769;p;t;transmis
+24966.731;r;t;relâchement
+25017.698;p;t;transmis
+25056.748;r;t;relâchement
+25112.728;p;t;transmis
+25178.768;r;t;relâchement
+25224.738;p;t;transmis
+25234.723;r;t;relâchement
+25313.727;p;t;transmis
+25372.773;r;t;relâchement
+25419.744;p;t;transmis
+25427.722;r;t;relâchement
+25507.757;p;t;transmis
+25513.693;r;t;relâchement
+25529.763;p;b;même tick
+25553.696;r;t;relâchement
+25596.698;p;t;transmis
+25607.710;r;t;relâchement
+25702.755;p;t;transmis
+25709.735;r;t;relâchement
+25722.710;p;b;même tick
+25762.721;r;t;relâchement
+25806.703;p;t;transmis
+25819.713;r;t;relâchement
+25902.743;p;t;transmis
+25911.755;r;t;relâchement
+25924.692;p;b;même tick
+25979.770;r;t;relâchement
+26018.799;p;t;transmis
+26029.748;r;t;relâchement
+26099.715;p;t;transmis
+26109.691;r;t;relâchement
+26121.728;p;b;même tick
+26156.689;r;t;relâchement
+26208.750;p;t;transmis
+26237.692;r;t;relâchement
+26299.740;p;t;transmis
+26308.751;r;t;relâchement
+26321.711;p;b;même tick
+26379.726;r;t;relâchement
+26414.725;p;t;transmis
+26447.822;r;t;relâchement
+26504.763;p;t;transmis
+26569.808;r;t;relâchement
+26609.728;p;t;transmis
+26646.731;r;t;relâchement
+26713.733;p;t;transmis
+26722.714;r;t;relâchement
+26734.716;p;b;même tick
+26791.758;r;t;relâchement
+26824.721;p;t;transmis
+26836.728;r;t;relâchement
+26917.715;p;t;transmis
+26973.794;r;t;relâchement
+27024.718;p;t;transmis
+27039.765;r;t;relâchement
+27117.723;p;t;transmis
+27196.756;r;t;relâchement
+27236.735;p;t;transmis
+27286.797;r;t;relâchement
+28518.744;p;t;transmis
+28631.866;r;t;relâchement
+28663.750;p;t;transmis
+28709.862;r;t;relâchement
+28778.736;p;t;transmis
+28900.799;r;t;relâchement
+28954.047;p;t;transmis
+28989.748;r;t;relâchement
+29042.763;p;t;transmis
+29100.832;r;t;relâchement
+29134.765;p;t;transmis
+29195.834;r;t;relâchement
+29236.782;p;t;transmis
+29296.789;r;t;relâchement
+29333.783;p;t;transmis
+29391.856;r;t;relâchement
+29426.748;p;t;transmis
+29486.758;r;t;relâchement
+29523.760;p;t;transmis
+29573.839;r;t;relâchement
+29625.802;p;t;transmis
+29670.837;r;t;relâchement
+29721.791;p;t;transmis
+29764.749;r;t;relâchement
+29809.740;p;t;transmis
+29855.783;r;t;relâchement
+29899.743;p;t;transmis
+29948.738;r;t;relâchement
+29996.797;p;t;transmis
+30041.790;r;t;relâchement
+30089.731;p;t;transmis
+30134.735;r;t;relâchement
+30182.789;p;t;transmis
+30226.928;r;t;relâchement
+30278.760;p;t;transmis
+30322.752;r;t;relâchement
+30373.746;p;t;transmis
+30416.778;r;t;relâchement
+30464.771;p;t;transmis
+30509.837;r;t;relâchement
+30553.738;p;t;transmis
+30603.753;r;t;relâchement
+30646.747;p;t;transmis
+30697.829;r;t;relâchement
+30743.740;p;t;transmis
+30790.782;r;t;relâchement
+30835.736;p;t;transmis
+30882.117;r;t;relâchement
+30928.746;p;t;transmis
+30973.781;r;t;relâchement
+31019.818;p;t;transmis
+31065.783;r;t;relâchement
+31111.829;p;t;transmis
+31158.748;r;t;relâchement
+31206.849;p;t;transmis
+31255.800;r;t;relâchement
+31299.755;p;t;transmis
+31344.735;r;t;relâchement
+31392.745;p;t;transmis
+31434.800;r;t;relâchement
+31482.765;p;t;transmis
+31525.787;r;t;relâchement
+31575.876;p;t;transmis
+31620.802;r;t;relâchement
+31664.750;p;t;transmis
+31715.807;r;t;relâchement
+32391.772;p;t;transmis
+32404.804;r;t;relâchement
+32508.800;p;t;transmis
+32540.831;r;t;relâchement
+32584.783;p;t;transmis
+32627.824;r;t;relâchement
+32701.772;p;t;transmis
+32745.807;r;t;relâchement
+32788.752;p;t;transmis
+32806.760;r;t;relâchement
+32888.773;p;t;transmis
+32943.836;r;t;relâchement
+32997.758;p;t;transmis
+33006.774;r;t;relâchement
+33073.764;p;t;transmis
+33133.859;r;t;relâchement
+33177.806;p;t;transmis
+33187.786;r;t;relâchement
+33269.804;p;t;transmis
+33351.806;r;t;relâchement
+33391.786;p;t;transmis
+33400.770;r;t;relâchement
+33478.769;p;t;transmis
+33541.808;r;t;relâchement
+33583.783;p;t;transmis
+33593.765;r;t;relâchement
+33685.763;p;t;transmis
+33697.824;r;t;relâchement
+33710.822;p;t;transmis
+33737.776;r;t;relâchement
+33769.769;p;b;rafale trop serrée
+33811.863;r;t;relâchement
+33888.811;p;t;transmis
+33899.786;r;t;relâchement
+33919.019;p;t;transmis
+33935.766;r;t;relâchement
+33943.758;p;b;même tick
+33960.758;r;t;relâchement
+33984.764;p;t;transmis
+34011.777;r;t;relâchement
+34088.806;p;t;transmis
+34100.779;r;t;relâchement
+34115.777;p;b;rafale trop serrée
+34141.763;r;t;relâchement
+34150.779;p;b;rafale trop serrée
+34161.764;r;t;relâchement
+34180.769;p;t;transmis
+34217.783;r;t;relâchement
+34299.784;p;t;transmis
+34311.842;r;t;relâchement
+34327.772;p;t;transmis
+34368.794;r;t;relâchement
+34394.771;p;b;rafale trop serrée
+34422.777;r;t;relâchement
+34498.798;p;t;transmis
+34512.777;r;t;relâchement
+34525.774;p;t;transmis
+34575.778;r;t;relâchement
+34601.834;p;t;transmis
+34614.798;r;t;relâchement
+34704.776;p;t;transmis
+34764.833;r;t;relâchement
+34806.849;p;t;transmis
+34818.812;r;t;relâchement
+34941.777;p;t;transmis
+35001.842;r;t;relâchement
+35134.795;p;t;transmis
+35146.847;r;t;relâchement
+35156.782;p;b;même tick
+35186.872;r;t;relâchement
+35234.803;p;t;transmis
+35244.827;r;t;relâchement
+35336.819;p;t;transmis
+35348.840;r;t;relâchement
+35362.865;p;t;transmis
+35381.788;r;t;relâchement
+35445.781;p;t;transmis
+35455.782;r;t;relâchement
+35539.799;p;t;transmis
+35592.864;r;t;relâchement
+35660.797;p;t;transmis
+35665.873;r;t;relâchement
+35739.788;p;t;transmis
+35796.842;r;t;relâchement
+35866.799;p;t;transmis
+35873.785;r;t;relâchement
+35938.854;p;t;transmis
+36008.858;r;t;relâchement
+36071.830;p;t;transmis
+36081.829;r;t;relâchement
+36150.839;p;t;transmis
+36218.895;r;t;relâchement
+36255.798;p;t;transmis
+36304.793;r;t;relâchement
+36362.806;p;t;transmis
+36424.844;r;t;relâchement
+36461.798;p;t;transmis
+36472.851;r;t;relâchement
+36576.835;p;t;transmis
+36589.867;r;t;relâchement
+36604.867;p;t;transmis
+36640.827;r;t;relâchement
+36674.787;p;t;transmis
+36684.817;r;t;relâchement
+36782.903;p;t;transmis
+36794.851;r;t;relâchement
+36814.801;p;b;rafale trop serrée
+36866.802;r;t;relâchement
+36886.834;p;t;transmis
+36898.832;r;t;relâchement
+36987.799;p;t;transmis
+37055.879;r;t;relâchement
+37108.792;p;t;transmis
+37118.788;r;t;relâchement
+37200.841;p;t;transmis
+37261.879;r;t;relâchement
+37311.836;p;t;transmis
+37323.839;r;t;relâchement
+37398.838;p;t;transmis
+37471.868;r;t;relâchement
+38590.813;p;t;transmis
