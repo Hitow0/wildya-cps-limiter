@@ -66,22 +66,22 @@ Mesuré par le prototype ([PROTOTYPE.md](../development/PROTOTYPE.md#1-raw-input
 
 | Source | Résolution | Usage |
 | --- | --- | --- |
-| `QueryPerformanceCounter` (via `std::time::Instant`) | Inférieure à la microseconde | Toutes les décisions, fenêtres et intervalles |
+| `QueryPerformanceCounter`, lu directement | Inférieure à la microseconde | Toutes les décisions, fenêtres et intervalles |
 | `MSLLHOOKSTRUCT.time` | Horloge système, de l'ordre de 10 à 16 ms | Journaux seulement |
 
 L'horodatage est pris à l'entrée du callback. L'horloge est monotone : un changement d'heure système ne fausse rien. `cps-engine` ne lit jamais l'horloge lui-même ; il reçoit l'instant en paramètre, ce qui rend ses tests déterministes.
 
-Après une sortie de veille de Windows (`PBT_APMRESUMEAUTOMATIC`), l'état du moteur est remis à zéro.
+Après une sortie de veille de Windows (`PBT_APMRESUMEAUTOMATIC` ou `PBT_APMRESUMESUSPEND`, reçus par `PowerRegisterSuspendResumeNotification`), le thread du hook remet l'état du moteur à zéro. Si Windows refuse l'abonnement, le limiteur filtre quand même, sans cette remise à zéro, et la santé de l'entrée le signale.
 
 ## Périmètre
 
 En mode « Minecraft uniquement », un hook d'événements `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, …, WINEVENT_OUTOFCONTEXT)` prévient de chaque changement de fenêtre au premier plan. À chaque changement :
 
-1. lecture du processus propriétaire (`javaw.exe`, `java.exe`, exécutables de clients connus) ;
-2. lecture de la classe de fenêtre : `LWJGL` (1.7.10, 1.8.9) est filtrée ; `GLFW30` (1.13 et plus) est reconnue mais signalée comme version non prise en charge, sans filtrage ;
+1. lecture de la classe de fenêtre : `LWJGL` (1.7.10, 1.8.9) est filtrée ; `GLFW30` (1.13 et plus) est reconnue mais signalée comme version non prise en charge, sans filtrage ;
+2. lecture du processus propriétaire (`javaw.exe` pour Lunar) et de son élévation, pour l'affichage et pour le cas d'un jeu lancé en administrateur ;
 3. mise à jour d'un booléen atomique lu par le hook.
 
-Le hook ne fait donc aucun appel système pour savoir s'il est dans le jeu. La liste des processus et classes est un fichier de réglages, modifiable sans recompiler. Aucune injection, aucune lecture de la mémoire ou des fichiers du jeu.
+Le jeu est reconnu par sa classe de fenêtre, pas par son exécutable : un client peut renommer son `javaw.exe`. Les classes reconnues sont passées au démarrage de l'entrée (`ScopeRules`) ; l'hôte pourra les lire dans un fichier de réglages pour en ajouter sans recompiler. Le hook ne fait aucun appel système pour savoir s'il est dans le jeu. Aucune injection, aucune lecture de la mémoire ou des fichiers du jeu.
 
 ## Budget de temps et chien de garde
 
@@ -90,7 +90,7 @@ Windows retire sans prévenir un hook dont le callback dépasse `LowLevelHooksTi
 Mesuré par le prototype sur Windows 11 26H2 ([PROTOTYPE.md](../development/PROTOTYPE.md#2-un-callback-trop-lent-laisse-passer-lappui)) : Windows n'attend le callback qu'environ 310 ms, puis livre l'événement quelle que soit la décision ; le hook n'a pas été retiré en 30 callbacks lents. Le premier effet d'un hook lent est donc une fuite d'appuis. Le thread du hook tourne en priorité haute, et chaque appel de plus de 200 ms est compté comme décision possiblement ignorée.
 
 - **Budget** : 50 µs par appel, cible p99 sous 1 ms mesurée en T3. Décision en temps constant, tampons préalloués, aucune allocation, aucun verrou, aucune E/S.
-- **Chien de garde** : une fenêtre message-only reçoit les appuis en Raw Input (`RIDEV_INPUTSINK`), en lecture seule. Si Raw Input voit des appuis et que le hook n'en voit plus depuis 500 ms, le hook est réinstallé, le moteur passe en état dégradé le temps de la réinstallation, et le joueur est prévenu (bandeau et notification). Test T4.
+- **Chien de garde** : une fenêtre message-only reçoit les appuis en Raw Input (`RIDEV_INPUTSINK`), en lecture seule. Si Raw Input voit des appuis et que le hook n'en voit plus depuis 500 ms, le hook est réinstallé, le moteur passe en état dégradé le temps de la réinstallation, et le joueur est prévenu (bandeau et notification). Deux réinstallations sont séparées d'au moins 2 s. Rien n'est fait quand la fenêtre au premier plan est élevée et le limiteur non (section suivante) : Windows y cache les clics au hook, réinstaller n'y changerait rien et tournerait en boucle. Test T4.
 
 ## Minecraft lancé en administrateur
 

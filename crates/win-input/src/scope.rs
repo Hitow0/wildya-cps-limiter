@@ -1,0 +1,335 @@
+//! Périmètre : quelle fenêtre est au premier plan, et est-ce un Minecraft pris en charge ?
+//!
+//! `SetWinEventHook(EVENT_SYSTEM_FOREGROUND, …, WINEVENT_OUTOFCONTEXT)` prévient de chaque
+//! changement ; on lit alors la classe de la fenêtre, le nom du processus et son élévation.
+//! Lecture seule : aucune injection, aucune lecture de la mémoire ou des fichiers du jeu.
+
+use std::ffi::c_void;
+use std::ptr::null_mut;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::{Mutex, PoisonError};
+use std::thread::JoinHandle;
+
+use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND};
+use windows_sys::Win32::Security::{
+    GetTokenInformation, TOKEN_ELEVATION, TOKEN_QUERY, TokenElevation,
+};
+use windows_sys::Win32::System::Threading::{
+    GetCurrentProcess, GetCurrentThreadId, OpenProcess, OpenProcessToken,
+    PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+};
+use windows_sys::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    EVENT_SYSTEM_FOREGROUND, GetClassNameW, GetForegroundWindow, GetMessageW,
+    GetWindowThreadProcessId, MSG, PM_NOREMOVE, PeekMessageW, PostThreadMessageW,
+    WINEVENT_OUTOFCONTEXT, WM_QUIT, WM_USER,
+};
+
+use crate::hook::IN_SCOPE;
+use crate::settings::GLOBAL;
+
+/// Classes de fenêtre reconnues. Le jeu est reconnu par sa classe ; le nom du processus n'est
+/// qu'affiché (un client peut renommer son `javaw.exe`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScopeRules {
+    /// Filtrées : LWJGL 2 (1.7.10, 1.8.9), dont le blocage est vérifié en jeu.
+    pub supported_classes: Vec<String>,
+    /// Reconnues comme Minecraft mais jamais filtrées : GLFW (1.13 et plus), où le blocage
+    /// échoue en jeu (risque R2).
+    pub unsupported_classes: Vec<String>,
+}
+
+impl Default for ScopeRules {
+    fn default() -> Self {
+        Self {
+            supported_classes: vec!["LWJGL".to_owned()],
+            unsupported_classes: vec!["GLFW30".to_owned()],
+        }
+    }
+}
+
+/// Ce qu'est la fenêtre au premier plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Game {
+    /// Pas de Minecraft au premier plan.
+    None,
+    /// Minecraft pris en charge : filtré en périmètre « Minecraft uniquement ».
+    Supported,
+    /// Minecraft d'une version non prise en charge : signalé, jamais filtré.
+    Unsupported,
+}
+
+/// La fenêtre au premier plan.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Foreground {
+    /// Nom de l'exécutable, sans chemin ; vide s'il est illisible.
+    pub process: String,
+    pub class: String,
+    pub game: Game,
+    /// `None` : jeton illisible, le plus souvent un processus élevé vu d'un processus non élevé.
+    pub elevated: Option<bool>,
+}
+
+impl Foreground {
+    const NONE: Foreground = Foreground {
+        process: String::new(),
+        class: String::new(),
+        game: Game::None,
+        elevated: Some(false),
+    };
+
+    /// Vrai si Windows empêche le hook de voir les clics de cette fenêtre (UIPI) : fenêtre élevée,
+    /// ou jeton illisible, alors que le limiteur ne l'est pas.
+    pub fn out_of_reach(&self, self_elevated: bool) -> bool {
+        !self_elevated && self.elevated != Some(false)
+    }
+}
+
+/// Classe une fenêtre d'après sa classe.
+pub fn game_of(class: &str, rules: &ScopeRules) -> Game {
+    if rules.supported_classes.iter().any(|c| c == class) {
+        Game::Supported
+    } else if rules.unsupported_classes.iter().any(|c| c == class) {
+        Game::Unsupported
+    } else {
+        Game::None
+    }
+}
+
+static RULES: Mutex<Option<ScopeRules>> = Mutex::new(None);
+static FOREGROUND: Mutex<Foreground> = Mutex::new(Foreground::NONE);
+/// Vrai si le premier plan est un Minecraft pris en charge.
+static SUPPORTED: AtomicBool = AtomicBool::new(false);
+/// Vrai si Windows cache au hook les clics du premier plan (lu par le chien de garde).
+pub(crate) static OUT_OF_REACH: AtomicBool = AtomicBool::new(false);
+/// Incrémenté à chaque changement de premier plan.
+pub(crate) static CHANGES: AtomicU32 = AtomicU32::new(0);
+static SELF_ELEVATED: AtomicBool = AtomicBool::new(false);
+static THREAD_ID: AtomicU32 = AtomicU32::new(0);
+
+/// Dernière fenêtre vue au premier plan.
+pub(crate) fn foreground() -> Foreground {
+    FOREGROUND
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
+/// Recalcule le booléen lu par le hook après un changement de périmètre ou de premier plan.
+pub(crate) fn refresh_in_scope() {
+    let global = GLOBAL.load(Ordering::Relaxed);
+    IN_SCOPE.store(
+        global || SUPPORTED.load(Ordering::Relaxed),
+        Ordering::Relaxed,
+    );
+}
+
+fn token_elevated(process: HANDLE) -> Option<bool> {
+    let mut token: HANDLE = null_mut();
+    // SAFETY: `process` est un handle de processus valide ; `token` est une variable locale.
+    if unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token) } == 0 {
+        return None;
+    }
+    let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
+    let mut len = 0u32;
+    // SAFETY: tampon de la taille de TOKEN_ELEVATION, annoncée à l'appel.
+    let ok = unsafe {
+        GetTokenInformation(
+            token,
+            TokenElevation,
+            (&raw mut elevation).cast::<c_void>(),
+            size_of::<TOKEN_ELEVATION>() as u32,
+            &mut len,
+        )
+    } != 0;
+    // SAFETY: `token` a été ouvert ci-dessus.
+    unsafe { CloseHandle(token) };
+    ok.then_some(elevation.TokenIsElevated != 0)
+}
+
+/// Le processus courant est-il élevé ?
+pub fn self_elevated() -> bool {
+    // SAFETY: pseudo-handle du processus courant, toujours valide, à ne pas fermer.
+    token_elevated(unsafe { GetCurrentProcess() }).unwrap_or(false)
+}
+
+fn read_window(hwnd: HWND, rules: &ScopeRules) -> Foreground {
+    let mut pid = 0u32;
+    let mut class_buf = [0u16; 256];
+    // SAFETY: tampons locaux dont la taille est annoncée ; un hwnd invalide donne 0.
+    let class_len = unsafe {
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        GetClassNameW(hwnd, class_buf.as_mut_ptr(), class_buf.len() as i32)
+    };
+    let class_len = usize::try_from(class_len).unwrap_or(0);
+    let class = String::from_utf16_lossy(class_buf.get(..class_len).unwrap_or_default());
+    let mut process = String::new();
+    let mut elevated = None;
+    // SAFETY: OpenProcess renvoie null en cas d'échec.
+    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if !handle.is_null() {
+        let mut buf = [0u16; 1024];
+        let mut len = buf.len() as u32;
+        // SAFETY: tampon local dont la taille est annoncée ; `len` reçoit la longueur écrite.
+        if unsafe { QueryFullProcessImageNameW(handle, 0, buf.as_mut_ptr(), &mut len) } != 0 {
+            let path = String::from_utf16_lossy(buf.get(..len as usize).unwrap_or_default());
+            process = path.rsplit('\\').next().unwrap_or_default().to_owned();
+        }
+        elevated = token_elevated(handle);
+        // SAFETY: `handle` a été ouvert ci-dessus.
+        unsafe { CloseHandle(handle) };
+    }
+    Foreground {
+        game: game_of(&class, rules),
+        process,
+        class,
+        elevated,
+    }
+}
+
+fn evaluate(hwnd: HWND) {
+    if hwnd.is_null() {
+        return;
+    }
+    let rules = RULES
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+        .unwrap_or_default();
+    let window = read_window(hwnd, &rules);
+    SUPPORTED.store(window.game == Game::Supported, Ordering::Relaxed);
+    OUT_OF_REACH.store(
+        window.out_of_reach(SELF_ELEVATED.load(Ordering::Relaxed)),
+        Ordering::Relaxed,
+    );
+    refresh_in_scope();
+    *FOREGROUND.lock().unwrap_or_else(PoisonError::into_inner) = window;
+    CHANGES.fetch_add(1, Ordering::Relaxed);
+}
+
+unsafe extern "system" fn on_foreground(
+    _hook: HWINEVENTHOOK,
+    _event: u32,
+    hwnd: HWND,
+    _object: i32,
+    _child: i32,
+    _thread: u32,
+    _time: u32,
+) {
+    evaluate(hwnd);
+}
+
+/// Erreur au démarrage du suivi du premier plan.
+#[derive(Debug, thiserror::Error)]
+pub enum ScopeError {
+    #[error("SetWinEventHook a échoué")]
+    Install,
+    #[error("thread du premier plan impossible à démarrer : {0}")]
+    Thread(#[from] std::io::Error),
+    #[error("le thread du premier plan s'est arrêté avant de démarrer")]
+    Lost,
+}
+
+/// Démarre le suivi du premier plan et lit la fenêtre courante.
+pub(crate) fn start(rules: ScopeRules) -> Result<JoinHandle<()>, ScopeError> {
+    *RULES.lock().unwrap_or_else(PoisonError::into_inner) = Some(rules);
+    SELF_ELEVATED.store(self_elevated(), Ordering::Relaxed);
+    let (tx, rx) = std::sync::mpsc::channel::<Result<(), ScopeError>>();
+    let handle = std::thread::Builder::new()
+        .name("wcl-foreground".into())
+        .spawn(move || {
+            // SAFETY: MSG est une structure C sans invariant ; zéro est une valeur valide.
+            let mut msg: MSG = unsafe { std::mem::zeroed() };
+            // SAFETY: crée la file de messages de ce thread avant de publier son identifiant.
+            unsafe {
+                PeekMessageW(&mut msg, null_mut(), WM_USER, WM_USER, PM_NOREMOVE);
+                THREAD_ID.store(GetCurrentThreadId(), Ordering::SeqCst);
+            }
+            // SAFETY: callback 'static ; hors contexte, il est appelé dans la boucle de messages
+            // de ce thread.
+            let hook = unsafe {
+                SetWinEventHook(
+                    EVENT_SYSTEM_FOREGROUND,
+                    EVENT_SYSTEM_FOREGROUND,
+                    null_mut(),
+                    Some(on_foreground),
+                    0,
+                    0,
+                    WINEVENT_OUTOFCONTEXT,
+                )
+            };
+            if hook.is_null() {
+                THREAD_ID.store(0, Ordering::SeqCst);
+                let _ = tx.send(Err(ScopeError::Install));
+                return;
+            }
+            // SAFETY: sans précondition.
+            evaluate(unsafe { GetForegroundWindow() });
+            let _ = tx.send(Ok(()));
+            // SAFETY: `msg` est une variable locale valide.
+            while unsafe { GetMessageW(&mut msg, null_mut(), 0, 0) } > 0 {}
+            // SAFETY: `hook` vient de SetWinEventHook.
+            unsafe { UnhookWinEvent(hook) };
+            THREAD_ID.store(0, Ordering::SeqCst);
+        })?;
+    match rx.recv() {
+        Ok(Ok(())) => Ok(handle),
+        Ok(Err(e)) => {
+            let _ = handle.join();
+            Err(e)
+        }
+        Err(_) => {
+            let _ = handle.join();
+            Err(ScopeError::Lost)
+        }
+    }
+}
+
+/// Retire le hook d'événements et termine le thread.
+pub(crate) fn stop(handle: JoinHandle<()>) {
+    let thread = THREAD_ID.load(Ordering::SeqCst);
+    if thread != 0 {
+        // SAFETY: thread avec file de messages ; échoue proprement s'il est terminé.
+        unsafe { PostThreadMessageW(thread, WM_QUIT, 0, 0) };
+    }
+    let _ = handle.join();
+    SUPPORTED.store(false, Ordering::Relaxed);
+    OUT_OF_REACH.store(false, Ordering::Relaxed);
+    *FOREGROUND.lock().unwrap_or_else(PoisonError::into_inner) = Foreground::NONE;
+    refresh_in_scope();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn games_are_recognised_by_window_class() {
+        let rules = ScopeRules::default();
+        assert_eq!(game_of("LWJGL", &rules), Game::Supported);
+        assert_eq!(game_of("GLFW30", &rules), Game::Unsupported);
+        assert_eq!(game_of("SunAwtFrame", &rules), Game::None);
+        assert_eq!(game_of("lwjgl", &rules), Game::None);
+        assert_eq!(game_of("", &rules), Game::None);
+    }
+
+    #[test]
+    fn elevated_window_is_out_of_reach_only_when_not_elevated() {
+        let mut w = Foreground::NONE;
+        assert!(!w.out_of_reach(false));
+        w.elevated = Some(true);
+        assert!(w.out_of_reach(false));
+        assert!(!w.out_of_reach(true));
+        w.elevated = None;
+        assert!(w.out_of_reach(false));
+    }
+
+    #[test]
+    fn current_foreground_is_read() {
+        let _guard = crate::test_lock();
+        let handle = start(ScopeRules::default()).expect("suivi du premier plan");
+        assert!(CHANGES.load(Ordering::Relaxed) >= 1 || foreground() == Foreground::NONE);
+        stop(handle);
+        assert_eq!(foreground(), Foreground::NONE);
+    }
+}
