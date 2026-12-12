@@ -6,7 +6,7 @@
 // Les données sont versionnées avec le test : un fichier mal formé doit faire échouer le test.
 #![allow(clippy::expect_used)]
 
-use cps_engine::{Button, Limiter, Reason, Settings, Smoothing};
+use cps_engine::{Button, Limiter, Mode, Reason, Settings, Smoothing};
 
 struct Event {
     t: f64,
@@ -56,6 +56,7 @@ fn replay(events: &[Event], settings: &Settings) -> Vec<Reason> {
 fn limit_12_standard_matches_every_in_game_decision() {
     let events = load(include_str!("data/lunar189-limit12-standard.txt"));
     let settings = Settings {
+        mode: Mode::Smart,
         limit: 12,
         smoothing: Smoothing::Standard,
         debounce_ms: 0.0,
@@ -85,6 +86,7 @@ fn limit_18_butterfly_keeps_almost_every_press() {
         replay(
             &events,
             &Settings {
+                mode: Mode::Smart,
                 limit: 18,
                 smoothing,
                 debounce_ms: 0.0,
@@ -107,6 +109,7 @@ fn debounce_on_a_real_butterfly() {
     let mut previous_cut = 0;
     for d in 0..=10u32 {
         let settings = Settings {
+            mode: Mode::Smart,
             limit: 18,
             smoothing: Smoothing::Off,
             debounce_ms: f64::from(d),
@@ -140,6 +143,7 @@ fn debounce_on_a_real_butterfly() {
         replay(
             &events,
             &Settings {
+                mode: Mode::Smart,
                 limit: 18,
                 smoothing: Smoothing::Off,
                 debounce_ms: 0.0

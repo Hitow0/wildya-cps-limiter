@@ -11,7 +11,7 @@
 pub mod limiter;
 pub mod window;
 
-pub use limiter::{Limiter, Reason, Settings, Smoothing};
+pub use limiter::{Limiter, Mode, Reason, Settings, Smoothing};
 pub use window::Window;
 
 /// Largeur de la fenêtre glissante, en millisecondes : 20 ticks du jeu.
