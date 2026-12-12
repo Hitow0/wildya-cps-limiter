@@ -2,7 +2,7 @@
 
 Installation, environnement, commandes, tests et conventions. Les règles Git, de tickets et de revue sont dans le [CONTRIBUTING.md](../../CONTRIBUTING.md) à la racine.
 
-> **État actuel : espace de travail Rust en place (WCL-011).** Le squelette Tauri et React arrive avec WCL-009 et WCL-010. Les commandes marquées « à venir » n'existent pas encore.
+> **État actuel : espace de travail Rust (WCL-011) et interface React (WCL-010) en place.** L'hôte Tauri arrive avec WCL-009. Les commandes marquées « à venir » n'existent pas encore.
 
 ## Environnement
 
@@ -12,7 +12,7 @@ Installation, environnement, commandes, tests et conventions. Les règles Git, d
 | Rust, chaîne MSVC (`x86_64-pc-windows-msvc`) | 1.100.1, fixée par `rust-toolchain.toml` | Moteur et hôte Tauri |
 | Visual Studio Build Tools, charge « Développement Desktop en C++ » | 2022 ou plus récent | Éditeur de liens MSVC et SDK Windows |
 | WebView2 Runtime | Préinstallé sous Windows 11 | Rendu de l'interface |
-| Node.js | LTS, fixée par `.nvmrc` (WCL-010) | Interface, Vite, outils |
+| Node.js | 24 (LTS), fixée par `.nvmrc` | Interface, Vite, outils |
 | Git | Récent | — |
 
 `crates/cps-engine` n'a aucune dépendance Windows : il se compile et se teste aussi sous Linux et macOS.
@@ -27,11 +27,11 @@ git clone https://github.com/Hitow0/wildya-cps-limiter.git
 cd wildya-cps-limiter
 ```
 
-À venir (WCL-009 à WCL-011) :
-
 ```powershell
 npm ci
 ```
+
+À venir (WCL-009) :
 
 ```powershell
 npm run tauri dev
@@ -44,9 +44,10 @@ npm run tauri dev
 | `npx markdownlint-cli2 "**/*.md"` | Vérifie la documentation | Oui |
 | `npm run tauri dev` | Lance l'application en développement, rechargement à chaud de l'interface | À venir |
 | `npm run tauri build` | Construit l'installeur et l'archive portable (non signés en local) | À venir |
-| `npm run typecheck` | Vérifie les types TypeScript | À venir |
-| `npm run lint` | ESLint et Prettier | À venir |
-| `npm test` | Tests de l'interface (Vitest) | À venir |
+| `npm run dev` | Interface seule dans le navigateur, sur `http://127.0.0.1:1420` | Oui |
+| `npm run typecheck` | Vérifie les types TypeScript | Oui |
+| `npm run lint` | ESLint et Prettier | Oui |
+| `npm test` | Tests de l'interface (Vitest) | Oui |
 | `cargo test --workspace` | Tests Rust | Oui |
 | `cargo fmt --all --check` | Format Rust | Oui |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Analyse Rust | Oui |

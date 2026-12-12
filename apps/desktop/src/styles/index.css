@@ -1,0 +1,68 @@
+@import 'tailwindcss';
+@import './tokens.css';
+
+/* Les utilitaires Tailwind lisent les jetons : bg-card, text-tx2, border-line, rounded-card… */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-deep: var(--deep);
+  --color-side: var(--side);
+  --color-card: var(--card);
+  --color-raise: var(--raise);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-ov: var(--ov);
+  --color-tx: var(--tx);
+  --color-tx1: var(--tx1);
+  --color-tx2: var(--tx2);
+  --color-mut: var(--mut);
+  --color-off: var(--off);
+  --color-bt: var(--bt);
+  --color-tipbg: var(--tipbg);
+  --color-tiptx: var(--tiptx);
+  --color-blue: var(--blue);
+  --color-blueh: var(--blueh);
+  --color-ok: var(--ok);
+  --color-blk: var(--blk);
+  --color-blkt: var(--blkt);
+  --color-warn: var(--warn);
+  --color-mint: var(--mint);
+  --color-ign: var(--ign);
+
+  --font-display: 'Unbounded', sans-serif;
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --radius-chip: 6px;
+  --radius-tip: 8px;
+  --radius-ctl: 10px;
+  --radius-opt: 13px;
+  --radius-card: 18px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--tx2);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
