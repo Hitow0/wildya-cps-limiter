@@ -4118,6 +4118,7 @@ dependencies = [
  "tauri-build",
  "tauri-plugin-single-instance",
  "ts-rs",
+ "win-input",
  "windows-sys 0.61.2",
 ]
 

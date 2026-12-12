@@ -57,7 +57,7 @@ Politique de sécurité du contenu (`tauri.conf.json`) :
 
 | Entrée | Risque | Mesure |
 | --- | --- | --- |
-| Fichier de réglages (`%APPDATA%\Wildya\CPS Limiter\config.json`) | Valeurs hors bornes, fichier corrompu | Schéma validé au chargement ; valeur invalide remplacée par sa valeur par défaut, fichier corrompu mis de côté et signalé. |
+| Fichier de réglages (`%APPDATA%\Wildya\CPS Limiter\config.json`) | Valeurs hors bornes, fichier corrompu | Chaque champ validé au chargement par les mêmes règles que `set_config` ; valeur invalide ou champ inconnu remplacé par la valeur par défaut, les autres gardés ; fichier illisible renommé `config.corrupt.json`, réglages par défaut, et signalé. Écriture par fichier temporaire renommé : jamais de fichier à moitié écrit. |
 | Commandes de l'interface | Appel avec des valeurs arbitraires | Validation côté Rust de chaque champ, jamais côté interface seulement. |
 | Mises à jour | Binaire remplacé par un tiers | Mise à jour signée (minisign), clé publique embarquée, vérifiée avant installation. |
 | Événements injectés | Contournement ou pollution des statistiques | Ignorés et signalés (D4). |
