@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { SettingsModal } from './components/SettingsModal';
 import { Sidebar, type Screen } from './components/Sidebar';
+import { SystemBanner } from './components/SystemBanner';
 import { TitleBar } from './components/TitleBar';
 import { useT } from './i18n';
 import { I18nProvider } from './i18n/I18nProvider';
@@ -38,6 +39,7 @@ function Shell() {
           }}
         />
         <main className="min-w-0 flex-auto overflow-auto px-[26px] pt-5 pb-4">
+          {view && <SystemBanner onNavigate={setScreen} />}
           {!view ? (
             <p className="text-[13px] text-mut">{t.app.loading}</p>
           ) : screen === 'dashboard' ? (

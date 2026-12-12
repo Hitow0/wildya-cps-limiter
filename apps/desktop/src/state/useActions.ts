@@ -88,9 +88,11 @@ export function useActions() {
           .setEnabled(enabled)
           .then(() => {
             const msg = enabled ? t.toast.enabled : t.toast.disabled;
-            toast(msg.title, msg.sub, enabled ? 'info' : 'neutral');
+            toast(msg.title, msg.sub, enabled ? 'ok' : 'neutral');
           })
           .catch(fail),
+      /** Relance l'application en administrateur ; Windows demande l'accord du joueur. */
+      relaunchElevated: () => store.relaunchElevated().catch(fail),
       /** Retire puis réinstalle le hook, après une erreur d'installation. */
       retry: () =>
         store

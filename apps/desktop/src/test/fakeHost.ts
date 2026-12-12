@@ -45,6 +45,8 @@ export function status(engine: Status['engine'], extra: Partial<Status> = {}): S
     minecraftVersion: null,
     elevated: false,
     injectedClicksSeen: false,
+    gameOutOfReach: false,
+    hookRestores: 0,
     ...extra,
   };
 }
@@ -119,6 +121,11 @@ export class FakeHost implements HostApi {
   };
 
   getAbout = (): Promise<About> => Promise.resolve(this.about);
+
+  relaunchElevated = (): Promise<undefined> => {
+    this.calls.push('relaunchElevated');
+    return Promise.resolve(undefined);
+  };
 
   openWebsite = (): Promise<undefined> => {
     this.calls.push('openWebsite');

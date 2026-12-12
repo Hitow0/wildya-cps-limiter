@@ -365,6 +365,40 @@ export const fr = {
       },
     },
   },
+  banners: {
+    stopped: {
+      title: 'Filtrage arrêté',
+      code: 'HOOK_LOST',
+      text: "Windows a coupé l'écoute de la souris et la relance a échoué. Tes clics ne sont plus filtrés.",
+      action: 'Relancer le filtrage',
+    },
+    uipi: {
+      title: 'Minecraft tourne en administrateur',
+      code: 'UIPI',
+      text: 'Windows empêche le limiteur de voir ses clics. Relance Minecraft sans les droits administrateur, ou ouvre le limiteur en administrateur.',
+      action: 'Relancer en administrateur',
+      why: 'Pourquoi ?',
+      whyText:
+        "Windows isole les programmes lancés en administrateur : un programme ordinaire ne voit pas leurs clics. C'est une protection de Windows (UIPI), pas un réglage du limiteur. Pour la relance, Windows te demandera ton accord.",
+    },
+    restored: {
+      title: 'Écoute souris rétablie',
+      code: 'HOOK_RESTORED',
+      text: (n: number) =>
+        n === 1
+          ? "Windows avait coupé l'écoute de la souris ; le limiteur l'a relancée tout seul. Entre-temps, quelques clics ont pu passer sans filtre."
+          : `Windows a coupé l'écoute de la souris ${String(n)} fois depuis l'activation ; le limiteur l'a relancée à chaque fois. Entre-temps, quelques clics ont pu passer sans filtre.`,
+      hide: 'Masquer',
+    },
+    injected: {
+      title: 'Un autre outil injecte des clics',
+      code: 'INJECTED',
+      text: (n: number) =>
+        `${n === 1 ? '1 clic injecté' : `${String(n)} clics injectés`} par un logiciel depuis 10 s. Ils ne sont ni comptés ni filtrés : le serveur, lui, les voit.`,
+      see: 'Voir dans Clics',
+      hide: 'Masquer',
+    },
+  },
   settings: {
     title: 'Paramètres',
     close: 'Fermer les paramètres',

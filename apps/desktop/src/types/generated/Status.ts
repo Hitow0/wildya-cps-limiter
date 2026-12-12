@@ -21,4 +21,14 @@ elevated: boolean,
 /**
  * Un autre logiciel injecte des clics (D4).
  */
-injectedClicksSeen: boolean, };
+injectedClicksSeen: boolean, 
+/**
+ * Le jeu au premier plan tourne en administrateur et pas le limiteur : Windows lui cache
+ * ses clics (UIPI), rien n'est filtré.
+ */
+gameOutOfReach: boolean, 
+/**
+ * Réinstallations du hook depuis l'activation : chacune a pu laisser passer quelques clics
+ * sans filtre.
+ */
+hookRestores: number, };

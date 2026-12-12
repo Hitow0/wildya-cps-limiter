@@ -5,7 +5,7 @@
 //! fois par seconde et ne touche à l'icône, à l'infobulle ou au menu que s'ils ont changé.
 
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::{
     AppHandle, Manager, Wry,
@@ -28,6 +28,51 @@ const APP: &str = "Wildya CPS Limiter";
 
 /// Relecture de l'état : quatre fois par seconde suffisent pour la pastille de limitation.
 const REFRESH: Duration = Duration::from_millis(250);
+
+/// Écart minimal entre deux notifications Windows du même genre : un jeu qui rame peut faire
+/// retirer le hook plusieurs fois de suite.
+const NOTICE_GAP: Duration = Duration::from_secs(60);
+
+/// Notification Windows d'un changement d'état système (WCL-030).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Notice {
+    /// Windows a retiré le hook et l'hôte l'a réinstallé.
+    HookRestored,
+    /// Le filtrage s'est arrêté : relance impossible.
+    FilteringStopped,
+}
+
+impl Notice {
+    fn text(self) -> (&'static str, &'static str) {
+        match self {
+            Self::HookRestored => (
+                "Écoute souris rétablie",
+                "Windows avait coupé l'écoute de la souris. Elle est relancée ; entre-temps, \
+                 quelques clics ont pu passer sans filtre.",
+            ),
+            Self::FilteringStopped => (
+                "Filtrage arrêté",
+                "Windows a coupé l'écoute de la souris et la relance a échoué. Tes clics ne sont \
+                 plus filtrés : ouvre le limiteur pour relancer.",
+            ),
+        }
+    }
+
+    fn slot(self) -> usize {
+        match self {
+            Self::HookRestored => 0,
+            Self::FilteringStopped => 1,
+        }
+    }
+}
+
+/// Notification à montrer après un changement de statut, s'il y en a une.
+pub fn notice(prev: &Status, next: &Status) -> Option<Notice> {
+    if next.engine == EngineState::Error && prev.engine != EngineState::Error {
+        return Some(Notice::FilteringStopped);
+    }
+    (next.hook_restores > prev.hook_restores).then_some(Notice::HookRestored)
+}
 
 /// Les cinq icônes de la maquette (docs/images/zone-de-notification.png).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,6 +183,10 @@ struct Items {
     no_debounce: CheckMenuItem<Wry>,
     /// Dernier état appliqué ; `None` force le prochain.
     shown: Mutex<Option<View>>,
+    /// Dernier statut vu, pour repérer les changements à notifier.
+    last_status: Mutex<Option<Status>>,
+    /// Dernière notification de chaque genre.
+    last_notice: Mutex<[Option<Instant>; 2]>,
 }
 
 impl Items {
@@ -167,6 +216,38 @@ impl Items {
     fn refresh(&self, app: &AppHandle) {
         let (status, config, cps) = app.state::<Host>().live();
         self.apply(view(&status, &config, &cps));
+        let prev = crate::host::lock(&self.last_status).replace(status.clone());
+        if let Some(n) = prev.and_then(|prev| notice(&prev, &status)) {
+            self.notify(app, n);
+        }
+    }
+
+    /// Notification Windows, sauf si le joueur regarde déjà la fenêtre : le bandeau y suffit.
+    fn notify(&self, app: &AppHandle, n: Notice) {
+        use tauri_plugin_notification::NotificationExt;
+
+        let focused = app
+            .get_webview_window(window::MAIN)
+            .and_then(|w| w.is_focused().ok())
+            .unwrap_or(false);
+        if focused {
+            return;
+        }
+        let now = Instant::now();
+        {
+            let mut last = crate::host::lock(&self.last_notice);
+            let Some(slot) = last.get_mut(n.slot()) else {
+                return;
+            };
+            if slot.is_some_and(|t| now.duration_since(t) < NOTICE_GAP) {
+                return;
+            }
+            *slot = Some(now);
+        }
+        let (title, body) = n.text();
+        if let Err(err) = app.notification().builder().title(title).body(body).show() {
+            eprintln!("notification non affichée : {err}");
+        }
     }
 }
 
@@ -271,6 +352,8 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         smart,
         no_debounce,
         shown: Mutex::new(None),
+        last_status: Mutex::new(None),
+        last_notice: Mutex::new([None, None]),
     });
 
     let handle = app.clone();
@@ -337,6 +420,8 @@ mod tests {
             minecraft_version: None,
             elevated: false,
             injected_clicks_seen: false,
+            game_out_of_reach: false,
+            hook_restores: 0,
         }
     }
 
@@ -405,6 +490,26 @@ mod tests {
             let t = view(&status(e), &Config::default(), &cps(99, 9)).tooltip;
             assert!(t.encode_utf16().count() < 128, "{t}");
         }
+    }
+
+    #[test]
+    fn notices_follow_restores_and_stops() {
+        let active = status(EngineState::Active);
+        let restored = Status {
+            engine: EngineState::Degraded,
+            hook_restores: 1,
+            ..active.clone()
+        };
+        assert_eq!(notice(&active, &restored), Some(Notice::HookRestored));
+        assert_eq!(notice(&restored, &restored), None);
+        let failed = Status {
+            engine: EngineState::Error,
+            ..restored.clone()
+        };
+        assert_eq!(notice(&restored, &failed), Some(Notice::FilteringStopped));
+        assert_eq!(notice(&failed, &failed), None);
+        // Désactivé puis réactivé : le compteur repart de zéro, rien à dire.
+        assert_eq!(notice(&restored, &active), None);
     }
 
     #[test]

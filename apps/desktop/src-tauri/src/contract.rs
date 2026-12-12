@@ -334,6 +334,12 @@ pub struct Status {
     pub elevated: bool,
     /// Un autre logiciel injecte des clics (D4).
     pub injected_clicks_seen: bool,
+    /// Le jeu au premier plan tourne en administrateur et pas le limiteur : Windows lui cache
+    /// ses clics (UIPI), rien n'est filtré.
+    pub game_out_of_reach: bool,
+    /// Réinstallations du hook depuis l'activation : chacune a pu laisser passer quelques clics
+    /// sans filtre.
+    pub hook_restores: u32,
 }
 
 /// Bouton de la souris.
@@ -618,11 +624,13 @@ mod tests {
             minecraft_version: None,
             elevated: false,
             injected_clicks_seen: false,
+            game_out_of_reach: false,
+            hook_restores: 0,
         });
         let json = serde_json::to_string(&msg).unwrap();
         assert_eq!(
             json,
-            r#"{"kind":"status","data":{"engine":"idle","minecraft":"detected","process":"javaw.exe","minecraftVersion":null,"elevated":false,"injectedClicksSeen":false}}"#
+            r#"{"kind":"status","data":{"engine":"idle","minecraft":"detected","process":"javaw.exe","minecraftVersion":null,"elevated":false,"injectedClicksSeen":false,"gameOutOfReach":false,"hookRestores":0}}"#
         );
     }
 }
