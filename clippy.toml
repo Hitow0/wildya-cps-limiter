@@ -1,3 +1,14 @@
 # Les tests peuvent utiliser unwrap et expect ; le code livré, non.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+
+# Engagements de SECURITY.md tenus par le linter. Seuls les tests d'intégration de win-input
+# injectent des événements (clics sur leur propre fenêtre, déplacement sur place), avec un
+# `allow` justifié.
+disallowed-methods = [
+  { path = "windows_sys::Win32::UI::Input::KeyboardAndMouse::SendInput", reason = "l'application ne fabrique aucun événement d'entrée", allow-invalid = true },
+  { path = "windows_sys::Win32::UI::Input::KeyboardAndMouse::keybd_event", reason = "l'application ne fabrique aucun événement d'entrée", allow-invalid = true },
+  { path = "windows_sys::Win32::UI::Input::KeyboardAndMouse::mouse_event", reason = "l'application ne fabrique aucun événement d'entrée", allow-invalid = true },
+  { path = "tauri::WebviewWindow::set_focus", reason = "tao simule Alt par SendInput si Windows refuse le premier plan : window::bring_to_front" },
+  { path = "tauri::Window::set_focus", reason = "tao simule Alt par SendInput si Windows refuse le premier plan : window::bring_to_front" },
+]
