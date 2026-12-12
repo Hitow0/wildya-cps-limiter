@@ -71,8 +71,8 @@ Modale à quatre onglets :
 | --- | --- |
 | Général | Démarrage avec Windows, réduction dans la zone de notification, lancement minimisé, thème, langue |
 | Comportement | Filtrage au lancement, mode, limite et périmètre par défaut |
-| Statistiques | Réinitialisation au lancement, affichage des clics bloqués, durée conservée |
-| À propos | Version, build, éditeur, signature, site, dépôt, licence |
+| Statistiques | Affichage des clics bloqués, durée conservée, remise à zéro ; les compteurs ne vivent qu'en mémoire et repartent de zéro à chaque lancement |
+| À propos | Version, build, éditeur, signature vérifiée par Windows, site, licence ; le dépôt quand il sera public (Q8) |
 
 ![Paramètres, onglet À propos](../images/parametres-a-propos.png)
 
