@@ -40,6 +40,11 @@ export function TimelineLegend() {
 /**
  * Une barre par appui physique sur les `windowMs` dernières millisecondes, qui défile à 30 images
  * par seconde. Survolée, elle se fige et montre la raison de l'appui le plus proche.
+ *
+ * Les barres et les graduations sont placées par rapport à un repère qui ne change qu'une fois par
+ * fenêtre ; seul le ruban qui les porte se déplace, par une transformation. À 25 CPS, une page de
+ * 10 s porte 250 barres : les replacer une à une à chaque image coûtait une mise en page complète
+ * 30 fois par seconde.
  */
 export function Timeline({
   windowMs,
@@ -66,6 +71,12 @@ export function Timeline({
   const heights = HEIGHT[size];
   const barWidth = windowMs <= 10_000 ? 3 : 2;
 
+  // Repère des barres : début de la fenêtre en cours. Le ruban est décalé de `shift` % de sa
+  // largeur ; une barre à `at` % du repère s'affiche à `100 + shift + at` % de la timeline.
+  const anchor = Math.floor(now / windowMs) * windowMs;
+  const shift = ((anchor - now) / windowMs) * 100;
+  const at = (tMs: number) => ((tMs - anchor) / windowMs) * 100;
+
   const visible = useMemo(() => {
     const out: { click: Click; x: number; outcome: Outcome }[] = [];
     for (let i = clicks.length - 1; i >= 0; i -= 1) {
@@ -87,7 +98,7 @@ export function Timeline({
 
   const ticks: number[] = [];
   for (let sec = Math.ceil((now - windowMs) / 1000); sec * 1000 <= now; sec += 1) {
-    ticks.push((1 - (now - sec * 1000) / windowMs) * 100);
+    ticks.push(sec * 1000);
   }
 
   const counts = { passed: 0, blocked: 0, ignored: 0 };
@@ -145,28 +156,33 @@ export function Timeline({
       }}
       className={`relative overflow-hidden rounded-[12px] border border-line bg-hollow ${size === 'big' ? 'h-[170px]' : 'h-24'}`}
     >
-      {ticks.map((x) => (
-        <span
-          key={x.toFixed(3)}
-          className="absolute inset-y-0 w-px bg-line"
-          style={{ left: `${x.toFixed(3)}%` }}
-        />
-      ))}
-      {visible.map(({ click, x, outcome }) => {
-        const on = hovered?.click.id === click.id;
-        return (
+      <div
+        className="absolute inset-0 will-change-transform"
+        style={{ transform: `translateX(${(100 + shift).toFixed(3)}%)` }}
+      >
+        {ticks.map((tMs) => (
           <span
-            key={click.id}
-            className={`absolute -ml-px rounded-[2px] ${size === 'big' ? 'bottom-2.5' : 'bottom-2'} ${COLOR[outcome]}`}
-            style={{
-              left: `${x.toFixed(3)}%`,
-              width: on ? barWidth + 2 : barWidth,
-              height: heights[outcome],
-              opacity: hovered && !on ? 0.35 : 1,
-            }}
+            key={tMs}
+            className="absolute inset-y-0 w-px bg-line"
+            style={{ left: `${at(tMs).toFixed(3)}%` }}
           />
-        );
-      })}
+        ))}
+        {visible.map(({ click, outcome }) => {
+          const on = hovered?.click.id === click.id;
+          return (
+            <span
+              key={click.id}
+              className={`absolute -ml-px rounded-[2px] ${size === 'big' ? 'bottom-2.5' : 'bottom-2'} ${COLOR[outcome]}`}
+              style={{
+                left: `${at(click.tMs).toFixed(3)}%`,
+                width: on ? barWidth + 2 : barWidth,
+                height: heights[outcome],
+                opacity: hovered && !on ? 0.35 : 1,
+              }}
+            />
+          );
+        })}
+      </div>
       {visible.length === 0 && (
         <span className="absolute inset-0 flex items-center justify-center text-[13px] text-mut">
           {empty}
