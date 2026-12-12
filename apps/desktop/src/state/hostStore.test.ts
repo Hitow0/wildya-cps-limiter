@@ -33,6 +33,9 @@ describe('HostStore', () => {
     expect(view?.clicks.map((c) => c.reason)).toEqual(['passed', 'limit']);
     expect(view?.totals.detected).toBe(2);
     expect(renders).toBe(2);
+    // Mode changé depuis la zone de notification.
+    fake.emit({ kind: 'config', data: { ...fake.config, mode: 'noDebounce' } });
+    expect(store.getView()?.config.mode).toBe('noDebounce');
   });
 
   it("ne s'abonne qu'une fois, même démarré deux fois", async () => {
