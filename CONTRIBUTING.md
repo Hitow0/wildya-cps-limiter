@@ -24,7 +24,7 @@ Exemple : `feature/WCL-016-sliding-window`.
 
 `main` et `develop` ne reçoivent que des pull requests : pas de push direct, pas de force push.
 
-> **Protection non appliquée par GitHub.** Sur un dépôt privé, GitHub Free n'autorise ni la protection de branche ni les rulesets (essai du 12 décembre 2026, réponse HTTP 403). Ces règles tiennent donc par discipline. Dès que le dépôt passe en public ou le compte en GitHub Pro, activer sur `main` et `develop` : pull request obligatoire, contrôles `docs` et `secrets` requis, conversations résolues, ni force push ni suppression.
+> **Protection non appliquée par GitHub.** Sur un dépôt privé, GitHub Free n'autorise ni la protection de branche ni les rulesets (essai du 12 décembre 2026, réponse HTTP 403). Ces règles tiennent donc par discipline. Dès que le dépôt passe en public ou le compte en GitHub Pro, activer sur `main` et `develop` : pull request obligatoire, contrôles `docs`, `secrets`, `frontend`, `rust-linux` et `rust-windows` requis, conversations résolues, ni force push ni suppression.
 
 ## Commits
 
@@ -80,7 +80,7 @@ Un ticket contient : identifiant, titre, description, objectif, critères d'acce
 | Label | Sens |
 | --- | --- |
 | `epic:*` | Epic du PRD (design, architecture, moteur, interface, qualité, devops) |
-| `type:*` | Nature du travail (feature, docs, test, ci, design, research) |
+| `type:*` | Nature du travail (feature, docs, test, ci, design, research, deps) |
 | `P0`, `P1`, `P2` | Priorité : bloquant, important, souhaitable |
 
 Les jalons GitHub correspondent aux phases de la [feuille de route](ROADMAP.md).

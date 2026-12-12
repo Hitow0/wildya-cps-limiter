@@ -9,4 +9,55 @@ updates:
       prefix: ci
     labels:
       - type:ci
-  # Écosystèmes cargo et npm ajoutés avec le code (WCL-009 à WCL-011).
+
+  # Crates Rust de l'espace de travail (Cargo.lock à la racine).
+  - package-ecosystem: cargo
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    labels:
+      - type:deps
+    groups:
+      # Tauri se met à jour d'un bloc : crates et plugins vont ensemble.
+      tauri:
+        patterns:
+          - "tauri*"
+      mineures:
+        update-types:
+          - minor
+          - patch
+
+  # Paquets npm de l'espace (package-lock.json à la racine, apps/desktop).
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    labels:
+      - type:deps
+    groups:
+      tauri:
+        patterns:
+          - "@tauri-apps/*"
+      lint-et-tests:
+        patterns:
+          - "eslint*"
+          - "@eslint/*"
+          - "typescript-eslint"
+          - "prettier"
+          - "vitest"
+          - "@testing-library/*"
+          - "jsdom"
+      mineures:
+        update-types:
+          - minor
+          - patch
