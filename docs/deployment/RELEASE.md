@@ -14,12 +14,12 @@ flowchart TB
       direction TB
       Docs["docs<br/>markdownlint · liens"]
       Sec["secrets<br/>Gitleaks"]
-    end
-    subgraph Next["Ajoutés avec le code"]
-      direction TB
-      Front["frontend<br/>npm ci · typecheck · lint · Vitest"]
+      Front["frontend<br/>npm ci · typecheck · lint · Vitest · build"]
       RustL["rust-linux<br/>fmt · clippy · tests cps-engine"]
-      RustW["rust-windows<br/>clippy · tests workspace"]
+      RustW["rust-windows<br/>clippy · tests workspace · types du contrat"]
+    end
+    subgraph Next["À venir"]
+      direction TB
       Build["build-check<br/>tauri build sans signature"]
       Audit["audit<br/>cargo deny · npm audit"]
     end
@@ -37,13 +37,15 @@ La recherche de secrets et l'audit des dépendances tournent aussi chaque semain
 | --- | --- | --- |
 | `docs` | Ubuntu | Actif |
 | `secrets` (workflow `security`) | Ubuntu | Actif |
-| `frontend` | Ubuntu | À venir (WCL-037) |
-| `rust-linux` | Ubuntu | À venir (WCL-037) |
-| `rust-windows` | Windows | À venir (WCL-037) |
+| `frontend` | Ubuntu | Actif (WCL-010) |
+| `rust-linux` | Ubuntu | Actif (WCL-011) |
+| `rust-windows` | Windows | Actif (WCL-011, WCL-009, WCL-012) |
 | `build-check` | Windows | À venir (WCL-038) |
 | `audit` | Ubuntu | À venir (WCL-036, WCL-037) |
 
-Le dépôt étant privé, les minutes GitHub Actions sont décomptées du quota du compte, et une minute Windows compte double. Les jobs Linux portent tout ce qui ne dépend pas de Windows.
+Le dépôt étant privé, les minutes GitHub Actions sont décomptées du quota du compte, et une minute Windows compte double. Les jobs Linux portent tout ce qui ne dépend pas de Windows. Le job `rust-windows` compile Tauri : 10 min au premier passage sans cache (mesuré le 12 décembre 2026), d'où le cache Cargo sur les deux jobs Rust et le cache npm sur les jobs qui installent l'interface.
+
+Dependabot propose chaque semaine les mises à jour des actions, des crates et des paquets npm, groupées (Tauri d'un bloc, outils de lint et de test ensemble, versions mineures ensemble), étiquetées `type:deps`.
 
 ## Versions
 
