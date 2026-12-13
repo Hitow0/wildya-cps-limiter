@@ -83,15 +83,15 @@ Les choix et les options écartées sont justifiés dans l'[ADR-001](docs/adr/AD
 
 ## Compatibilité
 
-La V1 vise la 1.8.9 et la 1.7.10. Une case ne passe à « compatible » qu'après un test en jeu ; « présumé compatible » : même bibliothèque (LWJGL 2) qu'une version testée, sans test propre. Résultats du prototype : [PROTOTYPE.md](docs/development/PROTOTYPE.md).
+La V1 vise la 1.8.9 et la 1.7.10. Une case ne passe à « compatible » qu'après un test en jeu ; « présumé compatible » : même bibliothèque (LWJGL 2) qu'une version testée, sans test propre. Résultats : [prototype](docs/development/PROTOTYPE.md) et [tests en jeu du build final](docs/development/TESTING.md#tests-en-jeu-du-build-final-wcl-035).
 
 | Version · client | Windows 10 22H2 | Windows 11 24H2+ |
 | --- | --- | --- |
 | 1.8.9 vanilla (LWJGL 2) | présumé compatible | présumé compatible |
-| 1.8.9 Lunar Client | à tester | compatible (prototype) |
+| 1.8.9 Lunar Client | à tester | compatible |
 | 1.8.9 autres clients | à tester | à tester |
 | 1.7.10 vanilla (LWJGL 2) | présumé compatible | présumé compatible |
-| Minecraft lancé en administrateur | à tester | à tester |
+| Minecraft lancé en administrateur | à tester | compatible, limiteur relancé en administrateur |
 | 1.13 et plus | non pris en charge | non pris en charge |
 
 Sur les versions récentes (mesuré sur 26.2), le jeu lit les clics par une voie que l'outil ne peut pas filtrer sans driver. L'app le signale au lieu de faire semblant de limiter.
