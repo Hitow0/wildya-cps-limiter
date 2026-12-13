@@ -55,7 +55,7 @@ Connexion moteur et interface, cycle de vie, tests d'intégration, performance, 
 
 ## Phase 5 · Release
 
-**Statut : en cours depuis le 13 décembre 2026.** Fait : build Windows et installeur (#75), sommes SHA-256 et guide du joueur (#76), signature Authenticode câblée (#77), mises à jour automatiques signées et workflow de release (#78), documentation de déploiement (WCL-042). Reste : la clé de mise à jour, puis la v1.0.0-rc.1 (WCL-043).
+**Statut : en cours depuis le 13 décembre 2026.** Fait : build Windows et installeur (#75), sommes SHA-256 et guide du joueur (#76), signature Authenticode câblée (#77), mises à jour automatiques signées et workflow de release (#78), documentation de déploiement (WCL-042), clé de mise à jour créée et vérifiée. Reste : la v1.0.0-rc.1 (WCL-043), puis le choix du signataire avant la v1.0.0.
 
 CI de build Windows, signature Authenticode, publication des releases, sommes SHA-256, documentation de déploiement, release candidate. Tickets WCL-037 à WCL-043.
 

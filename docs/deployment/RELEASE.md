@@ -141,8 +141,9 @@ Créée une fois par le mainteneur, sur son PC, jamais par la CI ni dans le dép
 
 1. `npx @tauri-apps/cli signer generate -w "$env:USERPROFILE\.tauri\wildya-cps-limiter.key"`, avec un mot de passe.
 2. Clé privée et mot de passe sauvegardés hors du PC (gestionnaire de mots de passe). Perdus, plus aucune mise à jour automatique n'est possible : chaque joueur devrait réinstaller à la main.
-3. Secrets `TAURI_SIGNING_PRIVATE_KEY` (contenu du fichier `.key`) et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+3. Secrets : `TAURI_SIGNING_PRIVATE_KEY` reçoit le contenu du fichier `.key`, sans le coller à la main : `cmd /c "gh secret set TAURI_SIGNING_PRIVATE_KEY --repo Hitow0/wildya-cps-limiter < %USERPROFILE%\.tauri\wildya-cps-limiter.key"` (PowerShell 5.1 ajouterait un saut de ligne à un tube). `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` reçoit le mot de passe de l'étape 1, tapé à l'invite de `gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --repo Hitow0/wildya-cps-limiter`.
 4. Contenu du fichier `.key.pub` dans `plugins.updater.pubkey` de `tauri.conf.json` : publique, versionnée.
+5. Vérification : une signature faite avec les deux secrets doit être acceptée par la clé publique versionnée. Faite le 13 décembre 2026 par un workflow jetable qui signe un fichier témoin (`tauri signer sign`) puis le vérifie ; le workflow release la refait sur chaque installeur publié.
 
 ### Secrets
 
