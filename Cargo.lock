@@ -553,7 +553,7 @@ checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
 name = "cps-engine"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 dependencies = [
  "proptest",
 ]
@@ -4444,7 +4444,7 @@ dependencies = [
 
 [[package]]
 name = "wcl-desktop"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 dependencies = [
  "cps-engine",
  "serde",
@@ -4571,7 +4571,7 @@ dependencies = [
 
 [[package]]
 name = "win-input"
-version = "0.1.0"
+version = "1.0.0-rc.1"
 dependencies = [
  "cps-engine",
  "thiserror 2.0.21",
