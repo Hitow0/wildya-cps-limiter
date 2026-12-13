@@ -192,7 +192,10 @@ mod bench {
                 v.push(self.input(MOUSEEVENTF_LEFTDOWN));
                 v.push(self.input(MOUSEEVENTF_LEFTUP));
             }
+            // Banc seulement, jamais l'application : des clics sur la fenêtre du banc pour mesurer
+            // le hook (clippy.toml interdit SendInput partout ailleurs).
             // SAFETY: tableau local de `v.len()` INPUT.
+            #[allow(clippy::disallowed_methods)]
             unsafe {
                 SendInput(
                     v.len() as u32,
