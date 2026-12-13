@@ -1,6 +1,6 @@
 # Intégration continue et releases
 
-> **Cible.** Aujourd'hui, seule la CI de documentation et la recherche de secrets tournent. Les étapes de code arrivent avec WCL-037, le build Windows avec WCL-038, la signature avec WCL-039 et la publication avec WCL-040 et WCL-041.
+> **État.** Contrôles des pull requests, audit des dépendances et build Windows en place. La signature arrive avec WCL-039, les sommes avec WCL-041 et la publication avec WCL-040.
 
 ## Pipeline CI/CD
 
@@ -10,19 +10,15 @@ flowchart TB
 
   subgraph PR["Contrôles de chaque pull request"]
     direction LR
-    subgraph Now["Actifs"]
-      direction TB
-      Docs["docs<br/>markdownlint · liens"]
-      Sec["secrets<br/>Gitleaks"]
-      Front["frontend<br/>npm ci · typecheck · lint · Vitest · build"]
-      RustL["rust-linux<br/>fmt · clippy · tests cps-engine"]
-      RustW["rust-windows<br/>clippy · tests workspace · types du contrat"]
-    end
-    subgraph Next["À venir"]
-      direction TB
-      Build["build-check<br/>tauri build sans signature"]
-      Audit["audit<br/>cargo deny · npm audit"]
-    end
+    direction TB
+    Docs["docs<br/>markdownlint · liens"]
+    Ver["versions<br/>même version partout"]
+    Sec["secrets<br/>Gitleaks"]
+    Audit["rust-deps · npm-deps<br/>cargo deny · npm audit"]
+    Front["frontend<br/>npm ci · typecheck · lint · Vitest · build"]
+    RustL["rust-linux<br/>fmt · clippy · tests cps-engine"]
+    RustW["rust-windows<br/>clippy · tests workspace · types du contrat"]
+    Build["build-windows<br/>installeur, archive portable,<br/>installation et désinstallation"]
   end
 
   PR -->|tous verts + revue| Merge["Squash and merge<br/>dans develop"]
@@ -33,17 +29,28 @@ flowchart TB
 
 La recherche de secrets et l'audit des dépendances tournent aussi chaque semaine, même sans pull request.
 
-| Job | Système | Aujourd'hui |
-| --- | --- | --- |
-| `docs` | Ubuntu | Actif |
-| `secrets` (workflow `security`) | Ubuntu | Actif |
-| `frontend` | Ubuntu | Actif (WCL-010) |
-| `rust-linux` | Ubuntu | Actif (WCL-011) |
-| `rust-windows` | Windows | Actif (WCL-011, WCL-009, WCL-012) |
-| `build-check` | Windows | À venir (WCL-038) |
-| `audit` | Ubuntu | À venir (WCL-036, WCL-037) |
+| Job | Workflow | Système | Quand |
+| --- | --- | --- | --- |
+| `docs` | `ci` | Ubuntu | Chaque pull request et chaque push sur `develop` et `main` |
+| `versions` | `ci` | Ubuntu | Idem (WCL-038) |
+| `frontend` | `ci` | Ubuntu | Idem (WCL-010) |
+| `rust-linux` | `ci` | Ubuntu | Idem (WCL-011) |
+| `rust-windows` | `ci` | Windows | Idem (WCL-011, WCL-009, WCL-012) |
+| `secrets`, `rust-deps`, `npm-deps` | `security` | Ubuntu | Idem, et chaque semaine (WCL-036) |
+| `build-windows` | `build` | Windows | Pull request qui touche l'empaquetage, push sur `main`, à la demande, appelé par la release (WCL-038) |
 
 Le dépôt étant privé, les minutes GitHub Actions sont décomptées du quota du compte, et une minute Windows compte double. Les jobs Linux portent tout ce qui ne dépend pas de Windows. Le job `rust-windows` compile Tauri : 10 min au premier passage sans cache (mesuré le 12 décembre 2026), d'où le cache Cargo sur les deux jobs Rust et le cache npm sur les jobs qui installent l'interface.
+
+### Build Windows
+
+Le workflow `build` construit le build release (`npx tauri build -- --locked`), puis [`scripts/windows-artifacts.ps1`](../../scripts/windows-artifacts.ps1) rassemble les fichiers publiés sous leurs noms de release. Ensuite, [`scripts/installer-smoke.ps1`](../../scripts/installer-smoke.ps1) installe l'installeur en silence sur le runner, vérifie l'installation, puis désinstalle deux fois : une fois simplement, une fois avec la suppression des données. Les fichiers restent 30 jours dans les artefacts du run.
+
+- **Installeur NSIS par utilisateur**, en français : installé dans `%LOCALAPPDATA%\Wildya CPS Limiter`, inscrit sous `HKCU`, sans droits administrateur. WebView2 est téléchargé au besoin.
+- **Désinstallation** : retire aussi le démarrage avec Windows, que l'application écrit elle-même dans la clé Run. Avec « Supprimer les données de l'application », elle retire aussi `%APPDATA%\Wildya\CPS Limiter`. Une mise à jour ne touche à rien de cela. Crochets dans [`windows/hooks.nsh`](../../apps/desktop/src-tauri/windows/hooks.nsh).
+- **Archive portable** : l'exécutable seul, renommé `Wildya CPS Limiter.exe`. Mêmes réglages que l'installeur, dans `%APPDATA%`. WebView2 doit être présent : Windows 11 l'inclut.
+- **Versions** : [`scripts/check-versions.mjs`](../../scripts/check-versions.mjs) compare `Cargo.toml`, `Cargo.lock`, `tauri.conf.json`, `package.json` et `package-lock.json`. Avec un tag en argument, il compare aussi le tag. Le job `versions` le lance sur chaque pull request.
+
+En local, mêmes commandes : `npx tauri build -- --locked` dans `apps/desktop`, puis `./scripts/windows-artifacts.ps1`. Le test d'installation refuse de tourner hors de la CI : il écrit la valeur de démarrage et des réglages de test, qui écraseraient ceux du poste.
 
 Dependabot propose chaque semaine les mises à jour des actions, des crates et des paquets npm, groupées (Tauri d'un bloc, outils de lint et de test ensemble, versions mineures ensemble), étiquetées `type:deps`.
 
@@ -86,8 +93,8 @@ sequenceDiagram
 
 | Fichier | Contenu |
 | --- | --- |
-| `Wildya.CPS.Limiter_x.y.z_x64-setup.exe` | Installeur par utilisateur, signé |
-| `Wildya.CPS.Limiter_x.y.z_x64-portable.zip` | Exécutable signé, sans installation |
+| `Wildya.CPS.Limiter_x.y.z_x64-setup.exe` | Installeur par utilisateur |
+| `Wildya.CPS.Limiter_x.y.z_x64-portable.zip` | Exécutable seul, sans installation |
 | `SHA256SUMS.txt` | Sommes SHA-256 de tous les fichiers ci-dessus |
 | `latest.json` et `.sig` | Manifeste de mise à jour signé (minisign) |
 
@@ -111,8 +118,8 @@ Aucun de ces secrets n'apparaît dans le dépôt, dans un journal ou dans un art
 
 ## Distribution aux joueurs
 
-Les releases d'un dépôt privé ne sont visibles que de ses membres, et la mise à jour automatique ne peut pas lire `latest.json` sans authentification. Avant la phase 5, il faut choisir le canal public (question Q8 de l'ADR) :
+Décision du 13 décembre 2026 (Q8) : **ce dépôt devient public à la v1.0.0**. Les joueurs téléchargent depuis ses GitHub Releases, et la mise à jour automatique lit `latest.json` sur la dernière release stable. D'ici là, les releases sont privées : une préversion ne sert qu'aux tests.
 
-- rendre le dépôt public à la v1.0.0 ;
-- publier les releases dans un dépôt public séparé, sans le code ;
-- héberger les binaires et `latest.json` sur wildya.fr.
+## Signature
+
+Décision du 13 décembre 2026 (Q7) : la signature Authenticode est câblée dès maintenant (WCL-039), mais elle reste inactive tant que les secrets du service de signature n'existent pas. Une préversion (`-beta`, `-rc`) peut sortir sans signature ; Windows SmartScreen avertira alors les joueurs. Une version stable refuse de sortir sans signature. Signataire et service restent à choisir avant la v1.0.0.

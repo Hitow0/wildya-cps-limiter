@@ -33,6 +33,17 @@ jobs:
           args: --offline --no-progress "./**/*.md"
           fail: true
 
+  # Même version dans Cargo.toml, Cargo.lock, tauri.conf.json et package.json (WCL-038).
+  versions:
+    name: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Versions identiques
+        run: node scripts/check-versions.mjs
+
   # Logique pure : se vérifie sous Linux, plus rapide et moins coûteux (WCL-011).
   rust-linux:
     name: rust-linux
@@ -127,6 +138,5 @@ jobs:
       - name: Build
         run: npm run build
 
-  # Jobs ajoutés ensuite :
-  #   build-check   tauri build sans signature (WCL-038)
-  #   audit         cargo deny, npm audit (WCL-036)
+  # Build release, installeur et archive portable : workflow build.yml (WCL-038).
+  # Audit des dépendances : workflow security.yml (WCL-036).
