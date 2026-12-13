@@ -117,7 +117,13 @@ describe('Bandeaux système', () => {
         },
       });
     });
-    const banner = await screen.findByRole('status', { name: 'Un autre outil injecte des clics' });
+    // Le bandeau relit l'heure de l'hôte une fois par seconde : il paraît au battement suivant,
+    // parfois après le délai d'une seconde de findByRole quand la machine est chargée.
+    const banner = await screen.findByRole(
+      'status',
+      { name: 'Un autre outil injecte des clics' },
+      { timeout: 3000 },
+    );
     expect(
       within(banner).getByText(/^2 clics injectés par un logiciel depuis 10 s/),
     ).toBeInTheDocument();

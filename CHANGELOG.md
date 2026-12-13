@@ -4,6 +4,10 @@ Toutes les évolutions notables sont consignées ici. Format : [Keep a Changelog
 
 ## [Non publié]
 
+## [1.0.0-rc.1] - 2026-12-13
+
+Préversion de test, non signée : Windows SmartScreen avertit au lancement de l'installeur. Vérifie d'abord la somme SHA-256 avec `SHA256SUMS.txt` (guide `docs/user/INSTALLATION.md` du dépôt). Testée en jeu sur Lunar Client 1.8.9 et Windows 11 ; Windows 10 et les autres clients restent à tester. Tant que le dépôt est privé, « Vérifier les mises à jour » répond « Vérification impossible » : la mise à jour automatique sert à partir de la v1.0.0 publique.
+
 ### Ajouté
 
 - **Smart CPS Limiter** : limite de 1 à 20 CPS, 18 par défaut, sur une seconde glissante. Un appui est transmis tout de suite ou supprimé : jamais retardé, jamais rejoué, aucun clic ajouté.
