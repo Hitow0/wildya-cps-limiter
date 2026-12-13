@@ -6,12 +6,15 @@
 # il fait échouer le script. Un fichier signé mais refusé (modifié, certificat non reconnu) le
 # fait toujours échouer.
 #
-#   ./scripts/verify-signature.ps1 -Dir artifacts [-Required] [-Publisher 'Wildya Network']
+#   ./scripts/verify-signature.ps1 -Dir artifacts [-Required] [-Publisher 'SignPath Foundation']
+#
+# L'éditeur est SignPath Foundation, qui signe gratuitement les projets open source : le
+# certificat est à son nom, pas à celui de Wildya Network (docs/security/CODE_SIGNING.md).
 
 param(
     [Parameter(Mandatory)][string]$Dir,
     [switch]$Required,
-    [string]$Publisher = 'Wildya Network'
+    [string]$Publisher = 'SignPath Foundation'
 )
 
 $ErrorActionPreference = 'Stop'

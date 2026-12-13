@@ -19,7 +19,7 @@ on:
   workflow_call:
     inputs:
       sign:
-        description: Signer les binaires (WCL-039) avec la variable WCL_SIGN_COMMAND et le secret WCL_SIGN_ENV
+        description: Signer l'exécutable et l'installeur par SignPath (WCL-039), variables SIGNPATH_* et secret SIGNPATH_API_TOKEN
         type: boolean
         default: false
       require-signature:
@@ -35,14 +35,17 @@ on:
         description: Version construite
         value: ${{ jobs.windows.outputs.version }}
 
+# SignPath lit le job et télécharge les fichiers à signer avec le jeton du workflow.
 permissions:
   contents: read
+  actions: read
 
 jobs:
   windows:
     name: build-windows
     runs-on: windows-latest
-    timeout-minutes: 45
+    # Deux demandes de signature, chacune en attente d'approbation manuelle jusqu'à une heure.
+    timeout-minutes: 150
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -69,50 +72,110 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      # Signature activée par la release seulement. La commande du service vient de la variable
-      # WCL_SIGN_COMMAND ; ses identifiants, du secret WCL_SIGN_ENV (lignes NOM=valeur), masqués
-      # dans les journaux. Aucun certificat ni clé dans le dépôt.
-      - name: Signature
-        id: sign
+      # Build en deux temps pour que l'exécutable signé entre tel quel dans l'installeur : Tauri
+      # le marquerait et le re-signerait pendant l'empaquetage, ce qu'un service de signature
+      # extérieur ne peut pas faire. `--locked` va à cargo : Cargo.lock doit être à jour.
+      - name: Build release
+        working-directory: apps/desktop
+        run: npx tauri build --no-bundle -- --locked
+
+      # La marque que `tauri bundle` poserait, lue par le plugin de mise à jour.
+      - name: Type de paquet
+        run: node scripts/patch-bundle-type.mjs target/release/wcl-desktop.exe nsis
+
+      # Signature activée par la release seulement, quand SignPath est configuré. Aucun certificat
+      # ni clé dans le dépôt ni sur le runner : SignPath vérifie que les fichiers viennent de ce
+      # workflow, puis attend l'approbation manuelle de chaque demande.
+      - name: SignPath configuré
         if: inputs.sign
         shell: pwsh
         env:
-          WCL_SIGN_COMMAND: ${{ vars.WCL_SIGN_COMMAND }}
-          WCL_SIGN_ENV: ${{ secrets.WCL_SIGN_ENV }}
+          ORGANIZATION: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          PROJECT: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          POLICY: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
         run: |
-          if (-not $env:WCL_SIGN_COMMAND) { throw 'Signature demandée sans la variable WCL_SIGN_COMMAND.' }
-          "WCL_SIGN_COMMAND=$env:WCL_SIGN_COMMAND" >> $env:GITHUB_ENV
-          foreach ($line in ($env:WCL_SIGN_ENV -split "`r?`n")) {
-            if ($line -notmatch '^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$') { continue }
-            "::add-mask::$($Matches[2])"
-            "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV
-          }
-          $sign = "pwsh -NoProfile -File $env:GITHUB_WORKSPACE\scripts\sign.ps1 %1"
-          @{ bundle = @{ windows = @{ signCommand = $sign } } } | ConvertTo-Json -Depth 5 |
-            Set-Content "$env:RUNNER_TEMP\tauri.sign.json"
-          "config=--config $env:RUNNER_TEMP\tauri.sign.json" >> $env:GITHUB_OUTPUT
+          $missing = @('ORGANIZATION', 'PROJECT', 'POLICY', 'TOKEN') | Where-Object { -not [Environment]::GetEnvironmentVariable($_) }
+          if ($missing) { throw "Signature demandée sans : $($missing -join ', ') (variables SIGNPATH_* et secret SIGNPATH_API_TOKEN)." }
 
-      # Signature de la mise à jour (WCL-040) : `tauri build` écrit le `.sig` minisign de
-      # l'installeur avec la clé privée, qui ne quitte jamais les secrets.
+      - name: Exécutable à signer
+        id: exe
+        if: inputs.sign
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-exe
+          path: target/release/wcl-desktop.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Signature de l'exécutable
+        if: inputs.sign
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.exe.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed/exe
+
+      - name: Exécutable signé
+        if: inputs.sign
+        shell: pwsh
+        run: Copy-Item signed/exe/wcl-desktop.exe target/release/wcl-desktop.exe -Force
+
+      # Ni marque ni signature par Tauri : l'exécutable entre dans l'installeur octet pour octet.
+      # Le désinstalleur et les modules NSIS, écrits pendant l'empaquetage, restent non signés.
+      - name: Installeur
+        working-directory: apps/desktop
+        run: npx tauri bundle --bundles nsis --no-binary-patching --no-sign
+
+      - name: Installeur à signer
+        id: setup
+        if: inputs.sign
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-setup
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Signature de l'installeur
+        if: inputs.sign
+        uses: signpath/github-action-submit-signing-request@c92b958760219087e01f8d67a1669ed57afe2627 # v2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed/setup
+
+      - name: Installeur signé
+        if: inputs.sign
+        shell: pwsh
+        run: |
+          $setup = Get-Item target/release/bundle/nsis/*-setup.exe
+          Copy-Item (Join-Path signed/setup $setup.Name) $setup.FullName -Force
+
+      # Signature de la mise à jour (WCL-040), après Authenticode : elle couvre l'installeur final,
+      # octet pour octet, et porte sa version (`requireSignedVersion`). La clé privée ne quitte
+      # jamais les secrets.
       - name: Mise à jour signée
-        id: updater
         if: inputs.updater
         shell: pwsh
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.version }}
+        working-directory: apps/desktop
         run: |
           if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'Mise à jour demandée sans le secret TAURI_SIGNING_PRIVATE_KEY.' }
-          @{ bundle = @{ createUpdaterArtifacts = $true } } | ConvertTo-Json -Depth 5 |
-            Set-Content "$env:RUNNER_TEMP\tauri.updater.json"
-          "config=--config $env:RUNNER_TEMP\tauri.updater.json" >> $env:GITHUB_OUTPUT
-
-      # `--locked` va à cargo : Cargo.lock doit être à jour.
-      - name: Build release et installeur
-        working-directory: apps/desktop
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.updater && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.updater && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
-        run: npx tauri build ${{ steps.sign.outputs.config }} ${{ steps.updater.outputs.config }} -- --locked
+          $setup = (Get-Item ../../target/release/bundle/nsis/*-setup.exe).FullName
+          npx tauri signer sign --app-version $env:VERSION $setup
+          if ($LASTEXITCODE) { throw "tauri signer sign : code $LASTEXITCODE" }
 
       - name: Fichiers publiés
         shell: pwsh
