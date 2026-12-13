@@ -24,7 +24,7 @@ Exemple : `feature/WCL-016-sliding-window`.
 
 `main` et `develop` ne reçoivent que des pull requests : pas de push direct, pas de force push.
 
-> **Protection de branche.** Tant que le dépôt était privé, GitHub Free n'autorisait ni la protection de branche ni les rulesets (essai du 12 décembre 2026, réponse HTTP 403) : ces règles tenaient par discipline. Le dépôt est public depuis le 13 décembre 2026 : activer sur `main` et `develop` une pull request obligatoire, les contrôles `docs`, `secrets`, `frontend`, `rust-linux` et `rust-windows` requis, les conversations résolues, ni force push ni suppression.
+> **Protection de branche.** Tant que le dépôt était privé, GitHub Free n'autorisait ni la protection de branche ni les rulesets (essai du 12 décembre 2026, réponse HTTP 403) : ces règles tenaient par discipline. Le dépôt est public depuis le 13 décembre 2026, et la protection est active ce jour-là sur `main` et `develop`, administrateurs compris : pull request obligatoire, contrôles `docs`, `secrets`, `frontend`, `rust-linux` et `rust-windows` requis, conversations résolues, ni force push ni suppression.
 
 ## Licence des contributions
 
