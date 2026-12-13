@@ -60,7 +60,7 @@ Les journaux bruts restent hors du dépôt ; seuls les résultats agrégés et l
 
 ## Prototype technique (WCL-021)
 
-Les tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) sont passés par un binaire Rust sans interface, avant tout développement du moteur. Chaque test donne un verdict écrit : réussi, échoué ou non concluant, avec les mesures. Code dans [prototype/input-probe](../../prototype/input-probe/README.md), résultats et protocole des tests en jeu dans [PROTOTYPE.md](PROTOTYPE.md). Étape close le 12 décembre 2026 : T5 à T10 sont passés sur le build final (WCL-035).
+Les tests T1 à T10 de l'[ADR-001](../adr/ADR-001.md#prototype-technique-étape-4) sont passés par un binaire Rust sans interface, avant tout développement du moteur. Chaque test donne un verdict écrit : réussi, échoué ou non concluant, avec les mesures. Code dans [prototype/input-probe](../../prototype/input-probe/README.md), résultats et protocole des tests en jeu dans [PROTOTYPE.md](PROTOTYPE.md). Étape close le 12 décembre 2026 : T5 à T10 ont été reportés sur le build final, voir [Tests en jeu du build final](#tests-en-jeu-du-build-final-wcl-035).
 
 | Id | Sujet |
 | --- | --- |
@@ -96,7 +96,7 @@ Machine : AMD Ryzen 9 7950X3D (16 cœurs, 32 threads), 64 Go, Windows 11 Famille
 | Interface au repos, tableau de bord | 165 images/s (rythme de l'écran), 31 mises à jour par seconde, image la plus longue 6,4 ms, aucune tâche longue | Réussi |
 | Interface sous charge simulée, 60 s | 25 CPS limités à 18, un instantané toutes les 1/30 s : tableau de bord et Clics à 165 images/s, image la plus longue 6,4 ms, aucune image au-delà de 33 ms, aucune tâche longue | Réussi |
 
-Le coût de la décision est mesuré autour de la fonction que le callback appelle, avec des messages fabriqués, en boucle : caches chauds, donc une borne basse. Le temps dans le vrai hook se lit maintenant dans les totaux de session (`totals.hook` : appels, p50, p99, max, au-delà de 1 ms et de 200 ms), sans l'afficher ; il sera relevé en jeu sur le build final (WCL-035, T3 et T7 sous charge). Le prototype y avait mesuré p99 1,0 à 1,2 µs.
+Le coût de la décision est mesuré autour de la fonction que le callback appelle, avec des messages fabriqués, en boucle : caches chauds, donc une borne basse. Le temps dans le vrai hook se lit maintenant dans les totaux de session (`totals.hook` : appels, p50, p99, max, au-delà de 1 ms et de 200 ms), sans l'afficher ; relevé en jeu sur le build final (WCL-035) : p99 2 µs, max 35 µs, aucun appel au-delà de 1 ms. Le prototype y avait mesuré p99 1,0 à 1,2 µs.
 
 La charge de l'interface vient d'une page de mesure temporaire, jamais commitée : la vraie interface, construite en production, avec un hôte simulé qui pousse un butterfly de 25 CPS. Elle est ouverte dans la WebView du build release.
 
@@ -106,6 +106,34 @@ Ce que les mesures ont changé :
 - **Timeline par translation.** Chaque barre était replacée à chaque image : 250 barres sur la page Clics, 30 fois par seconde. Les barres sont maintenant placées une fois, et seul leur ruban se déplace. Processeur de WebView2 sous charge : de 48 à 41 % d'un cœur sur le tableau de bord, de 43 à 30 % sur la page Clics.
 
 Coût restant, fenêtre ouverte : au repos, 0,2 % d'un cœur pour l'application et 13 % pour WebView2, 107 Mo en tout. Sous charge, 30 à 41 % d'un cœur et 190 Mo. L'interface tient ses images, mais elle n'est pas gratuite : en jeu, mieux vaut la fermer (l'application continue dans la zone de notification). Ce coût n'est pas une cible de la V1 ; il reste à réduire.
+
+## Tests en jeu du build final (WCL-035)
+
+Passés les 12 et 13 décembre 2026 sur le build release de `develop`, sur la machine des mesures WCL-034, avec Lunar Client 1.8.9 (2.23.36) en monde solo et une seule souris, la sienne. Le joueur alterne jeu et pauses. Pendant les tests, un script lit les décisions du moteur par le canal de l'interface (port de débogage de WebView2, build de test seulement) : appuis, raisons, pics, pauses. Mêmes définitions que dans [PROTOTYPE.md](PROTOTYPE.md#limite-et-lissage).
+
+| Test | Réglages | Mesures | Ressenti du joueur | Verdict |
+| --- | --- | --- | --- | --- |
+| T1 · limite | Limite 5, sans lissage | 167 appuis, 68 transmis, 99 bloqués par la limite ; pic d'entrée 19, pic transmis sur 1 s : 5, jamais au-dessus ; jeu détecté avant le premier clic ; temps dans le hook p99 2 µs, max 11 µs | 5 CPS au plus sur le compteur du jeu | Réussi |
+| T5 · jeu élevé | Limite 5, sans lissage | Jeu élevé au premier plan : aucun appui vu par le hook, 16 CPS dans le jeu ; statut « hors de portée » affiché. Après la relance du limiteur en administrateur : 5 CPS au plus | Alerte visible, relance acceptée par Windows | Réussi après deux corrections |
+| T6 · relâchement seul | Limite 10, gauche et droit, sans lissage, 3 min 45 | Gauche : 705 appuis, 552 transmis, 153 bloqués, pic transmis 10. Droit : 103 appuis, 93 transmis, pic transmis 10. Tous les relâchements transmis. Pause : 95e centile 402 ms, max 1,5 s | Aucun problème ; l'épée s'arrête par moments (limite 10 sans lissage) | Réussi |
+| T7 · endurance | Limite 18, lissage fort, fenêtre fermée, 2 min | Processeur 0,50 % d'un cœur ; jeu de travail privé 5,1 à 5,2 Mo, octets privés 7,8 Mo, handles 372 constants ; 457 appuis, pic 18 ; hook p99 2 µs, max 35 µs, aucun au-delà de 1 ms ; 0 réinstallation, 0 enregistrement perdu | — | Réussi sur 2 min |
+| T8 · cohabitation | Comme T7, logiciels habituels du joueur ouverts | Réouverture de la fenêtre par le menu de la zone de notification sans gel | Rien d'anormal, aucune alerte | Réussi sur 2 min |
+| T9 · debounce | Limite 20, sans lissage, debounce 10 ms, 80 s | 255 appuis, 247 transmis, 8 coupés par le debounce : chacun 7 à 10 ms après le relâchement précédent, mais 22 à 51 ms après l'appui précédent | Minage jamais coupé ; aucune différence sentie entre 0 et 10 ms | Partiel |
+| T10 · clics par tick | — | Demande un serveur Paper local et un plugin | — | Non passé |
+
+T7 a duré 2 minutes au lieu de 10 : le joueur l'a jugé suffisant (décision du 13 décembre 2026). Le coût sur 10 minutes vient des mesures WCL-034, fenêtre fermée, avec un jeu ouvert pendant la seconde moitié : 0,27 % d'un cœur, aucune dérive de la mémoire.
+
+T9 n'a été passé qu'à 10 ms, avec une seule souris. Les 8 appuis coupés sont des appuis butterfly, pas des rebonds : 22 à 51 ms après l'appui précédent, c'est le rythme de deux doigts, et un doigt peut reposer le bouton moins de 10 ms après que l'autre l'a relâché. Un debounce haut coupe donc de vrais clics : ici 3 %, trop peu pour être senti. Ça confirme le risque noté dans l'ADR (D11) et le réglage par défaut à 0 ms. Les seuils intermédiaires, d'autres souris et une souris qui rebondit vraiment restent à mesurer.
+
+Ce que les tests ont corrigé :
+
+- **Jeu détecté au lancement.** Au lancement de Lunar, Windows annonce le changement de premier plan avant que la fenêtre du jeu le prenne vraiment. Le jeu restait non détecté, et donc non limité, jusqu'au changement de fenêtre suivant. Le premier plan est maintenant relu toutes les 100 ms (PR #72).
+- **Gel de l'application.** Ouvrir la fenêtre par le menu de la zone de notification pouvait la figer (« Ne répond pas »). En cause : un interblocage entre le rafraîchissement de l'icône et le menu. Le rafraîchissement passe maintenant par le thread principal (PR #72).
+- **Alerte « jeu en administrateur ».** Elle disparaissait dès que le joueur passait sur le limiteur, donc son bouton de relance était inaccessible. Elle reste maintenant tant que le jeu élevé tourne (PR #73).
+- **Réglages après la relance.** La relance en administrateur appliquait la limite par défaut des Préférences au milieu de la partie. Elle reprend maintenant les réglages en cours (PR #73). C'est vérifié sur le build release par une relance sans UAC (`--relaunched-from`) et par un test unitaire. La relance complète n'a pas été rejouée en jeu après la correction.
+- **Version du jeu.** Lunar recrée sa fenêtre au lancement, d'abord sans titre, et la version restait inconnue. Elle est maintenant relue tant qu'elle manque (PR #73).
+
+Restent à faire : Windows 10 22H2, un autre client 1.8.9, T10 et la version stricte de T1 (coups comptés par un plugin sur un serveur Paper local).
 
 ## Compatibilité
 
