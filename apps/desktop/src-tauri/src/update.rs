@@ -168,14 +168,37 @@ pub fn install_on_quit(app: &AppHandle) {
     }
 }
 
+/// Retire les installeurs des mises à jour précédentes. Le plugin les écrit dans un dossier
+/// `<application>-<version>-updater-*` du dossier temporaire et l'y laisse (le processus se termine
+/// aussitôt l'installeur lancé). Au mieux : un installeur encore ouvert reste, et part la fois
+/// suivante.
+fn clean_installers(temp: &Path, app_name: &str) {
+    let Ok(entries) = std::fs::read_dir(temp) else {
+        return;
+    };
+    let prefix = format!("{app_name}-");
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with(&prefix)
+            && name.contains("-updater-")
+            && entry.file_type().is_ok_and(|t| t.is_dir())
+        {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
 /// Vérification de fond : une première fois après le lancement, puis toutes les six heures, tant
 /// que la préférence est active. Les échecs (hors ligne, GitHub injoignable) sont silencieux :
-/// la prochaine vérification réessaie.
+/// la prochaine vérification réessaie. Juste avant la première, les installeurs des mises à jour
+/// précédentes sont retirés : l'installeur qui vient de relancer le limiteur s'est terminé.
 pub fn spawn(app: AppHandle) {
     let spawned = std::thread::Builder::new()
         .name("wcl-update".into())
         .spawn(move || {
             std::thread::sleep(FIRST_CHECK);
+            clean_installers(&std::env::temp_dir(), &app.package_info().name);
             loop {
                 if app.state::<Host>().preferences().check_updates
                     && let Err(err) = tauri::async_runtime::block_on(check(&app))
@@ -213,5 +236,25 @@ mod tests {
         assert!(recent(now - Duration::from_secs(5), now));
         assert!(!recent(now - RESTART_MARK_TTL, now));
         assert!(!recent(now + Duration::from_secs(5), now));
+    }
+
+    #[test]
+    fn previous_installers_are_removed() {
+        let temp = std::env::temp_dir().join(format!("wcl-update-temp-{}", std::process::id()));
+        let old = temp.join("Wildya CPS Limiter-0.1.1-updater-KjJh7J");
+        let other_app = temp.join("Autre-0.1.1-updater-a1b2c3");
+        let not_updater = temp.join("Wildya CPS Limiter-notes");
+        std::fs::create_dir_all(&old).unwrap();
+        std::fs::write(old.join("Wildya CPS Limiter_0.1.1_x64-setup.exe"), b"MZ").unwrap();
+        std::fs::create_dir_all(&other_app).unwrap();
+        std::fs::create_dir_all(&not_updater).unwrap();
+        std::fs::write(temp.join("Wildya CPS Limiter-0.1.2-updater-file"), b"").unwrap();
+        clean_installers(&temp, "Wildya CPS Limiter");
+        assert!(!old.exists());
+        assert!(other_app.exists());
+        assert!(not_updater.exists());
+        assert!(temp.join("Wildya CPS Limiter-0.1.2-updater-file").exists());
+        clean_installers(&temp.join("absent"), "Wildya CPS Limiter");
+        std::fs::remove_dir_all(&temp).unwrap();
     }
 }

@@ -115,6 +115,8 @@ sequenceDiagram
 - Une version plus récente est téléchargée en arrière-plan, puis vérifiée par le plugin updater de Tauri : signature minisign par la clé publique de `tauri.conf.json` (`plugins.updater.pubkey`), version signée égale à la version annoncée (`requireSignedVersion`), version plus récente seulement.
 - Jamais d'installation pendant une partie : elle a lieu quand le joueur quitte le limiteur (menu de la zone de notification, ou fermeture de la fenêtre si la réduction dans la zone de notification est coupée), ou sur « Redémarrer maintenant ». L'installeur passe en mode passif, sans question, et garde les réglages ; « Redémarrer maintenant » relance le limiteur avec sa fenêtre et les réglages en cours.
 - Une copie portable n'est pas remplacée : le bandeau renvoie vers la page de la version.
+- Le plugin laisse l'installeur téléchargé dans `%TEMP%` ; l'application le retire au lancement suivant, juste avant la première vérification.
+- Vérifiée de bout en bout sur des builds locaux, avec installeur modifié, version annoncée fausse et copie portable : [TESTING.md](../development/TESTING.md#mise-à-jour-signée-wcl-040).
 - Tant que le dépôt est privé, `latest.json` n'est pas lisible sans compte : la mise à jour automatique sert à partir de la v1.0.0 publique (décision Q8).
 
 ### Clé de mise à jour
