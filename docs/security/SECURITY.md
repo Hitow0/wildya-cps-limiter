@@ -90,11 +90,11 @@ L'application ne connaît pas le pseudo du joueur, ne lit pas le jeu, n'enregist
 
 ## Signature et intégrité
 
-- Binaires Windows signés Authenticode au nom de Wildya Network, horodatés.
-- Signature faite par un service de signature dans le cloud, appelé par la CI de release. **Aucune clé privée ni aucun certificat dans le dépôt**, ni dans un artefact de build.
-- Secrets de signature dans les secrets GitHub de l'environnement `release`, protégé (validation manuelle).
-- `SHA256SUMS.txt` publié avec chaque release.
-- L'identité exacte du signataire (Q7) est à trancher avant la phase de release.
+- Binaires Windows signés Authenticode, horodatés, avant la première version stable. Décision du 13 décembre 2026 (Q7) : signature câblée, activée quand le signataire et le service seront choisis ; une préversion peut sortir sans signature.
+- Signature faite par un service de signature dans le cloud, appelé par la CI de release. **Aucune clé privée ni aucun certificat dans le dépôt**, ni dans un artefact de build : la commande du service est une variable du dépôt, ses identifiants un secret.
+- Chaque build vérifie les signatures des fichiers publiés : valides, intégrées, horodatées, au nom de l'éditeur attendu. Une version stable échoue sans elles.
+- Secrets dans les secrets du dépôt tant qu'il est privé : GitHub Free n'offre pas d'environnement protégé sur un dépôt privé. Ils passent dans l'environnement `release`, protégé par une validation manuelle, quand le dépôt devient public (v1.0.0).
+- `SHA256SUMS.txt` publié avec chaque release, revérifié par la CI ; procédure des joueurs dans [INSTALLATION.md](../user/INSTALLATION.md#vérifier-le-téléchargement).
 
 ## Chaîne d'approvisionnement
 
