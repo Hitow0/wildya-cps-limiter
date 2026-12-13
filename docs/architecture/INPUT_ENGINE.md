@@ -98,7 +98,9 @@ Mesuré par le prototype sur Windows 11 26H2 ([PROTOTYPE.md](../development/PROT
 
 ## Minecraft lancé en administrateur
 
-Un processus non élevé ne reçoit pas les événements destinés à une fenêtre élevée (UIPI). Si le jeu au premier plan est élevé et que le limiteur ne l'est pas, le statut porte `gameOutOfReach`, un bandeau le dit et propose de relancer le limiteur en administrateur. Un jeton illisible compte comme élevé : c'est le cas habituel d'un processus élevé vu d'un processus qui ne l'est pas. Seules les fenêtres de jeu sont concernées. Test T5.
+Un processus non élevé ne reçoit pas les événements destinés à une fenêtre élevée (UIPI). Si le jeu au premier plan est élevé et que le limiteur ne l'est pas, le statut porte `gameOutOfReach`, un bandeau le dit et propose de relancer le limiteur en administrateur. Un jeton illisible compte comme élevé : c'est le cas habituel d'un processus élevé vu d'un processus qui ne l'est pas. Seules les fenêtres de jeu sont concernées.
+
+L'alerte reste tant que ce jeu tourne, même quand une autre fenêtre passe au premier plan : le joueur doit pouvoir aller sur le limiteur et cliquer « Relancer en administrateur ». Liée au seul premier plan, elle disparaissait à ce moment-là (trouvé en jeu, WCL-035). Le processus du jeu est suivi par un handle `PROCESS_QUERY_LIMITED_INFORMATION`, que Windows accorde sur un processus élevé, et `GetExitCodeProcess`. Sa fin efface l'alerte, comme un jeu à portée revenu au premier plan. Test T5 : avec Lunar 1.8.9 lancé en administrateur, le hook ne voit aucun clic du jeu (16 CPS en jeu, aucun appui enregistré), le statut le signale.
 
 ## Appui bloqué, relâchement transmis
 

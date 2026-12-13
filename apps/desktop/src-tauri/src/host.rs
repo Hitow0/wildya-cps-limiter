@@ -169,6 +169,15 @@ impl Host {
         }
     }
 
+    /// Enregistre les réglages en cours, que la relance en administrateur reprend tels quels. Ils
+    /// peuvent différer du fichier : les défauts de lancement ne sont pas enregistrés.
+    pub fn save_config(&self) -> std::io::Result<()> {
+        match &self.store {
+            Some(dir) => crate::store::save(dir, &*lock(&self.config)),
+            None => Ok(()),
+        }
+    }
+
     /// Valide et applique une modification, puis l'enregistre ; les réglages restent inchangés en
     /// cas de refus. Un échec d'écriture n'annule pas le réglage : il s'applique pour la session.
     pub fn set_config(&self, patch: &ConfigPatch) -> Result<Config, ConfigError> {
@@ -481,6 +490,27 @@ mod tests {
         });
         assert_eq!((launch.limit, launch.debounce_ms), (15, 4));
         assert_eq!(launch.mode, crate::contract::Mode::NoDebounce);
+    }
+
+    /// Le scénario du test en jeu : limite 5 pendant la partie, relance en administrateur.
+    #[test]
+    fn a_relaunch_keeps_the_running_settings() {
+        let dir = std::env::temp_dir().join(format!("wcl-host-relaunch-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let running = Config {
+            limit: 5,
+            ..Config::default()
+        };
+        let host = Host::new(false, running, Some(dir.clone()));
+        host.save_config().unwrap();
+        let saved = crate::store::load::<Config>(&dir).value;
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(saved, running);
+
+        let preferences = Preferences::default();
+        assert_eq!(crate::startup_config(&preferences, saved, true), running);
+        let launch = crate::startup_config(&preferences, saved, false);
+        assert_eq!(launch.limit, preferences.default_limit);
     }
 
     fn trial(host: &Host, button: Button, down: bool, t_ms: f64) -> Option<Reason> {

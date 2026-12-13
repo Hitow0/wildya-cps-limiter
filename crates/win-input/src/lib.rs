@@ -19,6 +19,7 @@ pub mod clock;
 mod hook;
 mod latency;
 mod power;
+mod process;
 mod ring;
 mod scope;
 mod settings;
@@ -26,6 +27,7 @@ mod watchdog;
 
 pub use hook::HookError;
 pub use latency::LatencySummary;
+pub use process::Process;
 pub use ring::{Detail, Kind, Record};
 pub use scope::{Foreground, Game, ScopeError, ScopeRules, self_elevated};
 pub use settings::{Scope, Settings};

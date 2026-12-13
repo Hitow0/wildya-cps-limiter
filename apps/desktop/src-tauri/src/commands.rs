@@ -91,6 +91,10 @@ pub fn relaunch_elevated(app: AppHandle, host: State<'_, Host>) -> Result<(), St
     if host.state().status.elevated {
         return Err(RelaunchError::AlreadyElevated.to_string());
     }
+    // La nouvelle instance reprend ces réglages, pas les défauts de lancement.
+    if let Err(err) = host.save_config() {
+        eprintln!("réglages non enregistrés avant la relance : {err}");
+    }
     elevation::spawn_elevated().map_err(|e| e.to_string())?;
     app.exit(0);
     Ok(())

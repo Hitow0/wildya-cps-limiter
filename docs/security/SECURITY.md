@@ -25,6 +25,7 @@ Un hook souris global est, techniquement, ce qu'utilise un logiciel espion. L'ap
 | `SetWindowsHookExW(WH_MOUSE_LL)` | Décider pour chaque appui | Type d'événement, drapeaux d'injection. Les coordonnées du curseur sont ignorées. |
 | `SetWinEventHook(EVENT_SYSTEM_FOREGROUND)`, `GetForegroundWindow` | Savoir si Minecraft est au premier plan | Identifiant de fenêtre |
 | `GetWindowThreadProcessId`, `OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION)`, `QueryFullProcessImageNameW`, `GetClassNameW` | Reconnaître Minecraft | Nom de l'exécutable et classe de la fenêtre au premier plan, jamais d'autres processus. |
+| `GetExitCodeProcess` | Garder l'alerte « Minecraft tourne en administrateur » tant que ce jeu tourne | Fin ou non du processus du jeu, rien d'autre |
 | `GetWindowTextW` | Afficher la version du jeu | Titre de la fenêtre au premier plan, lu seulement si c'est une fenêtre de jeu ; jamais gardé pour une autre fenêtre. |
 | `OpenProcessToken`, `GetTokenInformation(TokenElevation)` | Jeu lancé en administrateur (UIPI), application élevée | Élévation du jeu au premier plan et de l'application |
 | `RegisterRawInputDevices` (souris : page 1, usage 2, `RIDEV_INPUTSINK`), `GetRawInputData` | Chien de garde du hook | Présence d'appuis, en lecture seule |

@@ -161,7 +161,7 @@ Le moteur est branché (WCL-031) : l'hôte installe le hook au lancement, `set_e
 
 Les préférences (WCL-028) sont dans `preferences.json`, à côté, avec les mêmes règles de chargement et d'écriture. Elles décident du lancement :
 
-- **Défauts de lancement.** Le mode, la limite et le périmètre par défaut remplacent ceux de `config.json` à chaque lancement (« Utilisé à chaque lancement ») ; le lissage, le debounce et les boutons gardent la dernière valeur. « Réglages par défaut » de la page Limiteur rétablit ces défauts.
+- **Défauts de lancement.** Le mode, la limite et le périmètre par défaut remplacent ceux de `config.json` à chaque lancement (« Utilisé à chaque lancement ») ; le lissage, le debounce et les boutons gardent la dernière valeur. « Réglages par défaut » de la page Limiteur rétablit ces défauts. La relance en administrateur fait exception : elle continue la session, enregistre les réglages en cours juste avant et les reprend tels quels.
 - **Filtrage au lancement.** Désactivé, le hook n'est pas installé tant que le joueur n'active pas le limiteur.
 - **Fenêtre cachée.** L'application démarre dans la zone de notification si Windows l'a lancée (`--autostart`) ou si « Lancer minimisé » est coché ; la fenêtre principale n'est créée qu'à son ouverture (`"create": false` dans `tauri.conf.json`). Démarrée cachée, l'application n'a donc aucun processus WebView2 : 2 Mo de mémoire privée au lieu d'une centaine. Une relance en administrateur montre toujours la fenêtre.
 - **Fermeture.** « Réduire dans la zone de notification » décoché, fermer la fenêtre quitte l'application.
