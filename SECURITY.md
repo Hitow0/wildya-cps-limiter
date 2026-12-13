@@ -2,7 +2,7 @@
 
 ## Signaler une vulnérabilité
 
-N'ouvre pas d'issue pour une faille. Signale-la par ticket privé sur le Discord officiel de Wildya Network. Si le dépôt devient public, le signalement privé de GitHub (**Security › Report a vulnerability**) sera activé et deviendra le canal principal.
+N'ouvre pas d'issue pour une faille. Signale-la en privé dans l'onglet **Security › Report a vulnerability** de ce dépôt, ou par ticket privé sur le Discord officiel de Wildya Network.
 
 Indique la version, les étapes pour reproduire et l'impact. Un accusé de réception est envoyé sous 72 heures.
 

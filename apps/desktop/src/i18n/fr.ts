@@ -491,7 +491,7 @@ export const fr = {
       website: 'Site officiel',
       websiteValue: 'www.wildya.fr',
       license: 'Licence',
-      licenseValue: 'Tous droits réservés',
+      licenseValue: 'GPL-3.0 · logiciel libre',
       openWebsite: 'Site officiel',
       checkUpdates: 'Vérifier les mises à jour',
       checkingUpdates: 'Vérification…',

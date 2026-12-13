@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 description = "Prototype technique WCL-021 : hook WH_MOUSE_LL et mesures T1 à T10. Code jetable."
-license = "LicenseRef-Proprietary"
+license = "GPL-3.0-only"
 
 [lib]
 name = "wcl_input_probe"

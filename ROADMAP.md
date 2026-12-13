@@ -55,8 +55,8 @@ Connexion moteur et interface, cycle de vie, tests d'intégration, performance, 
 
 ## Phase 5 · Release
 
-**Statut : en cours depuis le 13 décembre 2026.** Fait : build Windows et installeur (#75), sommes SHA-256 et guide du joueur (#76), signature Authenticode câblée (#77), mises à jour automatiques signées et workflow de release (#78), documentation de déploiement (WCL-042), clé de mise à jour créée et vérifiée. Reste : la v1.0.0-rc.1 (WCL-043), puis le choix du signataire avant la v1.0.0.
+**Statut : en cours depuis le 13 décembre 2026.** Fait : build Windows et installeur (#75), sommes SHA-256 et guide du joueur (#76), signature Authenticode câblée (#77), mises à jour automatiques signées et workflow de release (#78), documentation de déploiement (WCL-042), clé de mise à jour créée et vérifiée. v1.0.0-rc.1 publiée le 13 décembre 2026 (#80 à #82). Le même jour : code sous GPL-3.0 et dépôt public (Q5, Q8 avancée), signature confiée à SignPath Foundation (Q7). Reste : la candidature SignPath et la signature dans la release, les tests en jeu de la rc (WCL-043), puis la v1.0.0, signée.
 
 CI de build Windows, signature Authenticode, publication des releases, sommes SHA-256, documentation de déploiement, release candidate. Tickets WCL-037 à WCL-043.
 
-Q8 tranchée le 13 décembre 2026 : le dépôt devient public à la v1.0.0, et ses releases sont le canal de téléchargement. Q7 : la signature est préparée et s'active quand le signataire et son service sont choisis, avant la v1.0.0. Une préversion peut sortir non signée ; une version stable, jamais.
+Q8 tranchée le 13 décembre 2026, puis avancée : le dépôt est public depuis la v1.0.0-rc.1, et ses releases sont le canal de téléchargement. Q7 : signature par SignPath Foundation, gratuite pour un projet open source, d'où la GPL-3.0 (Q5). Une préversion peut sortir non signée ; une version stable, jamais. macOS et Linux : abandonnés le 13 décembre 2026.

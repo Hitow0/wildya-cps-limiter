@@ -2,7 +2,7 @@ name: Build Windows
 
 # Installeur NSIS par utilisateur et archive portable, construits ici et jamais sur un poste
 # (WCL-038). Le workflow de release l'appelle sur un tag ; ailleurs, il tourne quand l'empaquetage
-# change, sur main, ou à la demande : une minute Windows compte double tant que le dépôt est privé.
+# change, sur main, ou à la demande.
 
 on:
   pull_request:

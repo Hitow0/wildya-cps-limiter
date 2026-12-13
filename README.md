@@ -4,7 +4,7 @@
 
 <p align="center">Garde tes clics sous la limite du serveur Wildya Network.<br>Aucun clic retardé, rejoué ni ajouté.</p>
 
-> **Statut : version candidate en préparation.** L'application est terminée et testée en jeu (1.8.9, Windows 11). Aucune version n'est encore publiée : la première sera la v1.0.0-rc.1, une préversion ([ROADMAP](ROADMAP.md)).
+> **Statut : version candidate.** L'application est terminée et testée en jeu (1.8.9, Windows 11). La v1.0.0-rc.1, une préversion non signée, est publiée ; la v1.0.0 sortira signée ([ROADMAP](ROADMAP.md)).
 
 ![Tableau de bord pendant une limitation](docs/images/dashboard.png)
 
@@ -54,7 +54,11 @@ Deux formats, pour Windows 10 et 11 x64 :
 
 Chaque version est accompagnée d'un fichier `SHA256SUMS.txt` pour vérifier le téléchargement. Une version stable est toujours signée (Authenticode) ; une préversion peut ne pas l'être. Guide du joueur : [INSTALLATION.md](docs/user/INSTALLATION.md). Détails : [RELEASE.md](docs/deployment/RELEASE.md).
 
-> Le dépôt est privé jusqu'à la v1.0.0, puis public : ses releases seront alors le canal de téléchargement (question Q8 de l'ADR).
+Les releases de ce dépôt public sont le seul canal de téléchargement.
+
+## Code signing policy
+
+Chaque version est construite par GitHub Actions à partir de ce dépôt, jamais sur un PC. La signature Authenticode viendra de [SignPath Foundation](https://signpath.org), gratuite pour les projets open source : la candidature est en préparation, et la v1.0.0 attend cette signature. Fichiers signés, rôles et confidentialité : [docs/security/CODE_SIGNING.md](docs/security/CODE_SIGNING.md).
 
 ## Configuration
 
@@ -159,4 +163,6 @@ Pas en V1.
 
 ## Licence
 
-Tous droits réservés, Wildya Network. Voir [LICENSE](LICENSE). La licence définitive est une question ouverte (Q5 de l'ADR).
+Copyright © 2026 Wildya Network. Logiciel libre sous [licence publique générale GNU, version 3](LICENSE) (GPL-3.0-only) : tu peux l'utiliser, l'étudier, le modifier et le redistribuer, à condition qu'une version redistribuée reste sous la même licence, avec son code source.
+
+Termes additionnels de l'article 7 de la licence : elle ne donne aucun droit d'utiliser les noms « Wildya » et « Wildya Network » ni leurs logos (7 e), et une version modifiée doit porter un autre nom, pour ne pas passer pour l'originale (7 c).

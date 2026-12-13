@@ -59,7 +59,7 @@
     "category": "Utility",
     "shortDescription": "Garde ton butterfly sous la limite de 20 CPS de Wildya.",
     "publisher": "Wildya Network",
-    "copyright": "© 2026 Wildya Network. Tous droits réservés.",
+    "copyright": "© 2026 Wildya Network. Licence GPL-3.0.",
     "homepage": "https://www.wildya.fr",
     "windows": {
       "webviewInstallMode": {

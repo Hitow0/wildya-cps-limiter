@@ -10,7 +10,7 @@ exclude = ["prototype/input-probe"]
 version = "1.0.0-rc.1"
 edition = "2024"
 rust-version = "1.100"
-license = "LicenseRef-Proprietary"
+license = "GPL-3.0-only"
 publish = false
 repository = "https://github.com/Hitow0/wildya-cps-limiter"
 

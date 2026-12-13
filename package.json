@@ -1,6 +1,7 @@
 {
   "name": "wildya-cps-limiter",
   "private": true,
+  "license": "GPL-3.0-only",
   "description": "Limiteur de CPS pour Wildya Network (Windows, Tauri 2). Les commandes délèguent à apps/desktop.",
   "workspaces": [
     "apps/desktop"

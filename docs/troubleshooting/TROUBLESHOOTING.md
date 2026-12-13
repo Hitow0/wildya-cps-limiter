@@ -45,7 +45,7 @@ Ce cas ne doit jamais se produire : les relâchements ne sont jamais bloqués (v
 | Message ou signe | Cause | Solution |
 | --- | --- | --- |
 | Rien ne se passe | Vérification coupée, ou pas encore faite | Paramètres, Général, « Rechercher les mises à jour », ou « Vérifier les mises à jour » dans À propos. La vérification automatique passe 30 s après le lancement, puis toutes les 6 h. |
-| « Vérification impossible : … » | Pas de connexion, GitHub injoignable, ou préversion : tant que le dépôt est privé, le fichier des versions n'est pas lisible (vu en test) | Réessaie plus tard ; la vérification automatique réessaie seule. Pour une préversion, c'est normal jusqu'à la v1.0.0 publique. |
+| « Vérification impossible : … » | Pas de connexion, GitHub injoignable, ou aucune version stable encore publiée (vu en test avec la rc.1) | Réessaie plus tard ; la vérification automatique réessaie seule. Pour une préversion, c'est normal jusqu'à la sortie de la v1.0.0. |
 | « Téléchargement refusé : … » (vu en test) | Le fichier téléchargé ne correspond pas à la signature attendue | Ne l'installe pas à la main : réessaie plus tard, et signale-le s'il persiste. C'est la protection contre un fichier modifié. |
 | « Version … disponible » au lieu de « Mise à jour … prête » | Copie portable : elle n'est pas remplacée en place | « Notes de version » ouvre la page de la version : télécharge l'archive et remplace l'ancien fichier. |
 | « Installation impossible : … » | L'installeur n'a pas pu démarrer | Quitte le limiteur : la mise à jour prête s'installe à la fermeture. Sinon, installe la nouvelle version depuis sa page. |
