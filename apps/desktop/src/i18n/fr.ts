@@ -485,7 +485,7 @@ export const fr = {
       publisherValue: 'Wildya Network',
       signature: 'Signature',
       signed: (signer: string | null) => `Authenticode · ${signer ?? 'signataire illisible'}`,
-      unsigned: 'Non signé · préversion ou build de développement',
+      unsigned: 'Non signé',
       invalid: 'Signature invalide : télécharge le limiteur depuis le site officiel',
       checking: 'Vérification…',
       website: 'Site officiel',

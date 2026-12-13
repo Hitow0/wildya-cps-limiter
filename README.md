@@ -4,7 +4,7 @@
 
 <p align="center">Garde tes clics sous la limite du serveur Wildya Network.<br>Aucun clic retardé, rejoué ni ajouté.</p>
 
-> **Statut : version candidate.** L'application est terminée et testée en jeu (1.8.9, Windows 11). La v1.0.0-rc.1, une préversion non signée, est publiée ; la v1.0.0 sortira signée ([ROADMAP](ROADMAP.md)).
+> **Statut : version candidate.** L'application est terminée et testée en jeu (1.8.9, Windows 11). La v1.0.0-rc.1, une préversion, est publiée ; la v1.0.0 suivra les derniers tests en jeu ([ROADMAP](ROADMAP.md)).
 
 ![Tableau de bord pendant une limitation](docs/images/dashboard.png)
 
@@ -52,13 +52,13 @@ Deux formats, pour Windows 10 et 11 x64 :
 - un installeur par utilisateur, sans droits administrateur, mis à jour automatiquement ;
 - une archive portable, à remplacer à la main pour changer de version.
 
-Chaque version est accompagnée d'un fichier `SHA256SUMS.txt` pour vérifier le téléchargement. Une version stable est toujours signée (Authenticode) ; une préversion peut ne pas l'être. Guide du joueur : [INSTALLATION.md](docs/user/INSTALLATION.md). Détails : [RELEASE.md](docs/deployment/RELEASE.md).
+Chaque version est accompagnée d'un fichier `SHA256SUMS.txt` pour vérifier le téléchargement. Les versions n'ont pas de signature Authenticode : Windows SmartScreen peut avertir au premier lancement ([Signature](#signature)). Guide du joueur : [INSTALLATION.md](docs/user/INSTALLATION.md). Détails : [RELEASE.md](docs/deployment/RELEASE.md).
 
 Les releases de ce dépôt public sont le seul canal de téléchargement.
 
-## Code signing policy
+## Signature
 
-Chaque version est construite par GitHub Actions à partir de ce dépôt, jamais sur un PC. La signature Authenticode viendra de [SignPath Foundation](https://signpath.org), gratuite pour les projets open source : la candidature a été envoyée le 13 décembre 2026, réponse en attente, et la v1.0.0 ne sortira pas sans cette signature. Fichiers signés, rôles et confidentialité : [docs/security/CODE_SIGNING.md](docs/security/CODE_SIGNING.md).
+Chaque version est construite par GitHub Actions à partir de ce dépôt, jamais sur un PC. Elle n'a pas de signature Authenticode : un certificat se paie chaque année, et SignPath Foundation, qui signe gratuitement des projets open source, a jugé celui-ci trop récent le 13 décembre 2026. Au premier lancement, Windows SmartScreen peut donc afficher « Windows a protégé votre ordinateur ». Ce qui protège le joueur : la somme SHA-256 de chaque fichier, dans `SHA256SUMS.txt`, à vérifier avant de lancer ([INSTALLATION.md](docs/user/INSTALLATION.md)), et la signature des mises à jour, que le limiteur vérifie avec sa clé publique avant d'installer.
 
 ## Configuration
 
@@ -126,7 +126,7 @@ Le jeu traite les clics 20 fois par seconde (un tick toutes les 50 ms). Deux cli
 Si ta souris est réglée à 0 ms de debounce, un seul appui peut parfois compter double (rebond du switch). Le réglage ignore un appui trop proche du précédent. Trop haut, il coupe aussi des appuis butterfly : commence bas.
 
 **Mon antivirus se plaint.**
-Un hook souris global peut ressembler à un logiciel espion pour certaines heuristiques. Vérifie la somme SHA-256 et, pour une version stable, la signature avant de lancer : [INSTALLATION.md](docs/user/INSTALLATION.md). Voir aussi [SECURITY.md](docs/security/SECURITY.md).
+Un hook souris global peut ressembler à un logiciel espion pour certaines heuristiques. Vérifie la somme SHA-256 avant de lancer : [INSTALLATION.md](docs/user/INSTALLATION.md). Voir aussi [SECURITY.md](docs/security/SECURITY.md).
 
 **Mes réglages changent au lancement.**
 Le mode, la limite et le périmètre reprennent à chaque lancement les valeurs par défaut de Paramètres, Comportement. Règle-les là pour garder ta limite d'une partie à l'autre.

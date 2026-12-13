@@ -36,7 +36,7 @@ Pour un seul fichier, `Get-FileHash .\Wildya.CPS.Limiter_x.y.z_x64-setup.exe` af
 2. Si WebView2 manque (rare sous Windows 10, toujours présent sous Windows 11), l'installeur le télécharge.
 3. À la fin, l'installeur propose de lancer le limiteur. Quand tu fermes sa fenêtre, il continue de filtrer depuis la zone de notification, près de l'horloge ; « Quitter », dans le menu de son icône, l'arrête.
 
-Une préversion non signée déclenche l'écran bleu de Windows SmartScreen, « Windows a protégé votre ordinateur ». Ne passe outre (« Informations complémentaires », puis « Exécuter quand même ») que si la vérification ci-dessus affiche `OK`.
+Le limiteur n'a pas de signature Authenticode : il déclenche l'écran bleu de Windows SmartScreen, « Windows a protégé votre ordinateur ». Ne passe outre (« Informations complémentaires », puis « Exécuter quand même ») que si la vérification ci-dessus affiche `OK`.
 
 ## Version portable
 

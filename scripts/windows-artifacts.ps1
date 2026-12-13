@@ -1,8 +1,7 @@
 ﻿# Rassemble les fichiers publiés d'un build Windows (WCL-038) : l'installeur NSIS et l'archive
 # portable, sous les noms qu'ils auront dans la release. GitHub remplace les espaces des noms de
 # fichiers par des points : les noms le font d'avance, pour que SHA256SUMS.txt (WCL-041) donne les
-# noms publiés. À lancer après le build en deux temps du workflow Build Windows (`tauri build
-# --no-bundle`, puis `tauri bundle`), ou après `npm run tauri build`.
+# noms publiés. À lancer après `npm run tauri build`.
 #
 #   ./scripts/windows-artifacts.ps1 [-Out artifacts]
 
@@ -24,7 +23,7 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 Get-ChildItem $Out -File | Remove-Item
 
 Copy-Item $setup (Join-Path $Out "${published}_${version}_x64-setup.exe")
-# Signature minisign de la mise à jour, écrite par le build quand la release la demande.
+# Signature minisign de la mise à jour, écrite par `tauri build` quand la release la demande.
 if (Test-Path "$setup.sig") {
     Copy-Item "$setup.sig" (Join-Path $Out "${published}_${version}_x64-setup.exe.sig")
 }

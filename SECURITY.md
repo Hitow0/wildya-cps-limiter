@@ -16,10 +16,9 @@ Après la v1.0.0, seule la dernière version mineure reçoit des correctifs.
 
 ## Vérifier un binaire
 
-Chaque release fournira un installeur et une archive signés (Authenticode, éditeur Wildya Network) et un fichier `SHA256SUMS.txt`. Avant de lancer un binaire, vérifie sa signature et sa somme :
+Chaque release fournit un installeur, une archive portable et un fichier `SHA256SUMS.txt`. Les fichiers n'ont pas de signature Authenticode ([pourquoi](README.md#signature)). Avant de lancer un binaire, compare sa somme à celle de `SHA256SUMS.txt` :
 
 ```powershell
-Get-AuthenticodeSignature .\Wildya.CPS.Limiter_x64-setup.exe
 Get-FileHash .\Wildya.CPS.Limiter_x64-setup.exe -Algorithm SHA256
 ```
 

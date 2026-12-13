@@ -8,7 +8,8 @@ Toutes les évolutions notables sont consignées ici. Format : [Keep a Changelog
 
 - Le limiteur devient un logiciel libre sous GPL-3.0, dans un dépôt public : chacun peut lire ce qu'il fait. Les noms et logos Wildya restent réservés.
 - À propos affiche la licence GPL-3.0.
-- Signature Authenticode par SignPath Foundation, gratuite pour un projet open source : l'éditeur affiché par Windows sera « SignPath Foundation ». Le build signe l'exécutable, puis l'installeur qui le contient, chaque fois après approbation du mainteneur ; la signature de mise à jour porte sur l'installeur final.
+- Pas de signature Authenticode, v1.0.0 comprise : SignPath Foundation, qui signe gratuitement des projets open source, a jugé le limiteur trop récent. Windows SmartScreen avertit au premier lancement ; la somme SHA-256 et la signature des mises à jour protègent le téléchargement.
+- À propos affiche « Non signé », sans parler de préversion.
 
 ## [1.0.0-rc.1] - 2026-12-13
 

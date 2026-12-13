@@ -52,7 +52,7 @@ Ce cas ne doit jamais se produire : les relâchements ne sont jamais bloqués (v
 
 ## L'antivirus ou SmartScreen bloque l'application
 
-Vérifie d'abord que le fichier est authentique : somme SHA-256 identique à celle de `SHA256SUMS.txt` et, pour une version stable, signature au nom de Wildya Network ([INSTALLATION.md](../user/INSTALLATION.md)). Une préversion non signée déclenche SmartScreen : ne passe outre qu'après cette vérification. Si tout correspond, c'est un faux positif dû au hook souris : signale-le à l'éditeur de l'antivirus et à l'équipe.
+Vérifie d'abord que le fichier est authentique : somme SHA-256 identique à celle de `SHA256SUMS.txt` ([INSTALLATION.md](../user/INSTALLATION.md)). Le limiteur n'a pas de signature Authenticode et déclenche SmartScreen : ne passe outre qu'après cette vérification. Si tout correspond, c'est un faux positif dû au hook souris : signale-le à l'éditeur de l'antivirus et à l'équipe.
 
 ## L'application consomme trop
 
