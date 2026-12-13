@@ -55,7 +55,7 @@ Connexion moteur et interface, cycle de vie, tests d'intégration, performance, 
 
 ## Phase 5 · Release
 
-**Statut : en cours depuis le 13 décembre 2026.** Fait : build Windows et installeur (#75), sommes SHA-256 et guide du joueur (#76), signature Authenticode câblée (#77), mises à jour automatiques signées et workflow de release (#78), documentation de déploiement (WCL-042), clé de mise à jour créée et vérifiée. v1.0.0-rc.1 publiée le 13 décembre 2026 (#80 à #82). Le même jour : code sous GPL-3.0 et dépôt public (Q5, Q8 avancée), signature confiée à SignPath Foundation (Q7). Reste : la candidature SignPath et la signature dans la release, les tests en jeu de la rc (WCL-043), puis la v1.0.0, signée.
+**Statut : en cours depuis le 13 décembre 2026.** Fait : build Windows et installeur (#75), sommes SHA-256 et guide du joueur (#76), signature Authenticode câblée (#77), mises à jour automatiques signées et workflow de release (#78), documentation de déploiement (WCL-042), clé de mise à jour créée et vérifiée. v1.0.0-rc.1 publiée le 13 décembre 2026 (#80 à #82). Le même jour : code sous GPL-3.0 et dépôt public (Q5, Q8 avancée), signature confiée à SignPath Foundation (Q7). Candidature SignPath envoyée le même jour. Reste : la réponse de SignPath et la signature dans la release, les tests en jeu de la rc (WCL-043), puis la v1.0.0, signée.
 
 CI de build Windows, signature Authenticode, publication des releases, sommes SHA-256, documentation de déploiement, release candidate. Tickets WCL-037 à WCL-043.
 

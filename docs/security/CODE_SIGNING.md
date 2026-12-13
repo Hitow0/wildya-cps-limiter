@@ -6,7 +6,7 @@ Wildya CPS Limiter is a free, open source Windows application (GPL-3.0-only) tha
 
 ## Status
 
-An application to [SignPath Foundation](https://signpath.org) for free code signing is being prepared (December 2026). Until it is accepted, releases are not Authenticode-signed and Windows SmartScreen warns on first launch; pre-releases may ship unsigned, version 1.0.0 will not.
+An application to [SignPath Foundation](https://signpath.org) for free code signing was sent on 13 December 2026 and is awaiting an answer. Until it is accepted, releases are not Authenticode-signed and Windows SmartScreen warns on first launch; pre-releases may ship unsigned, version 1.0.0 will not.
 
 Once accepted, this page and every release page will carry: *Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).*
 

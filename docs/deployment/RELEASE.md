@@ -185,6 +185,8 @@ Fonctionnement, câblé dans [`build.yml`](../../.github/workflows/build.yml) :
 
 Conditions de SignPath Foundation remplies le 13 décembre 2026 : licence GPL-3.0-only pour tout le projet, dépôt public, build automatisé depuis le dépôt, version déjà publiée (v1.0.0-rc.1), fonctions décrites sur la page de téléchargement, page « Code signing policy ». SignPath juge aussi la réputation du projet, sans critère chiffré, et décide seul ; aucun délai n'est annoncé.
 
+**Envoyée le 13 décembre 2026**, en attente de la réponse de SignPath, par e-mail. Les étapes ci-dessous restent la marche à suivre pour une nouvelle candidature.
+
 Le mainteneur, lui-même :
 
 1. Active la double authentification sur son compte GitHub : SignPath l'exige de toute l'équipe, sur GitHub et sur SignPath.

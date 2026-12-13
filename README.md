@@ -58,7 +58,7 @@ Les releases de ce dépôt public sont le seul canal de téléchargement.
 
 ## Code signing policy
 
-Chaque version est construite par GitHub Actions à partir de ce dépôt, jamais sur un PC. La signature Authenticode viendra de [SignPath Foundation](https://signpath.org), gratuite pour les projets open source : la candidature est en préparation, et la v1.0.0 attend cette signature. Fichiers signés, rôles et confidentialité : [docs/security/CODE_SIGNING.md](docs/security/CODE_SIGNING.md).
+Chaque version est construite par GitHub Actions à partir de ce dépôt, jamais sur un PC. La signature Authenticode viendra de [SignPath Foundation](https://signpath.org), gratuite pour les projets open source : la candidature a été envoyée le 13 décembre 2026, réponse en attente, et la v1.0.0 ne sortira pas sans cette signature. Fichiers signés, rôles et confidentialité : [docs/security/CODE_SIGNING.md](docs/security/CODE_SIGNING.md).
 
 ## Configuration
 
