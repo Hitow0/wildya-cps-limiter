@@ -6,7 +6,7 @@ Toutes les évolutions notables sont consignées ici. Format : [Keep a Changelog
 
 ## [1.0.0-rc.1] - 2026-12-13
 
-Préversion de test, non signée : Windows SmartScreen avertit au lancement de l'installeur. Vérifie d'abord la somme SHA-256 avec `SHA256SUMS.txt` (guide `docs/user/INSTALLATION.md` du dépôt). Testée en jeu sur Lunar Client 1.8.9 et Windows 11 ; Windows 10 et les autres clients restent à tester.
+Préversion de test, non signée : Windows SmartScreen avertit au lancement de l'installeur. Vérifie d'abord la somme SHA-256 avec `SHA256SUMS.txt` (guide `docs/user/INSTALLATION.md` du dépôt). Testée en jeu sur Lunar Client 1.8.9 et Windows 11 ; Windows 10 et les autres clients restent à tester. Tant que le dépôt est privé, « Vérifier les mises à jour » répond « Vérification impossible » : la mise à jour automatique sert à partir de la v1.0.0 publique.
 
 ### Ajouté
 
