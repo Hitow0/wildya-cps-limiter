@@ -1,6 +1,6 @@
 # Intégration continue et releases
 
-> **État.** Contrôles des pull requests, audit des dépendances, build Windows, sommes, workflow de release et mise à jour automatique en place. La signature Authenticode est câblée, inactive tant que le signataire n'est pas choisi ([Signature](#signature)). La clé de mise à jour reste à créer ([Clé de mise à jour](#clé-de-mise-à-jour)).
+> **État.** Contrôles des pull requests, audit des dépendances, build Windows, sommes, workflow de release et mise à jour automatique en place. La signature Authenticode est câblée, inactive tant que le signataire n'est pas choisi ([Signature](#signature)). La clé de mise à jour existe depuis le 13 décembre 2026 ([Clé de mise à jour](#clé-de-mise-à-jour)).
 
 ## Pipeline CI/CD
 
@@ -120,6 +120,8 @@ sequenceDiagram
 - Tant que le dépôt est privé, `latest.json` n'est pas lisible sans compte : la mise à jour automatique sert à partir de la v1.0.0 publique (décision Q8).
 
 ### Clé de mise à jour
+
+Clé actuelle : identifiant minisign `944D02CAA5D318E8`, créée le 13 décembre 2026. La changer rend impossible la mise à jour automatique des versions déjà installées : chaque joueur devrait réinstaller à la main.
 
 Créée une fois par le mainteneur, sur son PC, jamais par la CI ni dans le dépôt :
 

@@ -76,7 +76,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk0NEQwMkNBQTVEMzE4RTgKUldUb0dOT2x5Z0pObEpEK2lqNUhJSEEzak9UbzhxYU5ycGlIN2JPMTA4V0l3TmtTMTVLMHBTaGwK",
       "endpoints": [
         "https://github.com/Hitow0/wildya-cps-limiter/releases/latest/download/latest.json"
       ],
