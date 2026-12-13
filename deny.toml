@@ -17,15 +17,15 @@ allow = [
   "Apache-2.0 WITH LLVM-exception",
   "BSD-3-Clause",
   "ISC",
-  # Copyleft par fichier : utilisable dans une application fermée tant que ces fichiers ne sont pas
-  # modifiés. Vient de Tauri (cssparser, dom_query, dirs-sys), donc inévitable avec l'ADR-001.
+  # Copyleft par fichier, compatible avec la GPL-3.0 du dépôt. Vient de Tauri (cssparser, dom_query,
+  # dirs-sys), donc inévitable avec l'ADR-001.
   "MPL-2.0",
   "Unicode-3.0",
   "Zlib",
 ]
 
 [licenses.private]
-# Les crates du dépôt ne sont pas publiées : leur licence propriétaire n'est pas vérifiée.
+# Les crates du dépôt (GPL-3.0-only, voir LICENSE) ne sont pas publiées sur crates.io.
 ignore = true
 
 [bans]

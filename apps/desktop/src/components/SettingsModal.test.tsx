@@ -117,7 +117,7 @@ describe('Paramètres', () => {
     expect(
       within(dialog).getByText('Non signé · préversion ou build de développement'),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText('Tous droits réservés')).toBeInTheDocument();
+    expect(within(dialog).getByText('GPL-3.0 · logiciel libre')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Site officiel' }));
     expect(fake.calls).toEqual(['openWebsite']);
   });

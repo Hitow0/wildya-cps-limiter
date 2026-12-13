@@ -39,7 +39,7 @@ La recherche de secrets et l'audit des dépendances tournent aussi chaque semain
 | `secrets`, `rust-deps`, `npm-deps` | `security` | Ubuntu | Idem, et chaque semaine (WCL-036) |
 | `build-windows` | `build` | Windows | Pull request qui touche l'empaquetage, push sur `main`, à la demande, appelé par la release (WCL-038) |
 
-Le dépôt étant privé, les minutes GitHub Actions sont décomptées du quota du compte, et une minute Windows compte double. Les jobs Linux portent tout ce qui ne dépend pas de Windows. Le job `rust-windows` compile Tauri : 10 min au premier passage sans cache (mesuré le 12 décembre 2026), d'où le cache Cargo sur les deux jobs Rust et le cache npm sur les jobs qui installent l'interface.
+Le dépôt est public depuis le 13 décembre 2026 : les minutes GitHub Actions des runners standard sont gratuites. Tant qu'il était privé, une minute Windows comptait double ; les jobs Linux portent tout ce qui ne dépend pas de Windows. Le job `rust-windows` compile Tauri : 10 min au premier passage sans cache (mesuré le 12 décembre 2026), d'où le cache Cargo sur les deux jobs Rust et le cache npm sur les jobs qui installent l'interface.
 
 ### Build Windows
 
@@ -131,7 +131,7 @@ Exemple avec `1.0.0-rc.1`, dans PowerShell, à la racine du dépôt. Une préver
 - Une copie portable n'est pas remplacée : le bandeau renvoie vers la page de la version.
 - Le plugin laisse l'installeur téléchargé dans `%TEMP%` ; l'application le retire au lancement suivant, juste avant la première vérification.
 - Vérifiée de bout en bout sur des builds locaux, avec installeur modifié, version annoncée fausse et copie portable : [TESTING.md](../development/TESTING.md#mise-à-jour-signée-wcl-040).
-- Tant que le dépôt est privé, `latest.json` n'est pas lisible sans compte : la mise à jour automatique sert à partir de la v1.0.0 publique (décision Q8).
+- Tant qu'aucune version stable n'est publiée, l'adresse `latest` ne mène à aucune release : la vérification répond « Vérification impossible ». La mise à jour automatique sert à partir de la v1.0.0.
 
 ### Clé de mise à jour
 
@@ -166,7 +166,7 @@ Aucun de ces secrets n'apparaît dans le dépôt, dans un journal ou dans un art
 
 ## Distribution aux joueurs
 
-Décision du 13 décembre 2026 (Q8) : **ce dépôt devient public à la v1.0.0**. Les joueurs téléchargent depuis ses GitHub Releases, et la mise à jour automatique lit `latest.json` sur la dernière release stable. D'ici là, les releases sont privées : une préversion ne sert qu'aux tests.
+Décision du 13 décembre 2026 (Q8, avancée le même jour) : **ce dépôt est public depuis la v1.0.0-rc.1**, sous GPL-3.0 (Q5). Les joueurs téléchargent depuis ses GitHub Releases, et la mise à jour automatique lit `latest.json` sur la dernière release stable. Une préversion sert aux tests.
 
 ## Signature
 
