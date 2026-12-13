@@ -154,6 +154,29 @@ Les deux builds de test n'ont changé que la version de `tauri.conf.json` : la b
 
 Restent à faire : la lecture de `latest.json` sur GitHub (possible quand le dépôt sera public, à la v1.0.0), Windows 10 22H2, et l'installation à la fermeture de la fenêtre quand la réduction dans la zone de notification est coupée.
 
+## Version candidate 1.0.0-rc.1 (WCL-043)
+
+Bilan du 13 décembre 2026 : critères d'acceptation V1 du [PRD](../product/PRD.md#critères-dacceptation-v1), puis vérifications d'avant release. Chaque ligne renvoie à sa mesure ; une case sans mesure reste ouverte.
+
+| Critère du PRD | Preuve | État |
+| --- | --- | --- |
+| Aucun appui transmis au-delà de la limite sur une seconde glissante | Propriété vérifiée par proptest sur le moteur (#57) ; banc du prototype ; en jeu, pic transmis 5 à la limite 5 (T1) et 10 à la limite 10 (T6) | Atteint |
+| Aucun bouton resté enfoncé (combat, objet, inventaire, changement de mode en combat) | Propriété « tout relâchement est transmis » (#57) ; T6 en combat, gauche et droit, 808 appuis, tous les relâchements transmis | Partiel : inventaire et changement de mode en combat non rejoués en jeu |
+| Temps dans le hook sous 1 ms au 99e centile | T1 et T7 : p99 2 µs, max 35 µs, aucun au-delà de 1 ms | Atteint |
+| Processeur sous 1 % et mémoire sous 40 Mo, fenêtre fermée | WCL-034 : 0,27 % d'un cœur ; T7 : 0,50 %, 5,2 Mo de mémoire de travail | Atteint |
+| Blocage confirmé sur 1.8.9 et sur une version récente (T1, T2) | 1.8.9 : T1 réussi (Lunar). Version récente : T2 échoué sur 26.2 (R2) ; décision Q3 du 12 décembre 2026 : la V1 vise 1.8.9 et 1.7.10, les versions récentes sont signalées, jamais filtrées | Atteint pour 1.8.9 ; critère « version récente » remplacé par la décision Q3 |
+| La souris retrouve un fonctionnement normal après arrêt | Tests du cycle de vie (#68) : arrêt, reprise, crash simulé ; désinstallation vérifiée par l'installeur | Partiel : pas de mesure en jeu après « Quitter » |
+| Binaires signés, sommes SHA-256 publiées, documentation à jour | Sommes : `SHA256SUMS.txt` publié avec la rc ; quatre fichiers revérifiés après téléchargement. Signature Authenticode : absente, décision Q7 (une préversion peut sortir non signée, une version stable non). Documentation : WCL-041 et WCL-042 | Partiel : signature à la v1.0.0 |
+
+| Avant chaque release | Résultat |
+| --- | --- |
+| CI verte sur la branche `release/*` | Verte sur le commit tagué `3793fd8` (PR #80 vers `main`, non fusionnée : une préversion part de sa branche). Deux corrections avant : le test du bandeau des clics injectés, instable sous charge, et le banc du prototype, bloqué par le `clippy.toml` racine |
+| T1, T3, T6 et T7 rejoués sur le build signé | À faire en jeu sur la rc installée (build non signé) |
+| Installation, mise à jour et désinstallation sur une machine propre | Installeur téléchargé, installé en silencieux sur le PC de développement : registre en 1.0.0-rc.1, éditeur Wildya Network, raccourci du menu Démarrer, À propos `1.0.0-rc.1+3793fd8`, moteur en veille. Désinstallé : dossier, registre et raccourci retirés, réglages gardés. Archive portable : même version, même build. La mise à jour est vérifiée sur des builds locaux ([WCL-040](#mise-à-jour-signée-wcl-040)) ; depuis la rc, elle attend une version suivante et le dépôt public. Reste : une machine propre |
+| Signature et sommes SHA-256 vérifiées sur les fichiers téléchargés | Sommes : `OK` pour les quatre fichiers, par `checksums.mjs` et par la commande PowerShell du guide. Signature de mise à jour valide, clé `944D02CAA5D318E8`, version signée 1.0.0-rc.1. `latest.json` : version, deux plateformes, adresse de l'installeur de ce tag, signature identique au `.sig`. Authenticode : `NotSigned`, attendu pour une préversion (Q7) |
+
+La rc est un brouillon de release, publié par le mainteneur. Restent pour WCL-043 : T1, T3, T6 et T7 rejoués en jeu sur la rc installée, l'inventaire et le changement de mode en combat, la souris en jeu après « Quitter », et une machine propre. La signature Authenticode viendra à la v1.0.0.
+
 ## Compatibilité
 
 Matrice complète dans l'ADR : 1.8.9 vanilla et clients tiers, 1.7.10, Minecraft en administrateur, sur Windows 10 22H2 et Windows 11. Les versions 1.13 et plus sont hors V1. Une case ne passe à « compatible » qu'après T1 ou T2 sur cette combinaison.
