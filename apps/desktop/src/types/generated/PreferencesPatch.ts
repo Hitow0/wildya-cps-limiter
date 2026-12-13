@@ -5,4 +5,4 @@ import type { Scope } from "./Scope";
 /**
  * Modification partielle des préférences : seuls les champs présents changent.
  */
-export type PreferencesPatch = { autostart?: boolean, closeToTray?: boolean, startMinimized?: boolean, filterOnLaunch?: boolean, defaultMode?: Mode, defaultLimit?: number, defaultScope?: Scope, };
+export type PreferencesPatch = { autostart?: boolean, closeToTray?: boolean, startMinimized?: boolean, filterOnLaunch?: boolean, defaultMode?: Mode, defaultLimit?: number, defaultScope?: Scope, checkUpdates?: boolean, };

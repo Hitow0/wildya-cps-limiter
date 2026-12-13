@@ -23,6 +23,9 @@ fn main() {
         "set_preferences",
         "get_about",
         "open_website",
+        "check_update",
+        "install_update",
+        "open_release_notes",
     ];
     let attributes = tauri_build::Attributes::new()
         .app_manifest(tauri_build::AppManifest::new().commands(commands));

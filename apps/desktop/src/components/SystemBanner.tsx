@@ -14,7 +14,7 @@ const INJECTED_WINDOW_MS = 10_000;
 
 /**
  * Un seul bandeau à la fois, le plus grave gagne : filtrage arrêté, jeu hors d'atteinte (UIPI),
- * écoute rétablie, clics injectés.
+ * écoute rétablie, clics injectés, mise à jour.
  */
 export function SystemBanner({ onNavigate }: { onNavigate: (screen: Screen) => void }) {
   const t = useT().banners;
@@ -24,6 +24,7 @@ export function SystemBanner({ onNavigate }: { onNavigate: (screen: Screen) => v
   const now = useHostNow(1000);
   const [restoresSeen, setRestoresSeen] = useState(0);
   const [injectedHidden, setInjectedHidden] = useState(false);
+  const [updateHidden, setUpdateHidden] = useState<string | null>(null);
   const [why, setWhy] = useState(false);
   if (!status) {
     return null;
@@ -121,6 +122,36 @@ export function SystemBanner({ onNavigate }: { onNavigate: (screen: Screen) => v
             },
           },
         ]}
+      />
+    );
+  }
+  const update = status.update;
+  // Masquée pour cette version seulement : une version plus récente revient.
+  if (update && updateHidden !== update.version) {
+    const s = t.update;
+    const hide = {
+      label: s.hide,
+      run: () => {
+        setUpdateHidden(update.version);
+      },
+    };
+    const notes = { label: s.notes, run: () => void actions.openReleaseNotes(true) };
+    return (
+      <Banner
+        tone="info"
+        glyph="↑"
+        title={update.installable ? s.readyTitle(update.version) : s.portableTitle(update.version)}
+        code={s.code}
+        text={update.installable ? s.ready : s.portable}
+        actions={
+          update.installable
+            ? [
+                { label: s.restart, primary: true, run: () => void actions.installUpdate() },
+                notes,
+                hide,
+              ]
+            : [{ ...notes, primary: true }, hide]
+        }
       />
     );
   }

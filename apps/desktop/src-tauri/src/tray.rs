@@ -333,7 +333,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                         eprintln!("mode refusé : {}", err.message);
                     }
                 }
-                QUIT => app.exit(0),
+                QUIT => {
+                    // Une mise à jour prête s'installe maintenant, jamais pendant une partie.
+                    crate::update::install_on_quit(app);
+                    app.exit(0);
+                }
                 _ => {}
             }
             if let Some(items) = app.try_state::<Items>() {
@@ -431,6 +435,7 @@ mod tests {
             injected_clicks_seen: false,
             game_out_of_reach: false,
             hook_restores: 0,
+            update: None,
         }
     }
 

@@ -13,6 +13,7 @@ import type {
   SessionTotals,
   Status,
   TrialPress,
+  UpdateInfo,
 } from '../types/contract';
 
 export { DEFAULT_CONFIG };
@@ -25,6 +26,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   defaultMode: 'smart',
   defaultLimit: 18,
   defaultScope: 'minecraft',
+  checkUpdates: true,
 };
 
 export const NO_TOTALS: SessionTotals = {
@@ -48,6 +50,7 @@ export function status(engine: Status['engine'], extra: Partial<Status> = {}): S
     injectedClicksSeen: false,
     gameOutOfReach: false,
     hookRestores: 0,
+    update: null,
     ...extra,
   };
 }
@@ -130,6 +133,24 @@ export class FakeHost implements HostApi {
 
   openWebsite = (): Promise<undefined> => {
     this.calls.push('openWebsite');
+    return Promise.resolve(undefined);
+  };
+
+  /** Réponse de « Vérifier les mises à jour ». */
+  updateFound: UpdateInfo | null = null;
+
+  checkUpdate = (): Promise<UpdateInfo | null> => {
+    this.calls.push('checkUpdate');
+    return Promise.resolve(this.updateFound);
+  };
+
+  installUpdate = (): Promise<undefined> => {
+    this.calls.push('installUpdate');
+    return Promise.resolve(undefined);
+  };
+
+  openReleaseNotes = (next: boolean): Promise<undefined> => {
+    this.calls.push(`openReleaseNotes ${String(next)}`);
     return Promise.resolve(undefined);
   };
 

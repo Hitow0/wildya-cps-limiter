@@ -8,14 +8,14 @@ use tauri::{AppHandle, State};
 
 use crate::contract::{
     About, AppState, Config, ConfigError, ConfigPatch, HostMessage, Preferences, PreferencesPatch,
-    Reason, SessionTotals, Status, TrialPress,
+    Reason, SessionTotals, Status, TrialPress, UpdateInfo,
 };
 use crate::elevation::{self, RelaunchError};
 use crate::host::Host;
 
 /// Liste des commandes, partagée avec `build.rs` par copie : le test ci-dessous vérifie l'accord.
 #[cfg(test)]
-const NAMES: [&str; 10] = [
+const NAMES: [&str; 13] = [
     "get_state",
     "set_config",
     "set_enabled",
@@ -26,6 +26,9 @@ const NAMES: [&str; 10] = [
     "set_preferences",
     "get_about",
     "open_website",
+    "check_update",
+    "install_update",
+    "open_release_notes",
 ];
 
 /// Réglages, statut et totaux, pour l'ouverture de la fenêtre.
@@ -98,6 +101,33 @@ pub fn relaunch_elevated(app: AppHandle, host: State<'_, Host>) -> Result<(), St
     elevation::spawn_elevated().map_err(|e| e.to_string())?;
     app.exit(0);
     Ok(())
+}
+
+/// Cherche une version plus récente et, pour une installation, la télécharge. `None` : à jour.
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    crate::update::check(&app).await
+}
+
+/// « Redémarrer maintenant » : installe la mise à jour prête ; le limiteur se relance.
+#[tauri::command]
+pub fn install_update(app: AppHandle) -> Result<(), String> {
+    crate::update::install_now(&app)
+}
+
+/// Ouvre la page de la version installée, ou de la version trouvée si `next`.
+#[tauri::command]
+pub fn open_release_notes(host: State<'_, Host>, next: bool) -> Result<(), String> {
+    let version = if next {
+        host.state()
+            .status
+            .update
+            .map(|u| u.version)
+            .ok_or_else(|| "Aucune nouvelle version trouvée.".to_owned())?
+    } else {
+        env!("CARGO_PKG_VERSION").to_owned()
+    };
+    crate::about::open_release(&version)
 }
 
 #[cfg(test)]

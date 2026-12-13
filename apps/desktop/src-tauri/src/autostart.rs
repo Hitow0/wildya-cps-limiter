@@ -39,6 +39,11 @@ pub fn set(enabled: bool) -> Result<(), String> {
     }
 }
 
+/// Lit une valeur texte sous `HKCU` (entrée de désinstallation, pour la mise à jour).
+pub(crate) fn user_value(path: &str, name: &str) -> Option<String> {
+    imp::read(path, name)
+}
+
 /// Au lancement : une valeur qui vise un autre exécutable (application déplacée ou mise à jour
 /// ailleurs) est réécrite pour l'exécutable courant.
 pub fn refresh() {

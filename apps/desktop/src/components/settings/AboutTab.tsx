@@ -1,16 +1,22 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { useHostStore } from '../../state/HostContext';
+import { useActions } from '../../state/useActions';
 import type { About } from '../../types/contract';
 import { Logo } from '../ui/Logo';
 import { BUTTON } from './Row';
 
-/** À propos : version, build et signature vérifiée par Windows, éditeur, site, licence. */
+/**
+ * À propos : version, build et signature vérifiée par Windows, éditeur, site, licence ; mises à
+ * jour et notes de version.
+ */
 export function AboutTab() {
   const t = useT();
   const s = t.settings.about;
   const store = useHostStore();
+  const actions = useActions();
   const [about, setAbout] = useState<About | null>(null);
+  const [checking, setChecking] = useState(false);
   useEffect(() => {
     let live = true;
     store
@@ -62,6 +68,26 @@ export function AboutTab() {
         </div>
       ))}
       <div className="flex gap-2.5 border-t border-line pt-4">
+        <button
+          type="button"
+          disabled={checking}
+          onClick={() => {
+            setChecking(true);
+            void actions.checkUpdate().finally(() => {
+              setChecking(false);
+            });
+          }}
+          className={`${BUTTON} disabled:cursor-wait disabled:opacity-60`}
+        >
+          {checking ? s.checkingUpdates : s.checkUpdates}
+        </button>
+        <button
+          type="button"
+          onClick={() => void actions.openReleaseNotes(false)}
+          className={BUTTON}
+        >
+          {s.releaseNotes}
+        </button>
         <button
           type="button"
           onClick={() => {

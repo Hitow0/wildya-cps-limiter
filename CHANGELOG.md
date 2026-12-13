@@ -6,6 +6,9 @@ Toutes les évolutions notables sont consignées ici. Format : [Keep a Changelog
 
 ### Ajouté
 
+- Mise à jour automatique signée (WCL-040) : vérification au lancement puis toutes les 6 h, désactivable ; téléchargement en arrière-plan, signature vérifiée avant installation ; installation à la fermeture du limiteur ou sur « Redémarrer maintenant », jamais pendant une partie. Boutons « Vérifier les mises à jour » et « Notes de version » dans À propos.
+- Workflow de release (WCL-040) : brouillon de release à partir d'un tag, avec installeur, archive portable, sommes SHA-256 et manifeste de mise à jour vérifié.
+
 - Dépôt initial : README, documentation produit, design et architecture, ADR-001 acceptée.
 - Règles Git, modèles d'issues et de pull request, CODEOWNERS.
 - CI initiale : vérification de la documentation (Markdown, liens) et recherche de secrets.

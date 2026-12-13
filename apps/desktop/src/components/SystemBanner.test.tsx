@@ -13,6 +13,50 @@ async function renderApp(setup?: (fake: FakeHost) => void) {
 }
 
 describe('Bandeaux système', () => {
+  it("propose la mise à jour prête et l'installe sur demande", async () => {
+    const fake = await renderApp((f) => {
+      f.status = status('active', { update: { version: '1.0.1', installable: true } });
+    });
+    const banner = screen.getByRole('status', { name: 'Mise à jour 1.0.1 prête' });
+    expect(within(banner).getByText(/jamais pendant une partie/)).toBeInTheDocument();
+    fireEvent.click(within(banner).getByRole('button', { name: 'Notes de version' }));
+    fireEvent.click(within(banner).getByRole('button', { name: 'Redémarrer maintenant' }));
+    await waitFor(() => {
+      expect(fake.calls).toEqual(['openReleaseNotes true', 'installUpdate']);
+    });
+    fireEvent.click(within(banner).getByRole('button', { name: 'Masquer' }));
+    expect(screen.queryByText('Mise à jour 1.0.1 prête')).not.toBeInTheDocument();
+    act(() => {
+      fake.emit({
+        kind: 'status',
+        data: status('active', { update: { version: '1.0.2', installable: true } }),
+      });
+    });
+    expect(screen.getByRole('status', { name: 'Mise à jour 1.0.2 prête' })).toBeInTheDocument();
+  });
+
+  it('renvoie une copie portable vers la page de la version', async () => {
+    await renderApp((f) => {
+      f.status = status('active', { update: { version: '1.0.1', installable: false } });
+    });
+    const banner = screen.getByRole('status', { name: 'Version 1.0.1 disponible' });
+    expect(
+      within(banner).queryByRole('button', { name: 'Redémarrer maintenant' }),
+    ).not.toBeInTheDocument();
+    expect(within(banner).getByRole('button', { name: 'Notes de version' })).toBeInTheDocument();
+  });
+
+  it("passe après un bandeau plus grave : l'écoute rétablie d'abord", async () => {
+    await renderApp((f) => {
+      f.status = status('degraded', {
+        hookRestores: 1,
+        update: { version: '1.0.1', installable: true },
+      });
+    });
+    expect(screen.getByRole('status', { name: 'Écoute souris rétablie' })).toBeInTheDocument();
+    expect(screen.queryByText('Mise à jour 1.0.1 prête')).not.toBeInTheDocument();
+  });
+
   it('montre le plus grave seulement : filtrage arrêté avant UIPI', async () => {
     const fake = await renderApp((f) => {
       f.status = status('error', { gameOutOfReach: true });

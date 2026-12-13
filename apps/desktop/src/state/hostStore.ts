@@ -12,6 +12,7 @@ import type {
   SessionTotals,
   Status,
   TrialPress,
+  UpdateInfo,
 } from '../types/contract';
 
 /** Ce que l'interface sait de l'hôte, remplacé en bloc à chaque message. */
@@ -42,6 +43,9 @@ export interface HostApi {
   setPreferences: (patch: PreferencesPatch) => Promise<Preferences>;
   getAbout: () => Promise<About>;
   openWebsite: () => Promise<undefined>;
+  checkUpdate: () => Promise<UpdateInfo | null>;
+  installUpdate: () => Promise<undefined>;
+  openReleaseNotes: (next: boolean) => Promise<undefined>;
   relaunchElevated: () => Promise<undefined>;
   subscribe: (onMessage: (message: HostMessage) => void) => Promise<void>;
 }
@@ -195,6 +199,18 @@ export class HostStore {
 
   openWebsite(): Promise<undefined> {
     return this.api.openWebsite();
+  }
+
+  checkUpdate(): Promise<UpdateInfo | null> {
+    return this.api.checkUpdate();
+  }
+
+  installUpdate(): Promise<undefined> {
+    return this.api.installUpdate();
+  }
+
+  openReleaseNotes(next: boolean): Promise<undefined> {
+    return this.api.openReleaseNotes(next);
   }
 
   /** Durée d'historique gardée ; l'excédent part au prochain instantané. */

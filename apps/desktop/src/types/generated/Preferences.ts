@@ -27,4 +27,9 @@ filterOnLaunch: boolean,
  * Mode, limite et périmètre appliqués à chaque lancement et rétablis par « Réglages par
  * défaut » ; le lissage, le debounce et les boutons gardent leur dernière valeur.
  */
-defaultMode: Mode, defaultLimit: number, defaultScope: Scope, };
+defaultMode: Mode, defaultLimit: number, defaultScope: Scope, 
+/**
+ * Vérification des mises à jour en arrière-plan, seul appel réseau (ADR D10). Le bouton
+ * « Vérifier les mises à jour » reste disponible quand elle est coupée.
+ */
+checkUpdates: boolean, };

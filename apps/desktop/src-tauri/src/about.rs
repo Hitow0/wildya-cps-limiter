@@ -8,8 +8,10 @@ use std::sync::OnceLock;
 
 use crate::contract::{About, SignatureState};
 
-/// Site officiel, seule adresse que l'application ouvre.
+/// Site officiel.
 pub const WEBSITE: &str = "https://www.wildya.fr";
+/// Pages des versions : avec le site, les seules adresses que l'application ouvre.
+pub const RELEASES: &str = "https://github.com/Hitow0/wildya-cps-limiter/releases/tag/v";
 
 /// Build : version, commit et plateforme (« 0.1.0+3f2a9c1 · Windows x64 »).
 fn build() -> String {
@@ -46,6 +48,19 @@ pub fn about() -> About {
             }
         })
         .clone()
+}
+
+/// Ouvre la page d'une version (notes, fichiers) dans le navigateur par défaut. La version vient
+/// de l'exécutable ou du manifeste vérifié ; seuls chiffres, lettres, points et tirets passent.
+pub fn open_release(version: &str) -> Result<(), String> {
+    if version.is_empty()
+        || !version
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+    {
+        return Err(format!("Version illisible : {version}"));
+    }
+    imp::open(&format!("{RELEASES}{version}"))
 }
 
 /// Ouvre le site officiel dans le navigateur par défaut.

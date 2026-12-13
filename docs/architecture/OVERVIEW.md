@@ -138,13 +138,16 @@ sequenceDiagram
 | `trial_press` | `press: TrialPress` (bouton, appui ou relâchement, instant de la fenêtre) | `Reason` de l'appui selon les réglages en vigueur, `null` pour un relâchement ; moteur à part, hors session |
 | `set_preferences` | `patch: PreferencesPatch` (champs présents seulement) | `Preferences` appliquées, ou rejet `ConfigError` (limite par défaut hors bornes, registre refusé) |
 | `get_about` | — | `About` : version, build (commit, plateforme), signature de l'exécutable vérifiée par Windows et son signataire |
-| `open_website` | — | Ouvre le site officiel dans le navigateur par défaut ; aucune autre adresse ne peut être ouverte |
+| `open_website` | — | Ouvre le site officiel dans le navigateur par défaut |
+| `check_update` | — | `UpdateInfo` (version, installable) si une version plus récente existe, `null` sinon, ou rejet avec un message. Pour une installation, la mise à jour est téléchargée et sa signature vérifiée avant la réponse |
+| `install_update` | — | Installe la mise à jour prête : le limiteur se ferme, l'installeur passe en mode passif et le relance avec sa fenêtre et les réglages en cours. Rejet si aucune n'est prête |
+| `open_release_notes` | `next: boolean` | Ouvre la page GitHub de la version installée, ou de la version trouvée. Avec le site officiel, les seules adresses que l'application ouvre |
 
 Le canal porte un seul type de message, `HostMessage`, étiqueté par `kind` :
 
 | `kind` | Contenu | Quand |
 | --- | --- | --- |
-| `status` | Moteur (arrêté, démarrage, actif, en veille, dégradé, erreur), Minecraft (absent, détecté, version non prise en charge) avec l'exécutable et la version lue dans le titre de la fenêtre, élévation, clics injectés vus, jeu hors d'atteinte (UIPI), réinstallations du hook depuis l'activation | À l'abonnement, puis à chaque changement |
+| `status` | Moteur (arrêté, démarrage, actif, en veille, dégradé, erreur), Minecraft (absent, détecté, version non prise en charge) avec l'exécutable et la version lue dans le titre de la fenêtre, élévation, clics injectés vus, jeu hors d'atteinte (UIPI), réinstallations du hook depuis l'activation, version plus récente trouvée | À l'abonnement, puis à chaque changement |
 | `config` | Réglages en vigueur | Après chaque changement accepté, d'où qu'il vienne : la zone de notification change aussi le mode |
 | `snapshot` | CPS détectés, transmis et bloqués sur 1 s, appuis arrivés depuis le précédent (numéro, instant, bouton, raison, écart, et le contexte de la décision : transmis sur la seconde, limite et debounce en vigueur, écart qui a causé un rebond ou un même tick), totaux et début de session, temps passé dans le hook (diagnostic, non affiché) | 30 fois par seconde au plus, seulement si un appui est arrivé ou si les CPS ont changé |
 
