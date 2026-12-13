@@ -99,11 +99,20 @@ jobs:
           node scripts/checksums.mjs write dist
           node scripts/checksums.mjs verify dist
 
+      # La page de la release commence par le seul fichier dont un joueur a besoin. Les notes de
+      # latest.json, affichées par l'application, n'ont pas cette ligne.
       - name: Brouillon de release
         env:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
         run: |
-          flags=(--draft --verify-tag --title "Wildya CPS Limiter $VERSION" --notes-file "$RUNNER_TEMP/notes.md")
+          setup=(dist/*-setup.exe)
+          name=$(basename "${setup[0]}")
+          {
+            echo "**Télécharge seulement [\`$name\`](https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$name)** et lance-le. Le reste est facultatif : l'archive \`portable.zip\` pour ne rien installer, \`SHA256SUMS.txt\` pour vérifier le téléchargement. \`latest.json\` et le fichier \`.sig\` servent à la mise à jour automatique : l'application les lit seule."
+            echo
+            cat "$RUNNER_TEMP/notes.md"
+          } > "$RUNNER_TEMP/body.md"
+          flags=(--draft --verify-tag --title "Wildya CPS Limiter $VERSION" --notes-file "$RUNNER_TEMP/body.md")
           [[ "$PRERELEASE" == true ]] && flags+=(--prerelease)
           gh release create "$GITHUB_REF_NAME" dist/* "${flags[@]}"
