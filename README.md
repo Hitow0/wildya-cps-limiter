@@ -50,9 +50,9 @@ Aucune version n'est encore disponible. La V1 sera livrée en deux formats, pour
 - un installeur par utilisateur, sans droits administrateur ;
 - une archive portable.
 
-Les deux seront signés (Authenticode, éditeur Wildya Network) et accompagnés d'un fichier `SHA256SUMS.txt`. Détails : [RELEASE.md](docs/deployment/RELEASE.md).
+Chaque version est accompagnée d'un fichier `SHA256SUMS.txt` pour vérifier le téléchargement. La version stable sera signée (Authenticode) ; une préversion peut ne pas l'être. Guide du joueur : [INSTALLATION.md](docs/user/INSTALLATION.md). Détails : [RELEASE.md](docs/deployment/RELEASE.md).
 
-> Le dépôt est privé : ses releases ne sont visibles que de ses membres. Le canal de téléchargement public reste à choisir (question Q8 de l'ADR).
+> Le dépôt est privé jusqu'à la v1.0.0, puis public : ses releases seront alors le canal de téléchargement (question Q8 de l'ADR).
 
 ## Configuration
 
@@ -139,6 +139,7 @@ Pas en V1.
 | Tests | [docs/development/TESTING.md](docs/development/TESTING.md) |
 | Prototype technique, résultats | [docs/development/PROTOTYPE.md](docs/development/PROTOTYPE.md) |
 | Livraison | [docs/deployment/RELEASE.md](docs/deployment/RELEASE.md) |
+| Installation et vérification | [docs/user/INSTALLATION.md](docs/user/INSTALLATION.md) |
 | Dépannage | [docs/troubleshooting/TROUBLESHOOTING.md](docs/troubleshooting/TROUBLESHOOTING.md) |
 | Règles Git et tickets | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Feuille de route | [ROADMAP.md](ROADMAP.md) |

@@ -65,6 +65,10 @@ jobs:
         shell: pwsh
         run: ./scripts/windows-artifacts.ps1 -Out artifacts
 
+      # Écrites après les fichiers finaux ; la release les revérifie après téléchargement (WCL-041).
+      - name: Sommes SHA-256
+        run: node scripts/checksums.mjs write artifacts
+
       - name: Installation et désinstallation
         shell: pwsh
         run: ./scripts/installer-smoke.ps1 -Setup (Get-ChildItem artifacts/*-setup.exe).FullName
