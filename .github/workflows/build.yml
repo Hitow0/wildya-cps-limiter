@@ -17,6 +17,15 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_call:
+    inputs:
+      sign:
+        description: Signer les binaires (WCL-039) avec la variable WCL_SIGN_COMMAND et le secret WCL_SIGN_ENV
+        type: boolean
+        default: false
+      require-signature:
+        description: Échouer si un fichier publié n'est pas signé (version stable)
+        type: boolean
+        default: false
     outputs:
       version:
         description: Version construite
@@ -56,14 +65,42 @@ jobs:
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
+      # Signature activée par la release seulement. La commande du service vient de la variable
+      # WCL_SIGN_COMMAND ; ses identifiants, du secret WCL_SIGN_ENV (lignes NOM=valeur), masqués
+      # dans les journaux. Aucun certificat ni clé dans le dépôt.
+      - name: Signature
+        id: sign
+        if: inputs.sign
+        shell: pwsh
+        env:
+          WCL_SIGN_COMMAND: ${{ vars.WCL_SIGN_COMMAND }}
+          WCL_SIGN_ENV: ${{ secrets.WCL_SIGN_ENV }}
+        run: |
+          if (-not $env:WCL_SIGN_COMMAND) { throw 'Signature demandée sans la variable WCL_SIGN_COMMAND.' }
+          "WCL_SIGN_COMMAND=$env:WCL_SIGN_COMMAND" >> $env:GITHUB_ENV
+          foreach ($line in ($env:WCL_SIGN_ENV -split "`r?`n")) {
+            if ($line -notmatch '^\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$') { continue }
+            "::add-mask::$($Matches[2])"
+            "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV
+          }
+          $sign = "pwsh -NoProfile -File $env:GITHUB_WORKSPACE\scripts\sign.ps1 %1"
+          @{ bundle = @{ windows = @{ signCommand = $sign } } } | ConvertTo-Json -Depth 5 |
+            Set-Content "$env:RUNNER_TEMP\tauri.sign.json"
+          "config=--config $env:RUNNER_TEMP\tauri.sign.json" >> $env:GITHUB_OUTPUT
+
       # `--locked` va à cargo : Cargo.lock doit être à jour.
       - name: Build release et installeur
         working-directory: apps/desktop
-        run: npx tauri build -- --locked
+        run: npx tauri build ${{ steps.sign.outputs.config }} -- --locked
 
       - name: Fichiers publiés
         shell: pwsh
         run: ./scripts/windows-artifacts.ps1 -Out artifacts
+
+      # Informative hors release ; une version stable échoue sans signature valide.
+      - name: Signatures
+        shell: pwsh
+        run: ./scripts/verify-signature.ps1 -Dir artifacts -Required:$${{ inputs.require-signature && 'true' || 'false' }}
 
       # Écrites après les fichiers finaux ; la release les revérifie après téléchargement (WCL-041).
       - name: Sommes SHA-256

@@ -101,11 +101,12 @@ sequenceDiagram
 
 ### Secrets
 
-Rangés dans l'environnement GitHub `release`, qui exige une validation manuelle :
+Rangés dans les secrets du dépôt tant qu'il est privé (GitHub Free n'offre pas d'environnement protégé sur un dépôt privé), puis dans l'environnement GitHub `release`, qui exige une validation manuelle, quand il devient public :
 
-| Secret | Usage |
+| Secret ou variable | Usage |
 | --- | --- |
-| Identifiants du service de signature | Signature Authenticode, sans jamais exposer la clé privée |
+| Variable `WCL_SIGN_COMMAND` | Commande du service de signature, avec `{file}` |
+| Secret `WCL_SIGN_ENV` | Identifiants du service de signature, une ligne `NOM=valeur` par variable |
 | `TAURI_SIGNING_PRIVATE_KEY` et son mot de passe | Signature du manifeste de mise à jour |
 
 Aucun de ces secrets n'apparaît dans le dépôt, dans un journal ou dans un artefact.
@@ -124,3 +125,15 @@ Décision du 13 décembre 2026 (Q8) : **ce dépôt devient public à la v1.0.0**
 ## Signature
 
 Décision du 13 décembre 2026 (Q7) : la signature Authenticode est câblée dès maintenant (WCL-039), mais elle reste inactive tant que les secrets du service de signature n'existent pas. Une préversion (`-beta`, `-rc`) peut sortir sans signature ; Windows SmartScreen avertira alors les joueurs. Une version stable refuse de sortir sans signature. Signataire et service restent à choisir avant la v1.0.0.
+
+Fonctionnement :
+
+- **Signature.** La release appelle le build avec `sign: true` quand la variable de dépôt `WCL_SIGN_COMMAND` existe. Tauri passe alors chaque binaire à [`scripts/sign.ps1`](../../scripts/sign.ps1) : l'exécutable, les modules NSIS, le désinstalleur et l'installeur. Le script lance `WCL_SIGN_COMMAND`, avec `{file}` remplacé par le fichier. Les identifiants du service arrivent par le secret `WCL_SIGN_ENV`, une ligne `NOM=valeur` par variable d'environnement, masquées dans les journaux.
+- **Vérification.** [`scripts/verify-signature.ps1`](../../scripts/verify-signature.ps1) contrôle l'installeur et l'exécutable de l'archive portable après chaque build. Une signature n'est acceptée que si Windows la dit valide, qu'elle est intégrée au fichier, horodatée et au nom de l'éditeur attendu. Un fichier signé mais refusé fait toujours échouer le build. Un fichier non signé ne fait échouer que les versions stables (`require-signature`).
+
+Pour activer la signature, une fois le service choisi :
+
+1. Créer la variable de dépôt `WCL_SIGN_COMMAND`, par exemple `signtool sign /fd sha256 /tr <horodateur RFC 3161> /td sha256 <options du service> {file}`.
+2. Créer le secret `WCL_SIGN_ENV` avec les identifiants du service.
+3. Si l'outil du service n'est pas sur le runner Windows, ajouter son installation au workflow `build`, avant l'étape « Signature ».
+4. Pousser un tag de préversion, puis vérifier que l'étape « Signatures » affiche chaque fichier « signé ».
