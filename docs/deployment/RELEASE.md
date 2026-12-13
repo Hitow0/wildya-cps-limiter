@@ -91,6 +91,20 @@ sequenceDiagram
   M->>D: Fusionne main dans develop
 ```
 
+### Publier une version, pas à pas
+
+Exemple avec `1.0.0-rc.1`, dans PowerShell, à la racine du dépôt. Une préversion peut partir de sa branche `release/*` ; une version stable part de `main`.
+
+1. **Branche.** `git switch develop`, `git pull`, puis `git switch -c release/1.0.0-rc.1`.
+2. **Version.** `node scripts/set-version.mjs 1.0.0-rc.1` change la version aux six emplacements et lance `check-versions.mjs`.
+3. **CHANGELOG.** Renommer `## [Non publié]` en `## [1.0.0-rc.1] - AAAA-MM-JJ`, puis rouvrir une section `## [Non publié]` vide au-dessus. Les notes de la release sont tirées de cette section.
+4. **Commit et PR.** `git commit -am "chore(release): 1.0.0-rc.1"`, `git push -u origin release/1.0.0-rc.1`, puis une PR vers `main`. La CI construit l'installeur et l'archive : les rejouer sur le banc physique (T1, T3, T6, T7) depuis les artefacts du build.
+5. **Fusion.** Version stable : PR fusionnée dans `main` par un merge commit, puis `git switch main` et `git pull`. Préversion : la fusion peut attendre, le tag se pose sur la branche `release/*`.
+6. **Tag.** `git tag -a v1.0.0-rc.1 -m "v1.0.0-rc.1"` (`-s` à la place de `-a` pour le signer, si une clé est configurée), puis `git push origin v1.0.0-rc.1`. Le workflow release démarre ; `gh run watch` suit son avancement.
+7. **Vérification du brouillon.** `gh release download v1.0.0-rc.1 -D verif` (télécharger un brouillon demande `gh` connecté avec les droits d'écriture). Dans `verif`, comparer `Get-FileHash` à `SHA256SUMS.txt`, et pour une version stable lancer `Get-AuthenticodeSignature`. Installer, mettre à jour depuis la version précédente, désinstaller, sur une machine propre ([TESTING.md](../development/TESTING.md#avant-chaque-release)).
+8. **Publication.** Relire les notes du brouillon sur GitHub, puis « Publish release ». Une préversion est déjà marquée *prerelease* : la mise à jour automatique ne la propose pas.
+9. **Retour dans `develop`.** Fusionner `main`, ou la branche `release/*` d'une préversion, dans `develop`.
+
 ### Fichiers publiés
 
 | Fichier | Contenu |

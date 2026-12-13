@@ -37,20 +37,26 @@ Si R2 (blocage invisible pour le jeu) ou R4 (avis défavorable de l'équipe anti
 
 ## Phase 2 · Moteur
 
-**Statut : en cours depuis le 12 décembre 2026.** Fait : fenêtre glissante (#52).
+**Statut : terminée le 12 décembre 2026.** Fenêtre glissante (#52), décision Smart (#53), debounce (#54), No Debounce (#55), métriques (#56), propriétés du moteur vérifiées par proptest (#57). Points ouverts : Q1 et le tableau de simulation de référence (#17), sortie de veille et désactivation pendant un appui maintenu à vérifier sur l'app (#19), debounce sur d'autres souris (#44).
 
 Détection des appuis, fenêtre glissante, lissage, debounce, No Debounce, sécurité appui et relâchement, tests unitaires. Tickets WCL-014 à WCL-020 et WCL-044.
 
 ## Phase 3 · Interface
 
+**Statut : terminée le 12 décembre 2026.** Hook souris et périmètre (#58, #59), interface (#60 à #63), paramètres (#64), zone de notification (#65), bandeaux et notifications (#66).
+
 Layout, tableau de bord, CPS en direct, timeline, histogramme, limiteur, paramètres, zone de notification, notifications. Tickets WCL-022 à WCL-030.
 
 ## Phase 4 · Stabilisation
+
+**Statut : terminée le 13 décembre 2026.** Tests d'intégration (#67 à #69), mesures de performance (#70), audit de sécurité (#71), tests en jeu du build final et leurs corrections (#72 à #74). Reste pour la compatibilité (#35) : Windows 10 22H2, d'autres clients 1.8.9, la 1.7.10 et T10.
 
 Connexion moteur et interface, cycle de vie, tests d'intégration, performance, compatibilité, audit de sécurité. Tickets WCL-031 à WCL-036.
 
 ## Phase 5 · Release
 
+**Statut : en cours depuis le 13 décembre 2026.** Fait : build Windows et installeur (#75), sommes SHA-256 et guide du joueur (#76), signature Authenticode câblée (#77), mises à jour automatiques signées et workflow de release (#78), documentation de déploiement (WCL-042). Reste : la clé de mise à jour, puis la v1.0.0-rc.1 (WCL-043).
+
 CI de build Windows, signature Authenticode, publication des releases, sommes SHA-256, documentation de déploiement, release candidate. Tickets WCL-037 à WCL-043.
 
-Avant cette phase, trancher Q7 (qui signe) et Q8 (où les joueurs téléchargent l'app).
+Q8 tranchée le 13 décembre 2026 : le dépôt devient public à la v1.0.0, et ses releases sont le canal de téléchargement. Q7 : la signature est préparée et s'active quand le signataire et son service sont choisis, avant la v1.0.0. Une préversion peut sortir non signée ; une version stable, jamais.
