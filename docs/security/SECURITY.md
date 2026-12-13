@@ -13,6 +13,7 @@ Un hook souris global est, techniquement, ce qu'utilise un logiciel espion. L'ap
 | Aucun événement fabriqué | Le moteur ne peut que transmettre ou supprimer un événement réel. Le code livré n'appelle jamais `SendInput`, `keybd_event` ni `mouse_event` : `clippy.toml` les interdit (`disallowed-methods`), seuls deux tests d'intégration les utilisent, avec un `allow` justifié. `tao`, la couche fenêtres de Tauri, contient un contournement qui simule Alt par `SendInput` quand Windows refuse le premier plan ; il n'est atteint que par `set_focus`, que l'application n'appelle jamais (interdit aussi par `clippy.toml`) et que l'interface n'a pas la permission d'appeler. |
 | Clavier jamais observé | Aucun hook clavier, aucun Raw Input clavier. Les seules lectures de l'état du clavier (`GetKeyboardState`, `GetAsyncKeyState`) sont celles de `tao`, pour les touches reçues par la fenêtre de l'application elle-même. |
 | Aucune dissimulation | Fenêtre et icône visibles, nom de processus explicite, aucun masquage aux outils système ou aux anticheats. |
+| Réseau minimal | Une seule requête, désactivable : la vérification des mises à jour sur GitHub (WCL-040). Rien n'est envoyé ([Événements et données](#événements-et-données)). |
 | Aucun service persistant | Pas de service Windows, pas de tâche planifiée. Le démarrage automatique passe par la clé `Run` de l'utilisateur, désactivable dans les paramètres. |
 | Droits minimaux | Installation par utilisateur, sans administrateur. L'élévation n'est demandée que sur action explicite du joueur (Minecraft lancé en administrateur). |
 
@@ -30,9 +31,9 @@ Un hook souris global est, techniquement, ce qu'utilise un logiciel espion. L'ap
 | `OpenProcessToken`, `GetTokenInformation(TokenElevation)` | Jeu lancé en administrateur (UIPI), application élevée | Élévation du jeu au premier plan et de l'application |
 | `RegisterRawInputDevices` (souris : page 1, usage 2, `RIDEV_INPUTSINK`), `GetRawInputData` | Chien de garde du hook | Présence d'appuis, en lecture seule |
 | `PowerRegisterSuspendResumeNotification` | Remettre le moteur à zéro à la sortie de veille | Événement de reprise |
-| `RegCreateKeyExW`, `RegSetValueExW`, `RegDeleteValueW`, `RegQueryValueExW` | Démarrage avec Windows | Une valeur de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, celle de l'application |
+| `RegCreateKeyExW`, `RegSetValueExW`, `RegDeleteValueW`, `RegQueryValueExW` | Démarrage avec Windows ; mise à jour | Une valeur de `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, celle de l'application ; dossier d'installation de l'application (`InstallLocation` de sa propre entrée de désinstallation), pour savoir si l'exécutable courant est celui qu'une mise à jour peut remplacer |
 | `WinVerifyTrust`, `CertGetNameStringW` | Onglet À propos : signature de l'exécutable | Signature de l'exécutable de l'application, vérifiée hors ligne |
-| `ShellExecuteW` (« open »), `ShellExecuteExW` (« runas ») | Site officiel ; relance en administrateur, avec l'accord UAC du joueur | Adresse fixée dans le binaire ; chemin de l'exécutable de l'application |
+| `ShellExecuteW` (« open »), `ShellExecuteExW` (« runas ») | Site officiel et pages des versions ; relance en administrateur, avec l'accord UAC du joueur ; installeur d'une mise à jour vérifiée (plugin updater) | Adresses fixées dans le binaire ; chemin de l'exécutable de l'application ; installeur téléchargé dans `%TEMP%`, signature vérifiée |
 | `SetForegroundWindow` | Mettre la fenêtre de l'application au premier plan quand le joueur l'ouvre | Aucune. Un refus de Windows est accepté, sans contournement. |
 
 ### Tauri
@@ -51,8 +52,9 @@ Capacités accordées à la fenêtre principale (`apps/desktop/src-tauri/capabil
 | `allow-trial-press` | Zone d'essai de la page Limiteur : un moteur à part décide les appuis faits dans la fenêtre, hors session. | WCL-027 |
 | `allow-set-preferences` | Préférences, dont le démarrage avec Windows (clé `Run` de l'utilisateur, sans droits administrateur). | WCL-028 |
 | `allow-get-about`, `allow-open-website` | Onglet À propos : signature vérifiée par Windows, hors ligne ; ouverture du seul site officiel, adresse fixée dans le binaire. | WCL-028 |
+| `allow-check-update`, `allow-install-update`, `allow-open-release-notes` | Mises à jour : vérifier maintenant, installer celle que le Rust a téléchargée et vérifiée, ouvrir la page d'une version du dépôt. L'interface ne fournit ni adresse ni fichier. | WCL-040 |
 
-Aucune autre permission : `build.rs` déclare les dix commandes de l'application, toute autre commande est refusée par Tauri (vérifié : `plugin:fs|read_file` répond « not allowed by ACL »). Pas de `core:default`, pas de plugin de fichiers, de shell, de HTTP ni de presse-papiers. Le plugin de notifications (WCL-029) n'est appelé que depuis le Rust : aucune de ses permissions n'est accordée à l'interface (vérifié : `plugin:notification|notify` répond « not allowed »). L'interface est servie par le protocole interne de Tauri, l'API globale `window.__TAURI__` est désactivée et les prototypes JavaScript sont gelés (`freezePrototype`).
+Aucune autre permission : `build.rs` déclare les treize commandes de l'application, toute autre commande est refusée par Tauri (vérifié : `plugin:fs|read_file` répond « not allowed by ACL »). Pas de `core:default`, pas de plugin de fichiers, de shell, de HTTP ni de presse-papiers. Le plugin de notifications (WCL-029) n'est appelé que depuis le Rust : aucune de ses permissions n'est accordée à l'interface (vérifié : `plugin:notification|notify` répond « not allowed »). Le plugin de mise à jour (WCL-040) non plus : l'interface passe par les trois commandes ci-dessus. L'interface est servie par le protocole interne de Tauri, l'API globale `window.__TAURI__` est désactivée et les prototypes JavaScript sont gelés (`freezePrototype`).
 
 Politique de sécurité du contenu (`tauri.conf.json`) :
 
@@ -71,8 +73,8 @@ Politique de sécurité du contenu (`tauri.conf.json`) :
 | Fichier de réglages (`%APPDATA%\Wildya\CPS Limiter\config.json`) | Valeurs hors bornes, fichier corrompu | Chaque champ validé au chargement par les mêmes règles que `set_config` ; valeur invalide ou champ inconnu remplacé par la valeur par défaut, les autres gardés ; fichier illisible renommé `config.corrupt.json`, réglages par défaut, et signalé. Écriture par fichier temporaire renommé : jamais de fichier à moitié écrit. |
 | Fichier de préférences (`preferences.json`) | Valeurs hors bornes, fichier corrompu | Mêmes règles que le fichier de réglages. La case « Lancer au démarrage de Windows » suit le registre, pas le fichier. |
 | Démarrage avec Windows | Persistance au-delà de ce que le joueur a choisi | Une seule valeur dans la clé `Run` de l'utilisateur, écrite seulement quand le joueur coche la case et supprimée quand il la décoche ; aucun service, aucune tâche planifiée, aucune clé machine. |
-| Commandes de l'interface | Appel avec des valeurs arbitraires | Validation côté Rust de chaque champ, jamais côté interface seulement. `open_website` ne prend aucun argument : l'interface ne peut pas faire ouvrir une autre adresse. |
-| Mises à jour (WCL-040, pas encore en place) | Binaire remplacé par un tiers | Prévu : mise à jour signée (minisign), clé publique embarquée, vérifiée avant installation. |
+| Commandes de l'interface | Appel avec des valeurs arbitraires | Validation côté Rust de chaque champ, jamais côté interface seulement. `open_website` ne prend aucun argument : l'interface ne peut pas faire ouvrir une autre adresse. `open_release_notes` n'ouvre que la page d'une version du dépôt, d'après la version de l'exécutable ou celle du manifeste, réduite aux chiffres, lettres, points et tirets. |
+| Mises à jour (WCL-040) | Installeur remplacé par un tiers ; retour forcé à une ancienne version | Manifeste lu en HTTPS sur GitHub. Avant toute installation, le plugin updater vérifie la signature minisign de l'installeur avec la clé publique embarquée, et que la version signée est la version annoncée (`requireSignedVersion`) ; seule une version plus récente est acceptée. Clé privée dans les secrets de la CI, jamais dans le dépôt. La release vérifie la signature avant de publier (`scripts/verify-update-signature.mjs`). |
 | Événements injectés | Contournement ou pollution des statistiques | Ignorés et signalés (D4). |
 | Interface web | Contenu distant | Aucun contenu distant chargé. La fenêtre refuse toute navigation hors de l'interface embarquée (`on_navigation`) : un lien ou un script injecté ne peut pas y ouvrir une autre page. Les capacités Tauri ne valent que pour l'interface embarquée. |
 | Instance multiple | Deux hooks concurrents | Instance unique. |
@@ -81,8 +83,8 @@ Politique de sécurité du contenu (`tauri.conf.json`) :
 
 - **Ce qui est traité** : type d'événement souris, bouton, instant, drapeaux d'injection, processus au premier plan.
 - **Ce qui est conservé** : compteurs et appuis récents, en mémoire uniquement, effacés à la fermeture ou à la réinitialisation.
-- **Ce qui est écrit sur le disque** : dans `%APPDATA%\Wildya\CPS Limiter`, les réglages (`config.json`), les préférences (`preferences.json`), un fichier illisible mis de côté (`*.corrupt.json`) et le marqueur de la première fermeture (`tray-notice-shown`, vide). Dans le registre, la valeur `Run` si le joueur l'a choisie. Aucun journal, aucun horodatage de clic.
-- **Ce qui sort du PC** : rien en V1. Pas de télémétrie, pas de rapport de plantage automatique. La vérification de mise à jour, quand elle existera, ne transmettra que la version installée.
+- **Ce qui est écrit sur le disque** : dans `%APPDATA%\Wildya\CPS Limiter`, les réglages (`config.json`), les préférences (`preferences.json`), un fichier illisible mis de côté (`*.corrupt.json`) et le marqueur de la première fermeture (`tray-notice-shown`, vide). Dans le registre, la valeur `Run` si le joueur l'a choisie. La marque `update-restart` (vide) laissée par « Redémarrer maintenant », effacée au lancement suivant. L'installeur d'une mise à jour, dans `%TEMP%`, retiré au lancement suivant. Aucun journal, aucun horodatage de clic.
+- **Ce qui sort du PC** : rien. Une seule requête, désactivable (Paramètres, Général, « Rechercher les mises à jour ») : la lecture de `latest.json` sur la dernière release du dépôt GitHub, 30 s après le lancement puis toutes les 6 h, et le téléchargement de l'installeur s'il y a une version plus récente. Rien n'est envoyé, ni version installée ni identifiant : GitHub voit l'adresse IP et l'agent `tauri-plugin-updater/2.14.1`. Pas de télémétrie, pas de rapport de plantage automatique.
 
 ## Confidentialité
 
@@ -95,6 +97,7 @@ L'application ne connaît pas le pseudo du joueur, ne lit pas le jeu, n'enregist
 - Chaque build vérifie les signatures des fichiers publiés : valides, intégrées, horodatées, au nom de l'éditeur attendu. Une version stable échoue sans elles.
 - Secrets dans les secrets du dépôt tant qu'il est privé : GitHub Free n'offre pas d'environnement protégé sur un dépôt privé. Ils passent dans l'environnement `release`, protégé par une validation manuelle, quand le dépôt devient public (v1.0.0).
 - `SHA256SUMS.txt` publié avec chaque release, revérifié par la CI ; procédure des joueurs dans [INSTALLATION.md](../user/INSTALLATION.md#vérifier-le-téléchargement).
+- Mises à jour signées à part, par la clé de mise à jour de Tauri (minisign) : clé publique dans `tauri.conf.json`, clé privée et mot de passe dans les secrets de la CI, créés par le mainteneur ([RELEASE.md](../deployment/RELEASE.md#clé-de-mise-à-jour)). Cette signature vaut aussi pour une préversion sans Authenticode.
 
 ## Chaîne d'approvisionnement
 
@@ -120,7 +123,7 @@ Un hook global, un binaire récent et peu diffusé : certaines heuristiques peuv
 
 ## Audit WCL-036
 
-Fait le 12 décembre 2026 sur `develop` et le build release de la branche. À refaire avant la release candidate (WCL-043).
+Fait le 12 décembre 2026 sur `develop` et le build release de la branche. À refaire avant la release candidate (WCL-043) : depuis, WCL-040 a ajouté la vérification des mises à jour, seule requête réseau de l'application.
 
 | Point | Méthode | Résultat |
 | --- | --- | --- |

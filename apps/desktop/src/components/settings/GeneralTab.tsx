@@ -7,9 +7,9 @@ import { Segmented } from '../ui/Segmented';
 import { Switch } from '../ui/Switch';
 import { Row } from './Row';
 
-type Toggle = 'autostart' | 'closeToTray' | 'startMinimized';
+type Toggle = 'autostart' | 'closeToTray' | 'startMinimized' | 'checkUpdates';
 
-/** Général : démarrage avec Windows, zone de notification, langue, thème. */
+/** Général : démarrage avec Windows, zone de notification, mises à jour, langue, thème. */
 export function GeneralTab({
   theme,
   onTheme,
@@ -36,6 +36,7 @@ export function GeneralTab({
     { key: 'autostart', label: g.autostart, desc: g.autostartDesc },
     { key: 'closeToTray', label: g.tray, desc: prefs.closeToTray ? g.trayDesc : g.trayOffDesc },
     { key: 'startMinimized', label: g.minimized, desc: g.minimizedDesc },
+    { key: 'checkUpdates', label: g.updates, desc: g.updatesDesc },
   ];
   return (
     <>

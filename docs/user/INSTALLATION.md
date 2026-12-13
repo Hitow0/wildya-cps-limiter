@@ -40,6 +40,14 @@ Une préversion non signée déclenche l'écran bleu de Windows SmartScreen, « 
 
 Décompresse l'archive où tu veux et lance `Wildya CPS Limiter.exe`. Les réglages sont les mêmes qu'avec l'installeur, dans `%APPDATA%\Wildya\CPS Limiter`. WebView2 doit être présent : il l'est sous Windows 11.
 
+## Mises à jour
+
+Le limiteur regarde s'il existe une version plus récente au lancement, puis toutes les 6 heures, en lisant la dernière version publiée sur GitHub. Rien n'est envoyé. Tu peux couper cette vérification dans Paramètres, Général, « Rechercher les mises à jour », et vérifier à la main dans À propos.
+
+Une nouvelle version est téléchargée en arrière-plan et sa signature vérifiée : un fichier modifié est refusé. Un bandeau « Mise à jour prête » apparaît. Elle s'installe quand tu quittes le limiteur, jamais pendant une partie, ou tout de suite avec « Redémarrer maintenant » : le limiteur se relance avec tes réglages.
+
+La version portable ne se met pas à jour toute seule : le bandeau ouvre la page de la nouvelle version, télécharge-la et remplace l'ancien fichier.
+
 ## Désinstaller
 
 Paramètres de Windows, Applications, Wildya CPS Limiter, Désinstaller. La désinstallation retire aussi le démarrage avec Windows. Coche « Supprimer les données de l'application » pour effacer aussi tes réglages ; sinon, ils restent pour une prochaine installation.

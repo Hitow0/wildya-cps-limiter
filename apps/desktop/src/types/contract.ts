@@ -23,3 +23,4 @@ export type { PreferencesPatch } from './generated/PreferencesPatch';
 export type { SignatureState } from './generated/SignatureState';
 export type { Status } from './generated/Status';
 export type { TrialPress } from './generated/TrialPress';
+export type { UpdateInfo } from './generated/UpdateInfo';

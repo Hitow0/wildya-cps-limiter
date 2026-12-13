@@ -1,6 +1,6 @@
 # Intégration continue et releases
 
-> **État.** Contrôles des pull requests, audit des dépendances et build Windows en place. La signature arrive avec WCL-039, les sommes avec WCL-041 et la publication avec WCL-040.
+> **État.** Contrôles des pull requests, audit des dépendances, build Windows, sommes, workflow de release et mise à jour automatique en place. La signature Authenticode est câblée, inactive tant que le signataire n'est pas choisi ([Signature](#signature)). La clé de mise à jour existe depuis le 13 décembre 2026 ([Clé de mise à jour](#clé-de-mise-à-jour)).
 
 ## Pipeline CI/CD
 
@@ -79,12 +79,13 @@ sequenceDiagram
   M->>R: Banc physique (T1, T3, T6, T7)
   R->>Main: PR, revue, CI verte, merge commit
   M->>Main: Tag signé vX.Y.Z
-  Main->>CI: Déclenche le workflow (environnement release protégé)
+  Main->>CI: Déclenche le workflow
+  CI->>CI: Tag, versions, notes et branche vérifiés
   CI->>CI: Build Windows x64 (installeur NSIS + archive portable)
   CI->>S: Signature Authenticode (signCommand)
   S-->>CI: Binaires signés et horodatés
   CI->>CI: Vérifie les signatures, calcule SHA256SUMS.txt
-  CI->>CI: Signe la mise à jour (minisign), écrit latest.json
+  CI->>CI: Signe la mise à jour (minisign), la vérifie, écrit latest.json
   CI->>GH: Brouillon de release avec fichiers et notes
   M->>GH: Relit, publie (prerelease si -beta ou -rc)
   M->>D: Fusionne main dans develop
@@ -97,7 +98,37 @@ sequenceDiagram
 | `Wildya.CPS.Limiter_x.y.z_x64-setup.exe` | Installeur par utilisateur |
 | `Wildya.CPS.Limiter_x.y.z_x64-portable.zip` | Exécutable seul, sans installation |
 | `SHA256SUMS.txt` | Sommes SHA-256 de tous les fichiers ci-dessus |
-| `latest.json` et `.sig` | Manifeste de mise à jour signé (minisign) |
+| `Wildya.CPS.Limiter_x.y.z_x64-setup.exe.sig` | Signature minisign de l'installeur, vérifiée par l'application avant d'installer |
+| `latest.json` | Manifeste de mise à jour : version, notes, adresse et signature de l'installeur |
+
+### Workflow release
+
+[`release.yml`](../../.github/workflows/release.yml), déclenché par un tag `vX.Y.Z` ou `vX.Y.Z-beta.N` / `-rc.N` :
+
+1. **prepare** : le tag correspond à la version de tous les fichiers (`check-versions.mjs`), le CHANGELOG a une section pour elle, la clé publique de mise à jour est renseignée, et le commit est sur `main` (préversion : `main` ou `release/*`).
+2. **build** : le workflow Build Windows, avec la signature Authenticode si `WCL_SIGN_COMMAND` existe (obligatoire pour une version stable) et la signature de mise à jour (obligatoire).
+3. **publish** : sommes du build revérifiées, signature de mise à jour vérifiée avec la clé publique du dépôt (`verify-update-signature.mjs`), `latest.json` écrit, sommes de tous les fichiers, puis **brouillon** de release, marqué *prerelease* pour une préversion. Le mainteneur relit et publie lui-même.
+
+### Mise à jour automatique
+
+- L'application lit `https://github.com/Hitow0/wildya-cps-limiter/releases/latest/download/latest.json` 30 s après le lancement, puis toutes les 6 h (préférence « Rechercher les mises à jour », activée par défaut), et sur « Vérifier les mises à jour » dans À propos. `latest` est la dernière release stable publiée : brouillons et préversions ne sont jamais proposés.
+- Une version plus récente est téléchargée en arrière-plan, puis vérifiée par le plugin updater de Tauri : signature minisign par la clé publique de `tauri.conf.json` (`plugins.updater.pubkey`), version signée égale à la version annoncée (`requireSignedVersion`), version plus récente seulement.
+- Jamais d'installation pendant une partie : elle a lieu quand le joueur quitte le limiteur (menu de la zone de notification, ou fermeture de la fenêtre si la réduction dans la zone de notification est coupée), ou sur « Redémarrer maintenant ». L'installeur passe en mode passif, sans question, et garde les réglages ; « Redémarrer maintenant » relance le limiteur avec sa fenêtre et les réglages en cours.
+- Une copie portable n'est pas remplacée : le bandeau renvoie vers la page de la version.
+- Le plugin laisse l'installeur téléchargé dans `%TEMP%` ; l'application le retire au lancement suivant, juste avant la première vérification.
+- Vérifiée de bout en bout sur des builds locaux, avec installeur modifié, version annoncée fausse et copie portable : [TESTING.md](../development/TESTING.md#mise-à-jour-signée-wcl-040).
+- Tant que le dépôt est privé, `latest.json` n'est pas lisible sans compte : la mise à jour automatique sert à partir de la v1.0.0 publique (décision Q8).
+
+### Clé de mise à jour
+
+Clé actuelle : identifiant minisign `944D02CAA5D318E8`, créée le 13 décembre 2026. La changer rend impossible la mise à jour automatique des versions déjà installées : chaque joueur devrait réinstaller à la main.
+
+Créée une fois par le mainteneur, sur son PC, jamais par la CI ni dans le dépôt :
+
+1. `npx @tauri-apps/cli signer generate -w "$env:USERPROFILE\.tauri\wildya-cps-limiter.key"`, avec un mot de passe.
+2. Clé privée et mot de passe sauvegardés hors du PC (gestionnaire de mots de passe). Perdus, plus aucune mise à jour automatique n'est possible : chaque joueur devrait réinstaller à la main.
+3. Secrets `TAURI_SIGNING_PRIVATE_KEY` (contenu du fichier `.key`) et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+4. Contenu du fichier `.key.pub` dans `plugins.updater.pubkey` de `tauri.conf.json` : publique, versionnée.
 
 ### Secrets
 
@@ -107,7 +138,7 @@ Rangés dans les secrets du dépôt tant qu'il est privé (GitHub Free n'offre p
 | --- | --- |
 | Variable `WCL_SIGN_COMMAND` | Commande du service de signature, avec `{file}` |
 | Secret `WCL_SIGN_ENV` | Identifiants du service de signature, une ligne `NOM=valeur` par variable |
-| `TAURI_SIGNING_PRIVATE_KEY` et son mot de passe | Signature du manifeste de mise à jour |
+| `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Signature des mises à jour (minisign) |
 
 Aucun de ces secrets n'apparaît dans le dépôt, dans un journal ou dans un artefact.
 

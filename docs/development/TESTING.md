@@ -135,6 +135,25 @@ Ce que les tests ont corrigé :
 
 Restent à faire : Windows 10 22H2, un autre client 1.8.9, T10 et la version stricte de T1 (coups comptés par un plugin sur un serveur Paper local).
 
+## Mise à jour signée (WCL-040)
+
+Passée le 13 décembre 2026 sous Windows 11 avec deux builds release, 0.1.0 et 0.1.1. Ils sont installés par l'installeur NSIS et signés par une clé jetable, jamais versionnée. Un serveur local (`127.0.0.1`, build de test seulement) remplace GitHub. Un script pilote l'application par le port de débogage de WebView2 ; le serveur note chaque requête.
+
+| Cas | Attendu | Résultat |
+| --- | --- | --- |
+| Installeur modifié d'un octet | Refusé, pas de bandeau | « Téléchargement refusé : The signature verification failed » ; aucune mise à jour annoncée |
+| Manifeste annonçant 0.1.2 pour un installeur signé 0.1.1 | Refusé (`requireSignedVersion`) | Refusé : version signée 0.1.1, version annoncée 0.1.2 ; aucune mise à jour annoncée |
+| Manifeste valide, limite à 12 | Bandeau « Mise à jour 0.1.1 prête », installeur téléchargé | Conforme |
+| « Redémarrer maintenant » | Installation, relance avec la fenêtre et la limite 12 | Relancé en 2 s ; registre et exécutable en 0.1.1 ; limite 12 gardée ; marque `update-restart` retirée ; l'application relancée se dit à jour |
+| « Quitter » dans la zone de notification, mise à jour prête | Installation sans relance | Registre et exécutable en 0.1.1 en 2 s ; application non relancée ; réglages enregistrés |
+| Copie portable, manifeste 0.1.2 | Bandeau « Version 0.1.2 disponible », rien de téléchargé | Conforme : seule `latest.json` est demandée |
+
+Correction apportée par le test : le plugin laisse chaque installeur téléchargé dans `%TEMP%` (2,8 Mo par mise à jour). Ces fichiers sont maintenant retirés juste avant la première vérification du lancement suivant. Un test unitaire couvre ce nettoyage.
+
+Les deux builds de test n'ont changé que la version de `tauri.conf.json` : la barre de titre et À propos, qui lisent la version de Cargo, affichaient encore 0.1.0 après la mise à jour. Une vraie release change les deux versions, et la CI vérifie qu'elles concordent.
+
+Restent à faire : la lecture de `latest.json` sur GitHub (possible quand le dépôt sera public, à la v1.0.0), Windows 10 22H2, et l'installation à la fermeture de la fenêtre quand la réduction dans la zone de notification est coupée.
+
 ## Compatibilité
 
 Matrice complète dans l'ADR : 1.8.9 vanilla et clients tiers, 1.7.10, Minecraft en administrateur, sur Windows 10 22H2 et Windows 11. Les versions 1.13 et plus sont hors V1. Une case ne passe à « compatible » qu'après T1 ou T2 sur cette combinaison.

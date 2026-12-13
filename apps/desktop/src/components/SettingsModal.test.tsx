@@ -119,4 +119,28 @@ describe('Paramètres', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Site officiel' }));
     expect(fake.calls).toEqual(['openWebsite']);
   });
+
+  it('vérifie les mises à jour et ouvre les notes de la version installée', async () => {
+    const { fake, dialog, tab } = await openSettings();
+    tab('À propos');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Vérifier les mises à jour' }));
+    expect(await screen.findByText('Limiteur à jour')).toBeInTheDocument();
+    fake.updateFound = { version: '1.0.1', installable: true };
+    fireEvent.click(
+      await within(dialog).findByRole('button', { name: 'Vérifier les mises à jour' }),
+    );
+    expect(await screen.findByText('Version 1.0.1 trouvée')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Notes de version' }));
+    await waitFor(() => {
+      expect(fake.calls).toEqual(['checkUpdate', 'checkUpdate', 'openReleaseNotes false']);
+    });
+  });
+
+  it('coupe la recherche des mises à jour', async () => {
+    const { fake, dialog } = await openSettings();
+    fireEvent.click(within(dialog).getByRole('switch', { name: 'Rechercher les mises à jour' }));
+    await waitFor(() => {
+      expect(fake.calls).toEqual(['setPreferences {"checkUpdates":false}']);
+    });
+  });
 });

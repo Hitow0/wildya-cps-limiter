@@ -47,19 +47,42 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
     "category": "Utility",
     "shortDescription": "Garde ton butterfly sous la limite de 20 CPS de Wildya.",
     "publisher": "Wildya Network",
     "copyright": "© 2026 Wildya Network. Tous droits réservés.",
     "homepage": "https://www.wildya.fr",
     "windows": {
-      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["French"],
+        "languages": [
+          "French"
+        ],
         "installerHooks": "windows/hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDk0NEQwMkNBQTVEMzE4RTgKUldUb0dOT2x5Z0pObEpEK2lqNUhJSEEzak9UbzhxYU5ycGlIN2JPMTA4V0l3TmtTMTVLMHBTaGwK",
+      "endpoints": [
+        "https://github.com/Hitow0/wildya-cps-limiter/releases/latest/download/latest.json"
+      ],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

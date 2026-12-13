@@ -130,6 +130,9 @@ pub struct Preferences {
     pub default_mode: Mode,
     pub default_limit: u8,
     pub default_scope: Scope,
+    /// Vérification des mises à jour en arrière-plan, seul appel réseau (ADR D10). Le bouton
+    /// « Vérifier les mises à jour » reste disponible quand elle est coupée.
+    pub check_updates: bool,
 }
 
 impl Default for Preferences {
@@ -142,6 +145,7 @@ impl Default for Preferences {
             default_mode: Mode::Smart,
             default_limit: DEFAULT_LIMIT,
             default_scope: Scope::Minecraft,
+            check_updates: true,
         }
     }
 }
@@ -165,6 +169,8 @@ pub struct PreferencesPatch {
     pub default_limit: Option<u8>,
     #[ts(optional)]
     pub default_scope: Option<Scope>,
+    #[ts(optional)]
+    pub check_updates: Option<bool>,
 }
 
 impl Preferences {
@@ -178,6 +184,7 @@ impl Preferences {
             default_mode: patch.default_mode.unwrap_or(self.default_mode),
             default_limit: patch.default_limit.unwrap_or(self.default_limit),
             default_scope: patch.default_scope.unwrap_or(self.default_scope),
+            check_updates: patch.check_updates.unwrap_or(self.check_updates),
         };
         if !(MIN_LIMIT..=MAX_LIMIT).contains(&next.default_limit) {
             return Err(ConfigError::new(
@@ -211,6 +218,17 @@ pub enum SignatureState {
     Unsigned,
     /// Signature présente mais refusée : fichier modifié ou certificat non reconnu.
     Invalid,
+}
+
+/// Version plus récente trouvée par la vérification des mises à jour (WCL-040).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct UpdateInfo {
+    pub version: String,
+    /// Vrai pour une installation : la mise à jour est téléchargée, signature vérifiée, prête.
+    /// Faux pour une copie portable : elle se remplace à la main, depuis la page de la version.
+    pub installable: bool,
 }
 
 /// Onglet À propos.
@@ -340,6 +358,8 @@ pub struct Status {
     /// Réinstallations du hook depuis l'activation : chacune a pu laisser passer quelques clics
     /// sans filtre.
     pub hook_restores: u32,
+    /// Version plus récente trouvée, s'il y en a une.
+    pub update: Option<UpdateInfo>,
 }
 
 /// Bouton de la souris.
@@ -647,11 +667,12 @@ mod tests {
             injected_clicks_seen: false,
             game_out_of_reach: false,
             hook_restores: 0,
+            update: None,
         });
         let json = serde_json::to_string(&msg).unwrap();
         assert_eq!(
             json,
-            r#"{"kind":"status","data":{"engine":"idle","minecraft":"detected","process":"javaw.exe","minecraftVersion":null,"elevated":false,"injectedClicksSeen":false,"gameOutOfReach":false,"hookRestores":0}}"#
+            r#"{"kind":"status","data":{"engine":"idle","minecraft":"detected","process":"javaw.exe","minecraftVersion":null,"elevated":false,"injectedClicksSeen":false,"gameOutOfReach":false,"hookRestores":0,"update":null}}"#
         );
     }
 }

@@ -93,6 +93,23 @@ export function useActions() {
           .catch(fail),
       /** Relance l'application en administrateur ; Windows demande l'accord du joueur. */
       relaunchElevated: () => store.relaunchElevated().catch(fail),
+      /** « Vérifier les mises à jour » : le résultat en notification ; le bandeau suit le statut. */
+      checkUpdate: () =>
+        store
+          .checkUpdate()
+          .then((found) => {
+            const u = t.toast.update;
+            if (found) {
+              toast(u.found(found.version), found.installable ? u.ready : u.portable, 'info');
+            } else {
+              toast(u.none.title, u.none.sub, 'ok');
+            }
+          })
+          .catch(fail),
+      /** « Redémarrer maintenant » : installe la mise à jour prête. */
+      installUpdate: () => store.installUpdate().catch(fail),
+      /** Page de la version installée, ou de la version trouvée si `next`. */
+      openReleaseNotes: (next: boolean) => store.openReleaseNotes(next).catch(fail),
       /** Retire puis réinstalle le hook, après une erreur d'installation. */
       retry: () =>
         store

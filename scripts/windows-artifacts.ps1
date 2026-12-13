@@ -23,6 +23,10 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 Get-ChildItem $Out -File | Remove-Item
 
 Copy-Item $setup (Join-Path $Out "${published}_${version}_x64-setup.exe")
+# Signature minisign de la mise à jour, écrite par `tauri build` quand la release la demande.
+if (Test-Path "$setup.sig") {
+    Copy-Item "$setup.sig" (Join-Path $Out "${published}_${version}_x64-setup.exe.sig")
+}
 
 # Archive portable : l'exécutable seul, sous le nom du produit. Les réglages restent dans
 # %APPDATA%\Wildya\CPS Limiter, comme avec l'installeur ; WebView2 doit être présent (Windows 11

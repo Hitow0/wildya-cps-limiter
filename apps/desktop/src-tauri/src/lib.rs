@@ -19,6 +19,7 @@ mod host;
 mod session;
 mod store;
 mod tray;
+mod update;
 mod window;
 
 use std::time::Duration;
@@ -82,9 +83,12 @@ pub fn run() {
     if let Some(pid) = relaunched {
         elevation::wait_for_exit(pid, Duration::from_secs(10));
     }
-    let host = load_host(relaunched.is_some());
+    // « Redémarrer maintenant » après une mise à jour continue la session, comme une relance.
+    let updated = update::take_restart_mark(store::dir().as_deref());
+    let host = load_host(relaunched.is_some() || updated);
     // Une relance en administrateur montre toujours la fenêtre : le joueur vient de la demander.
     let hidden = relaunched.is_none()
+        && !updated
         && (autostart::launched_by(std::env::args()) || host.preferences().start_minimized);
 
     let app = tauri::Builder::default()
@@ -95,7 +99,11 @@ pub fn run() {
         // Notifications Windows, appelées seulement depuis le Rust : aucune permission côté
         // interface (capabilities/main.json).
         .plugin(tauri_plugin_notification::init())
+        // Mise à jour signée (WCL-040), pilotée depuis le Rust seulement : aucune permission du
+        // plugin côté interface.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(host)
+        .manage(update::Updates::default())
         .invoke_handler(tauri::generate_handler![
             commands::get_state,
             commands::set_config,
@@ -107,6 +115,9 @@ pub fn run() {
             commands::set_preferences,
             commands::get_about,
             commands::open_website,
+            commands::check_update,
+            commands::install_update,
+            commands::open_release_notes,
         ])
         .setup(move |app| {
             let host = app.state::<host::Host>();
@@ -116,6 +127,7 @@ pub fn run() {
                 window::show_main(app.handle());
             }
             host::spawn_pump(app.handle().clone());
+            update::spawn(app.handle().clone());
             Ok(())
         })
         .build(tauri::generate_context!());
@@ -132,12 +144,14 @@ pub fn run() {
         RunEvent::ExitRequested { code, api, .. } => {
             // `code` est vide quand la dernière fenêtre se ferme : on reste dans la zone de
             // notification. Un `exit(…)` explicite (menu « Quitter ») porte un code.
-            if code.is_none()
-                && handle.webview_windows().is_empty()
-                && handle.state::<host::Host>().preferences().close_to_tray
-            {
-                api.prevent_exit();
-                tray::notify_first_close(handle);
+            if code.is_none() && handle.webview_windows().is_empty() {
+                if handle.state::<host::Host>().preferences().close_to_tray {
+                    api.prevent_exit();
+                    tray::notify_first_close(handle);
+                } else {
+                    // Fermer la fenêtre quitte : une mise à jour prête s'installe maintenant.
+                    update::install_on_quit(handle);
+                }
             }
         }
         // Retire le hook avant la fin du processus (Windows le ferait aussi, à la fin du thread).

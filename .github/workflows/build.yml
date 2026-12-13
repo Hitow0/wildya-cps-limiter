@@ -26,6 +26,10 @@ on:
         description: Échouer si un fichier publié n'est pas signé (version stable)
         type: boolean
         default: false
+      updater:
+        description: Signer la mise à jour (minisign, secret TAURI_SIGNING_PRIVATE_KEY) pour latest.json
+        type: boolean
+        default: false
     outputs:
       version:
         description: Version construite
@@ -88,10 +92,27 @@ jobs:
             Set-Content "$env:RUNNER_TEMP\tauri.sign.json"
           "config=--config $env:RUNNER_TEMP\tauri.sign.json" >> $env:GITHUB_OUTPUT
 
+      # Signature de la mise à jour (WCL-040) : `tauri build` écrit le `.sig` minisign de
+      # l'installeur avec la clé privée, qui ne quitte jamais les secrets.
+      - name: Mise à jour signée
+        id: updater
+        if: inputs.updater
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw 'Mise à jour demandée sans le secret TAURI_SIGNING_PRIVATE_KEY.' }
+          @{ bundle = @{ createUpdaterArtifacts = $true } } | ConvertTo-Json -Depth 5 |
+            Set-Content "$env:RUNNER_TEMP\tauri.updater.json"
+          "config=--config $env:RUNNER_TEMP\tauri.updater.json" >> $env:GITHUB_OUTPUT
+
       # `--locked` va à cargo : Cargo.lock doit être à jour.
       - name: Build release et installeur
         working-directory: apps/desktop
-        run: npx tauri build ${{ steps.sign.outputs.config }} -- --locked
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.updater && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.updater && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: npx tauri build ${{ steps.sign.outputs.config }} ${{ steps.updater.outputs.config }} -- --locked
 
       - name: Fichiers publiés
         shell: pwsh

@@ -12,6 +12,7 @@ import type {
   SessionTotals,
   Status,
   TrialPress,
+  UpdateInfo,
 } from '../types/contract';
 
 /**
@@ -37,6 +38,18 @@ export const host = {
 
   /** Ouvre le site officiel dans le navigateur par défaut. */
   openWebsite: () => invoke<undefined>('open_website'),
+
+  /**
+   * Cherche une version plus récente et, pour une installation, la télécharge ; `null` : à jour.
+   * Rejetée avec un message si GitHub ne répond pas ou si la signature est refusée.
+   */
+  checkUpdate: () => invoke<UpdateInfo | null>('check_update'),
+
+  /** Installe la mise à jour prête ; le limiteur se ferme puis se relance. */
+  installUpdate: () => invoke<undefined>('install_update'),
+
+  /** Page de la version installée, ou de la version trouvée si `next`. */
+  openReleaseNotes: (next: boolean) => invoke<undefined>('open_release_notes', { next }),
 
   /** Zone d'essai : raison de l'appui selon les réglages en vigueur, `null` pour un relâchement. */
   trialPress: (press: TrialPress) => invoke<Reason | null>('trial_press', { press }),

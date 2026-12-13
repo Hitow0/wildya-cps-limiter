@@ -209,6 +209,12 @@ export const fr = {
       title: 'Statistiques réinitialisées',
       sub: "Le moteur garde sa fenêtre d'1 s : pas de rafale possible.",
     },
+    update: {
+      none: { title: 'Limiteur à jour', sub: 'Aucune version plus récente publiée.' },
+      found: (version: string) => `Version ${version} trouvée`,
+      ready: "Téléchargée, signature vérifiée : elle s'installera quand tu quitteras le limiteur.",
+      portable: 'Copie portable : télécharge-la depuis sa page.',
+    },
     applied: {
       limit: (n: number) => ({
         title: `Limite à ${String(n)} CPS`,
@@ -398,6 +404,18 @@ export const fr = {
       see: 'Voir dans Clics',
       hide: 'Masquer',
     },
+    update: {
+      code: 'UPDATE',
+      readyTitle: (version: string) => `Mise à jour ${version} prête`,
+      ready:
+        "Téléchargée, signature vérifiée. Elle s'installe quand tu quittes le limiteur, jamais pendant une partie.",
+      portableTitle: (version: string) => `Version ${version} disponible`,
+      portable:
+        'Copie portable : télécharge la nouvelle version depuis sa page, puis remplace ce fichier.',
+      restart: 'Redémarrer maintenant',
+      notes: 'Notes de version',
+      hide: 'Masquer',
+    },
   },
   settings: {
     title: 'Paramètres',
@@ -424,6 +442,9 @@ export const fr = {
       trayOffDesc: 'Fermer la fenêtre quitte le limiteur.',
       minimized: 'Lancer minimisé',
       minimizedDesc: 'Ouvre directement dans la zone de notification.',
+      updates: 'Rechercher les mises à jour',
+      updatesDesc:
+        "Lit la dernière version publiée sur GitHub au lancement, puis toutes les 6 h. Rien n'est envoyé.",
       language: 'Langue',
       languageDesc: "L'interface est prête pour d'autres langues.",
       french: 'Français',
@@ -472,6 +493,9 @@ export const fr = {
       license: 'Licence',
       licenseValue: 'Tous droits réservés',
       openWebsite: 'Site officiel',
+      checkUpdates: 'Vérifier les mises à jour',
+      checkingUpdates: 'Vérification…',
+      releaseNotes: 'Notes de version',
     },
   },
 } as const;

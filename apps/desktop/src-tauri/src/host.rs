@@ -80,6 +80,7 @@ impl Host {
                 injected_clicks_seen: false,
                 game_out_of_reach: false,
                 hook_restores: 0,
+                update: None,
             }),
             session: Mutex::new(Session::new()),
             subscribers: Mutex::new(Vec::new()),
