@@ -12,6 +12,8 @@ Dans l'onglet **Releases** du dépôt, ouvre la dernière version et télécharg
 | `Wildya.CPS.Limiter_x.y.z_x64-portable.zip` | Sans installation : l'exécutable seul, à lancer depuis le dossier de ton choix |
 | `SHA256SUMS.txt` | Pour vérifier les deux fichiers ci-dessus |
 
+Un seul fichier suffit : l'installeur, ou l'archive si tu ne veux rien installer. `latest.json` et le fichier `.sig` servent à la mise à jour automatique : l'application les lit seule, ne les télécharge pas.
+
 Les versions marquées *Pre-release* (`-beta`, `-rc`) sont des versions de test.
 
 ## Vérifier le téléchargement
