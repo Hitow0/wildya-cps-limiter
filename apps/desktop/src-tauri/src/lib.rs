@@ -47,15 +47,30 @@ fn load_stored<T: store::Stored>(dir: Option<&std::path::Path>) -> T {
     loaded.value
 }
 
-/// Crée l'état de l'hôte : réglages enregistrés, avec le mode, la limite et le périmètre par
-/// défaut des préférences ; démarrage avec Windows relu dans le registre.
-fn load_host() -> host::Host {
+/// Réglages du démarrage : ceux enregistrés, avec le mode, la limite et le périmètre par défaut
+/// des préférences. Une relance en administrateur continue la session : elle reprend tels quels
+/// les réglages enregistrés juste avant (`Host::save_config`). Avec les défauts, la limite
+/// revenait à 18 au milieu d'une partie (trouvé en jeu, WCL-035).
+pub(crate) fn startup_config(
+    preferences: &contract::Preferences,
+    saved: contract::Config,
+    relaunched: bool,
+) -> contract::Config {
+    if relaunched {
+        saved
+    } else {
+        preferences.launch_config(&saved)
+    }
+}
+
+/// Crée l'état de l'hôte : réglages du démarrage ; démarrage avec Windows relu dans le registre.
+fn load_host(relaunched: bool) -> host::Host {
     let dir = store::dir();
     let saved = load_stored::<contract::Config>(dir.as_deref());
     let mut preferences = load_stored::<contract::Preferences>(dir.as_deref());
     preferences.autostart = autostart::is_enabled();
     autostart::refresh();
-    let config = preferences.launch_config(&saved);
+    let config = startup_config(&preferences, saved, relaunched);
     host::Host::new(elevation::is_elevated(), config, dir).with_preferences(preferences)
 }
 
@@ -67,7 +82,7 @@ pub fn run() {
     if let Some(pid) = relaunched {
         elevation::wait_for_exit(pid, Duration::from_secs(10));
     }
-    let host = load_host();
+    let host = load_host(relaunched.is_some());
     // Une relance en administrateur montre toujours la fenêtre : le joueur vient de la demander.
     let hidden = relaunched.is_none()
         && (autostart::launched_by(std::env::args()) || host.preferences().start_minimized);

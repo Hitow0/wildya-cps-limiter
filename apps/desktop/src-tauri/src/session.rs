@@ -6,7 +6,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use cps_engine::{Stats, stats};
-use win_input::{Game, Input, Kind, Record, ScopeRules, clock};
+use win_input::{Game, Input, Kind, Process, Record, ScopeRules, clock};
 
 use crate::contract::{
     Button, Click, Config, Cps, EngineState, HookTiming, MinecraftState, Mode, Reason, Scope,
@@ -87,6 +87,77 @@ impl GameInfo {
         version: None,
         out_of_reach: false,
     };
+}
+
+/// Un processus suivi jusqu'à sa fin (`win_input::Process`, ou un faux dans les tests).
+pub trait Watched {
+    fn pid(&self) -> u32;
+    fn alive(&self) -> bool;
+}
+
+impl Watched for Process {
+    fn pid(&self) -> u32 {
+        Process::pid(self)
+    }
+
+    fn alive(&self) -> bool {
+        Process::alive(self)
+    }
+}
+
+/// Jeu hors de portée (UIPI), retenu quand il quitte le premier plan.
+///
+/// Le hook ne voit pas les clics d'un jeu élevé, et l'alerte propose de relancer le limiteur en
+/// administrateur. Liée au seul premier plan, elle disparaissait dès que le joueur passait sur le
+/// limiteur pour cliquer le bouton (trouvé en jeu, WCL-035). Elle reste donc tant que ce jeu
+/// tourne ; un jeu à portée revenu au premier plan, ou la fin du processus, l'efface.
+#[derive(Debug)]
+pub struct Unreachable<P> {
+    /// Le jeu au premier plan est hors de portée.
+    front: bool,
+    /// Le dernier jeu vu hors de portée, suivi jusqu'à sa fin.
+    kept: Option<P>,
+}
+
+impl<P: Watched> Unreachable<P> {
+    pub const fn new() -> Self {
+        Self {
+            front: false,
+            kept: None,
+        }
+    }
+
+    /// Le premier plan a changé. Un jeu au premier plan décide : retenu s'il est hors de portée,
+    /// oublié sinon. Une autre fenêtre (le limiteur, Discord…) ne change rien au jeu retenu.
+    pub fn foreground(
+        &mut self,
+        game: bool,
+        out_of_reach: bool,
+        pid: u32,
+        open: impl FnOnce(u32) -> Option<P>,
+    ) {
+        if !game {
+            self.front = false;
+            return;
+        }
+        self.front = out_of_reach;
+        self.kept = if out_of_reach {
+            match self.kept.take() {
+                Some(kept) if kept.pid() == pid => Some(kept),
+                _ => open(pid),
+            }
+        } else {
+            None
+        };
+    }
+
+    /// Vrai si un jeu hors de portée est au premier plan, ou tourne encore derrière.
+    pub fn now(&mut self) -> bool {
+        if self.kept.as_ref().is_some_and(|kept| !kept.alive()) {
+            self.kept = None;
+        }
+        self.front || self.kept.is_some()
+    }
 }
 
 /// Ce que l'état du moteur lit sur l'entrée Windows démarrée.
@@ -172,6 +243,7 @@ pub struct Session {
     lifecycle: Lifecycle,
     foreground_changes: u32,
     game: GameInfo,
+    unreachable: Unreachable<Process>,
 }
 
 impl Session {
@@ -196,6 +268,7 @@ impl Session {
             lifecycle: Lifecycle::default(),
             foreground_changes: u32::MAX,
             game: GameInfo::NONE,
+            unreachable: Unreachable::new(),
         }
     }
 
@@ -379,6 +452,13 @@ impl Session {
             if changes != self.foreground_changes {
                 self.foreground_changes = changes;
                 let fg = input.foreground();
+                let out_of_reach = fg.out_of_reach(win_input::self_elevated());
+                self.unreachable.foreground(
+                    fg.game != Game::None,
+                    out_of_reach,
+                    fg.pid,
+                    Process::open,
+                );
                 self.game = match fg.game {
                     Game::None => GameInfo::NONE,
                     game => GameInfo {
@@ -387,13 +467,14 @@ impl Session {
                         } else {
                             MinecraftState::Unsupported
                         },
-                        out_of_reach: fg.out_of_reach(win_input::self_elevated()),
+                        out_of_reach,
                         process: (!fg.process.is_empty()).then_some(fg.process),
                         version: fg.version,
                     },
                 };
             }
         }
+        self.game.out_of_reach = self.unreachable.now();
         &self.game
     }
 
@@ -430,6 +511,68 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(Debug)]
+    struct Fake {
+        pid: u32,
+        alive: std::rc::Rc<std::cell::Cell<bool>>,
+    }
+
+    impl Watched for Fake {
+        fn pid(&self) -> u32 {
+            self.pid
+        }
+
+        fn alive(&self) -> bool {
+            self.alive.get()
+        }
+    }
+
+    /// Le scénario du test en jeu : jeu élevé au premier plan, passage sur le limiteur pour
+    /// cliquer « Relancer en administrateur », puis fin du jeu.
+    #[test]
+    fn an_elevated_game_stays_out_of_reach_while_it_runs() {
+        let alive = std::rc::Rc::new(std::cell::Cell::new(true));
+        let open = |pid| {
+            Some(Fake {
+                pid,
+                alive: alive.clone(),
+            })
+        };
+        let mut reach = Unreachable::new();
+        assert!(!reach.now());
+
+        reach.foreground(true, true, 42, open);
+        assert!(reach.now(), "jeu élevé au premier plan");
+        reach.foreground(false, false, 7, open);
+        assert!(
+            reach.now(),
+            "le limiteur au premier plan, le jeu élevé tourne"
+        );
+        reach.foreground(true, true, 42, |_| {
+            panic!("déjà suivi : pas de réouverture")
+        });
+        assert!(reach.now());
+        reach.foreground(false, false, 7, open);
+        alive.set(false);
+        assert!(!reach.now(), "le jeu élevé s'est fermé");
+
+        alive.set(true);
+        reach.foreground(true, true, 42, open);
+        reach.foreground(true, false, 43, open);
+        assert!(
+            !reach.now(),
+            "un jeu à portée au premier plan efface l'alerte"
+        );
+
+        reach.foreground(true, true, 44, |_| None::<Fake>);
+        assert!(
+            reach.now(),
+            "processus illisible : signalé tant qu'il est au premier plan"
+        );
+        reach.foreground(false, false, 7, open);
+        assert!(!reach.now());
+    }
 
     /// Chaque transition du diagramme d'OVERVIEW.md, sans hook réel.
     #[test]

@@ -79,6 +79,8 @@ pub struct Foreground {
     pub elevated: Option<bool>,
     /// Vrai si c'est une fenêtre du limiteur lui-même.
     pub own: bool,
+    /// Processus de la fenêtre (0 : aucune).
+    pub pid: u32,
 }
 
 impl Foreground {
@@ -89,6 +91,7 @@ impl Foreground {
         version: None,
         elevated: Some(false),
         own: false,
+        pid: 0,
     };
 
     /// Vrai si Windows empêche le hook de voir les clics de cette fenêtre (UIPI) : fenêtre élevée,
@@ -268,6 +271,7 @@ fn read_window(hwnd: HWND, rules: &ScopeRules) -> Foreground {
         class,
         elevated,
         own,
+        pid,
     }
 }
 
@@ -293,12 +297,28 @@ fn evaluate(hwnd: HWND) {
     CHANGES.fetch_add(1, Ordering::Relaxed);
 }
 
-/// Relecture périodique : réévalue si le premier plan n'est plus la fenêtre évaluée.
+/// Relecture périodique : réévalue si le premier plan n'est plus la fenêtre évaluée. Relit aussi
+/// la version tant qu'elle manque : Lunar recrée sa fenêtre au lancement, d'abord sans titre.
 fn poll() {
     // SAFETY: simple lecture.
     let current = unsafe { GetForegroundWindow() };
-    if !current.is_null() && current as isize != EVALUATED.load(Ordering::Relaxed) {
+    if current.is_null() {
+        return;
+    }
+    if current as isize != EVALUATED.load(Ordering::Relaxed) {
         evaluate(current);
+        return;
+    }
+    let missing = {
+        let fg = FOREGROUND.lock().unwrap_or_else(PoisonError::into_inner);
+        fg.game != Game::None && !fg.own && fg.version.is_none()
+    };
+    if missing && let Some(version) = version_in(&window_title(current)) {
+        FOREGROUND
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .version = Some(version);
+        CHANGES.fetch_add(1, Ordering::Relaxed);
     }
 }
 
