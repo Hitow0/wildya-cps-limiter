@@ -114,7 +114,9 @@ describe('Paramètres', () => {
     const { fake, dialog, tab } = await openSettings();
     tab('À propos');
     expect(await within(dialog).findByText('1.0.0+3f2a9c1 · Windows x64')).toBeInTheDocument();
-    expect(within(dialog).getByText('Non signé · build de développement')).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('Non signé · préversion ou build de développement'),
+    ).toBeInTheDocument();
     expect(within(dialog).getByText('Tous droits réservés')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Site officiel' }));
     expect(fake.calls).toEqual(['openWebsite']);

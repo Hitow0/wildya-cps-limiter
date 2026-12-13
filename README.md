@@ -4,7 +4,7 @@
 
 <p align="center">Garde tes clics sous la limite du serveur Wildya Network.<br>Aucun clic retardé, rejoué ni ajouté.</p>
 
-> **Statut : en conception.** La maquette et l'[ADR-001](docs/adr/ADR-001.md) ont été validées le 12 décembre 2026. Le moteur n'est pas encore écrit et aucune version n'est publiée. Prochaine étape : le prototype technique ([ROADMAP](ROADMAP.md)).
+> **Statut : version candidate en préparation.** L'application est terminée et testée en jeu (1.8.9, Windows 11). Aucune version n'est encore publiée : la première sera la v1.0.0-rc.1, une préversion ([ROADMAP](ROADMAP.md)).
 
 ![Tableau de bord pendant une limitation](docs/images/dashboard.png)
 
@@ -16,7 +16,7 @@ Wildya CPS Limiter est une application Windows qui observe les appuis du bouton 
 
 Elle ne touche pas au jeu : ni injection dans Minecraft, ni lecture de sa mémoire, ni driver noyau. Elle ne promet pas d'être indétectable et ne contourne aucun anticheat.
 
-## Fonctionnalités prévues (V1)
+## Fonctionnalités
 
 - **Smart CPS Limiter** : limite réglable de 1 à 20 CPS, 18 par défaut, calculée sur une seconde glissante.
 - **Lissage** pensé pour les 20 ticks par seconde du jeu : Désactivé, Standard ou Fort.
@@ -25,13 +25,15 @@ Elle ne touche pas au jeu : ni injection dans Minecraft, ni lecture de sa mémoi
 - **Périmètre** : Minecraft uniquement (détection du premier plan, sans injection) ou global.
 - **Visualisation** : CPS en direct (détectés, transmis, bloqués), timeline des clics, histogramme sur 30 s, journal avec la raison de chaque blocage, fluidité et régularité.
 - **Zone de notification** : le limiteur continue fenêtre fermée ; menu pour changer de mode ou le couper.
-- **Rien ne sort du PC** : pas de télémétrie, réglages locaux, statistiques en mémoire.
+- **Minecraft en administrateur** : le limiteur le signale et se relance en administrateur, avec ton accord, en gardant tes réglages.
+- **Mises à jour signées** : téléchargées en arrière-plan, signature vérifiée, installées quand tu quittes le limiteur, jamais pendant une partie.
+- **Rien ne sort du PC** : pas de télémétrie, réglages locaux, statistiques en mémoire. Seule requête réseau : la lecture de la dernière version publiée, désactivable.
 
 Le fonctionnement détaillé est dans [CPS_ALGORITHM.md](docs/architecture/CPS_ALGORITHM.md).
 
 ## Captures
 
-Captures de la maquette validée. L'application réelle suivra cette maquette.
+Captures de la maquette validée, que l'application reprend. Des captures du build final, prises en jeu, les remplaceront à la v1.0.0.
 
 | Clics | Limiteur |
 | --- | --- |
@@ -45,12 +47,12 @@ Tous les écrans et leurs états : [SCREENS.md](docs/design/SCREENS.md).
 
 ## Installation
 
-Aucune version n'est encore disponible. La V1 sera livrée en deux formats, pour Windows 10 et 11 x64 :
+Deux formats, pour Windows 10 et 11 x64 :
 
-- un installeur par utilisateur, sans droits administrateur ;
-- une archive portable.
+- un installeur par utilisateur, sans droits administrateur, mis à jour automatiquement ;
+- une archive portable, à remplacer à la main pour changer de version.
 
-Chaque version est accompagnée d'un fichier `SHA256SUMS.txt` pour vérifier le téléchargement. La version stable sera signée (Authenticode) ; une préversion peut ne pas l'être. Guide du joueur : [INSTALLATION.md](docs/user/INSTALLATION.md). Détails : [RELEASE.md](docs/deployment/RELEASE.md).
+Chaque version est accompagnée d'un fichier `SHA256SUMS.txt` pour vérifier le téléchargement. Une version stable est toujours signée (Authenticode) ; une préversion peut ne pas l'être. Guide du joueur : [INSTALLATION.md](docs/user/INSTALLATION.md). Détails : [RELEASE.md](docs/deployment/RELEASE.md).
 
 > Le dépôt est privé jusqu'à la v1.0.0, puis public : ses releases seront alors le canal de téléchargement (question Q8 de l'ADR).
 
@@ -64,10 +66,12 @@ Chaque version est accompagnée d'un fichier `SHA256SUMS.txt` pour vérifier le 
 | Debounce | 0 à 10 ms | 0 ms |
 | Périmètre | Minecraft uniquement, Global | Minecraft uniquement |
 | Boutons limités | Clic gauche, clic droit | Clic gauche seul |
-| Lancement | Au démarrage de Windows, minimisé | Au démarrage, fenêtre ouverte |
+| Lancement | Au démarrage de Windows, minimisé | Lancement manuel, fenêtre ouverte |
+| Fermeture de la fenêtre | Réduire dans la zone de notification ou quitter | Réduire |
+| Mises à jour | Vérification automatique activée ou non | Activée |
 | Thème | Sombre, clair, système | Sombre |
 
-Tout réglage s'applique immédiatement, même en pleine partie. Les réglages sont enregistrés dans `%APPDATA%\Wildya\CPS Limiter`.
+Tout réglage s'applique immédiatement, même en pleine partie. Les réglages sont enregistrés dans `%APPDATA%\Wildya\CPS Limiter`. À chaque lancement, le mode, la limite et le périmètre reprennent les valeurs par défaut choisies dans Paramètres, Comportement.
 
 ## Technologies
 
@@ -77,7 +81,7 @@ Tout réglage s'applique immédiatement, même en pleine partie. Les réglages s
 | Moteur | Rust | Pas de ramasse-miettes dans le hook, mémoire sûre. |
 | Application | Tauri 2 | Exécutable léger, zone de notification, commandes et événements typés. |
 | Interface | React, TypeScript, Vite, Tailwind CSS, Lucide | Interface web légère qui reprend la charte du site Wildya. |
-| Graphiques | Canvas 2D (timeline), Recharts (histogramme) | 30 images par seconde sans surcharger React. |
+| Graphiques | HTML et CSS, sans bibliothèque : timeline en ruban déplacé par translation, histogramme rafraîchi 4 fois par seconde | 30 images par seconde sans surcharger React ([mesures](docs/development/TESTING.md#performance)). |
 
 Les choix et les options écartées sont justifiés dans l'[ADR-001](docs/adr/ADR-001.md).
 
@@ -98,7 +102,7 @@ Sur les versions récentes (mesuré sur 26.2), le jeu lit les clics par une voie
 
 ## Releases
 
-Les versions publiées apparaîtront dans l'onglet [Releases](https://github.com/Hitow0/wildya-cps-limiter/releases) du dépôt, avec l'installeur, l'archive portable, `SHA256SUMS.txt` et les notes de version. Historique : [CHANGELOG.md](CHANGELOG.md).
+Chaque version est publiée dans l'onglet [Releases](https://github.com/Hitow0/wildya-cps-limiter/releases) du dépôt, avec l'installeur, l'archive portable, `SHA256SUMS.txt`, les notes de version et le manifeste de mise à jour. Historique : [CHANGELOG.md](CHANGELOG.md).
 
 ## FAQ
 
@@ -118,7 +122,10 @@ Le jeu traite les clics 20 fois par seconde (un tick toutes les 50 ms). Deux cli
 Si ta souris est réglée à 0 ms de debounce, un seul appui peut parfois compter double (rebond du switch). Le réglage ignore un appui trop proche du précédent. Trop haut, il coupe aussi des appuis butterfly : commence bas.
 
 **Mon antivirus se plaint.**
-Un hook souris global peut ressembler à un logiciel espion pour certaines heuristiques. Les binaires officiels sont signés ; vérifie la signature et la somme SHA-256 avant de lancer. Voir [SECURITY.md](docs/security/SECURITY.md).
+Un hook souris global peut ressembler à un logiciel espion pour certaines heuristiques. Vérifie la somme SHA-256 et, pour une version stable, la signature avant de lancer : [INSTALLATION.md](docs/user/INSTALLATION.md). Voir aussi [SECURITY.md](docs/security/SECURITY.md).
+
+**Mes réglages changent au lancement.**
+Le mode, la limite et le périmètre reprennent à chaque lancement les valeurs par défaut de Paramètres, Comportement. Règle-les là pour garder ta limite d'une partie à l'autre.
 
 **macOS ou Linux ?**
 Pas en V1.
