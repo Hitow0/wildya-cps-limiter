@@ -222,6 +222,29 @@ mod tests {
         assert_eq!(loaded.rejected, ["defaultLimit"]);
     }
 
+    /// Un fichier d'avant WCL-040 n'a pas `checkUpdates` : la vérification reste active, sans
+    /// rien signaler.
+    #[test]
+    fn older_preferences_keep_update_checks_on() {
+        let dir = TempDir::new("older-preferences");
+        std::fs::create_dir_all(&dir.0).unwrap();
+        std::fs::write(
+            dir.0.join("preferences.json"),
+            r#"{ "version": 1, "autostart": false, "closeToTray": true, "defaultLimit": 17 }"#,
+        )
+        .unwrap();
+        let loaded = load::<Preferences>(&dir.0);
+        assert!(loaded.value.check_updates);
+        assert_eq!(loaded.value.default_limit, 17);
+        assert!(loaded.rejected.is_empty());
+        std::fs::write(
+            dir.0.join("preferences.json"),
+            r#"{ "checkUpdates": false }"#,
+        )
+        .unwrap();
+        assert!(!load::<Preferences>(&dir.0).value.check_updates);
+    }
+
     #[test]
     fn unreadable_file_is_set_aside() {
         let dir = TempDir::new("corrupt");
