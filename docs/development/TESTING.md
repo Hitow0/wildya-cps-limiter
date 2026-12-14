@@ -166,16 +166,16 @@ Bilan du 13 décembre 2026 : critères d'acceptation V1 du [PRD](../product/PRD.
 | Processeur sous 1 % et mémoire sous 40 Mo, fenêtre fermée | WCL-034 : 0,27 % d'un cœur ; T7 : 0,50 %, 5,2 Mo de mémoire de travail | Atteint |
 | Blocage confirmé sur 1.8.9 et sur une version récente (T1, T2) | 1.8.9 : T1 réussi (Lunar). Version récente : T2 échoué sur 26.2 (R2) ; décision Q3 du 12 décembre 2026 : la V1 vise 1.8.9 et 1.7.10, les versions récentes sont signalées, jamais filtrées | Atteint pour 1.8.9 ; critère « version récente » remplacé par la décision Q3 |
 | La souris retrouve un fonctionnement normal après arrêt | Tests du cycle de vie (#68) : arrêt, reprise, crash simulé ; désinstallation vérifiée par l'installeur | Partiel : pas de mesure en jeu après « Quitter » |
-| Binaires signés, sommes SHA-256 publiées, documentation à jour | Sommes : `SHA256SUMS.txt` publié avec la rc ; quatre fichiers revérifiés après téléchargement. Signature Authenticode : absente, décision Q7 (une préversion peut sortir non signée, une version stable non). Documentation : WCL-041 et WCL-042 | Partiel : signature à la v1.0.0 |
+| Binaires signés, sommes SHA-256 publiées, documentation à jour | Sommes : `SHA256SUMS.txt` publié avec la rc ; quatre fichiers revérifiés après téléchargement. Signature Authenticode : absente ; abandonnée le 13 décembre 2026 après le refus de SignPath Foundation (Q7). Documentation : WCL-041 et WCL-042 | Sommes et documentation atteintes ; signature abandonnée (Q7) |
 
 | Avant chaque release | Résultat |
 | --- | --- |
 | CI verte sur la branche `release/*` | Verte sur le commit tagué `3793fd8` (PR #80 vers `main`, non fusionnée : une préversion part de sa branche). Deux corrections avant : le test du bandeau des clics injectés, instable sous charge, et le banc du prototype, bloqué par le `clippy.toml` racine |
 | T1, T3, T6 et T7 rejoués sur le build signé | À faire en jeu sur la rc installée (build non signé) |
 | Installation, mise à jour et désinstallation sur une machine propre | Installeur téléchargé, installé en silencieux sur le PC de développement : registre en 1.0.0-rc.1, éditeur Wildya Network, raccourci du menu Démarrer, À propos `1.0.0-rc.1+3793fd8`, moteur en veille. Désinstallé : dossier, registre et raccourci retirés, réglages gardés. Archive portable : même version, même build. La mise à jour est vérifiée sur des builds locaux ([WCL-040](#mise-à-jour-signée-wcl-040)) ; depuis la rc, elle attend une version suivante et le dépôt public. Reste : une machine propre |
-| Signature et sommes SHA-256 vérifiées sur les fichiers téléchargés | Sommes : `OK` pour les quatre fichiers, par `checksums.mjs` et par la commande PowerShell du guide. Signature de mise à jour valide, clé `944D02CAA5D318E8`, version signée 1.0.0-rc.1. `latest.json` : version, deux plateformes, adresse de l'installeur de ce tag, signature identique au `.sig`. Authenticode : `NotSigned`, attendu pour une préversion (Q7) |
+| Signature et sommes SHA-256 vérifiées sur les fichiers téléchargés | Sommes : `OK` pour les quatre fichiers, par `checksums.mjs` et par la commande PowerShell du guide. Signature de mise à jour valide, clé `944D02CAA5D318E8`, version signée 1.0.0-rc.1. `latest.json` : version, deux plateformes, adresse de l'installeur de ce tag, signature identique au `.sig`. Authenticode : `NotSigned`, attendu (Q7) |
 
-La rc est un brouillon de release, publié par le mainteneur. Restent pour WCL-043 : T1, T3, T6 et T7 rejoués en jeu sur la rc installée, l'inventaire et le changement de mode en combat, la souris en jeu après « Quitter », et une machine propre. La signature Authenticode viendra à la v1.0.0.
+La rc est un brouillon de release, publié par le mainteneur. Restent pour WCL-043 : T1, T3, T6 et T7 rejoués en jeu sur la rc installée, l'inventaire et le changement de mode en combat, la souris en jeu après « Quitter », et une machine propre. Pas de signature Authenticode (Q7).
 
 ## Compatibilité
 

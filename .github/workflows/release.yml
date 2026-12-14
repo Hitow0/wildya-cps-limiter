@@ -1,6 +1,6 @@
 name: Release
 
-# Release complète à partir d'un tag vX.Y.Z (WCL-040) : build Windows, signature, sommes,
+# Release complète à partir d'un tag vX.Y.Z (WCL-040) : build Windows, signature de mise à jour, sommes,
 # manifeste de mise à jour, puis brouillon de release. Le mainteneur relit et publie lui-même.
 # Une préversion (-beta.N, -rc.N) sort en prerelease : la mise à jour automatique ne la propose
 # pas, elle ne lit que la dernière release stable.
@@ -54,13 +54,8 @@ jobs:
   build:
     name: build
     needs: prepare
-    permissions:
-      contents: read
-      actions: read
     uses: ./.github/workflows/build.yml
     with:
-      sign: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
-      require-signature: ${{ needs.prepare.outputs.prerelease == 'false' }}
       updater: true
     secrets: inherit
 
@@ -108,7 +103,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
-          SIGNED: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
         run: |
           setup=(dist/*-setup.exe)
           name=$(basename "${setup[0]}")
@@ -119,11 +113,7 @@ jobs:
             echo
             echo "---"
             echo
-            if [[ "$SIGNED" == true ]]; then
-              echo "Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org). [Code signing policy](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/security/CODE_SIGNING.md)"
-            else
-              echo "Version non signée. [Code signing policy](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/security/CODE_SIGNING.md)"
-            fi
+            echo "Le limiteur n'a pas de signature Authenticode : au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Clique sur « Informations complémentaires », puis « Exécuter quand même » ([guide d'installation](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/user/INSTALLATION.md))."
           } > "$RUNNER_TEMP/body.md"
           flags=(--draft --verify-tag --title "Wildya CPS Limiter $VERSION" --notes-file "$RUNNER_TEMP/body.md")
           [[ "$PRERELEASE" == true ]] && flags+=(--prerelease)

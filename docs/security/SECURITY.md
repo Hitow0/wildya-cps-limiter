@@ -92,12 +92,11 @@ L'application ne connaît pas le pseudo du joueur, ne lit pas le jeu, n'enregist
 
 ## Signature et intégrité
 
-- Binaires Windows signés Authenticode, horodatés, avant la première version stable. Décision du 13 décembre 2026 (Q7) : signature câblée, activée quand le signataire et le service seront choisis ; une préversion peut sortir sans signature.
-- Signature faite par un service de signature dans le cloud, appelé par la CI de release. **Aucune clé privée ni aucun certificat dans le dépôt**, ni dans un artefact de build : la commande du service est une variable du dépôt, ses identifiants un secret.
-- Chaque build vérifie les signatures des fichiers publiés : valides, intégrées, horodatées, au nom de l'éditeur attendu. Une version stable échoue sans elles.
-- Secrets dans les secrets du dépôt tant qu'il est privé : GitHub Free n'offre pas d'environnement protégé sur un dépôt privé. Ils passent dans l'environnement `release`, protégé par une validation manuelle, quand le dépôt devient public (v1.0.0).
+- Pas de signature Authenticode, v1.0.0 comprise. Décision du 13 décembre 2026 (Q7) : SignPath Foundation, qui signe gratuitement des projets open source, a jugé le projet trop récent, et un certificat payant est écarté. Windows SmartScreen avertit donc au premier lancement.
+- Versions construites par GitHub Actions depuis le tag, jamais sur un PC. **Aucune clé privée ni aucun certificat dans le dépôt**, ni dans un artefact de build.
+- Secrets dans les secrets du dépôt : un workflow lancé par la pull request d'un fork ne les reçoit pas, et seul le mainteneur pousse les tags. Les passer dans un environnement `release` protégé reste possible ([RELEASE.md](../deployment/RELEASE.md#secrets)).
 - `SHA256SUMS.txt` publié avec chaque release, revérifié par la CI ; procédure des joueurs dans [INSTALLATION.md](../user/INSTALLATION.md#vérifier-le-téléchargement).
-- Mises à jour signées à part, par la clé de mise à jour de Tauri (minisign) : clé publique dans `tauri.conf.json`, clé privée et mot de passe dans les secrets de la CI, créés par le mainteneur ([RELEASE.md](../deployment/RELEASE.md#clé-de-mise-à-jour)). Cette signature vaut aussi pour une préversion sans Authenticode.
+- Mises à jour signées à part, par la clé de mise à jour de Tauri (minisign) : clé publique dans `tauri.conf.json`, clé privée et mot de passe dans les secrets de la CI, créés par le mainteneur ([RELEASE.md](../deployment/RELEASE.md#clé-de-mise-à-jour)). L'application refuse une mise à jour qui ne lui correspond pas.
 
 ## Chaîne d'approvisionnement
 
@@ -116,7 +115,7 @@ Une vulnérabilité confirmée donne lieu à un correctif publié en version cor
 
 Un hook global, un binaire récent et peu diffusé : certaines heuristiques peuvent réagir. Mesures :
 
-- signature Authenticode dès la première version publique ;
+- code source public, versions construites par GitHub Actions depuis ce dépôt ;
 - pas de compression ni d'obfuscation de l'exécutable ;
 - soumission des binaires aux éditeurs d'antivirus en cas de faux positif ;
 - documentation publique de ce que fait le hook (ce document).
