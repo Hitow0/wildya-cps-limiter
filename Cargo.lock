@@ -4456,7 +4456,7 @@ dependencies = [
  "tauri-plugin-updater",
  "ts-rs",
  "win-input",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -4575,7 +4575,7 @@ version = "1.0.0-rc.1"
 dependencies = [
  "cps-engine",
  "thiserror 2.0.21",
- "windows-sys 0.61.2",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
