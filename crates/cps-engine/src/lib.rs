@@ -12,18 +12,20 @@ pub mod limiter;
 pub mod stats;
 pub mod window;
 
-pub use limiter::{Limiter, MAX_DEBOUNCE_MS, Mode, Reason, Settings, Smoothing};
-pub use stats::{Cps, Outcome, Stats, Totals};
+pub use limiter::{DEFAULT_LIMIT, Limiter, MAX_DEBOUNCE_MS, Mode, Reason, Settings};
+pub use stats::{Cps, Stats};
 pub use window::Window;
 
 /// Largeur de la fenêtre glissante, en millisecondes : 20 ticks du jeu.
 pub const WINDOW_MS: f64 = 1000.0;
 
-/// Limite maximale réglable, en appuis par seconde.
+/// Limite minimale réglable : plus bas, limiter ne sert à rien.
+pub const MIN_LIMIT: u32 = 10;
+
+/// Limite maximale réglable, celle du serveur, en appuis par seconde.
 pub const MAX_LIMIT: u32 = 20;
 
-/// Bouton limité. Chacun a son propre état : le clic gauche et le clic droit ne partagent ni
-/// leur fenêtre, ni leur front, ni leur seau.
+/// Bouton limité. Chacun a son propre état : le clic gauche et le clic droit ne partagent rien.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Button {
     Left,
@@ -68,6 +70,5 @@ mod tests {
     #[test]
     fn window_is_twenty_ticks() {
         assert!((WINDOW_MS / 50.0 - 20.0).abs() < f64::EPSILON);
-        assert_eq!(MAX_LIMIT, 20);
     }
 }
