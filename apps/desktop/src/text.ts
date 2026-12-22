@@ -35,7 +35,6 @@ export const t = {
     passed: 'Transmis.',
     keptSwinging: "Transmis pour ne pas arrêter l'épée.",
     limit: 'Retiré : limite atteinte.',
-    sameTick: 'Retiré : au-dessus de la limite et collé au clic précédent.',
     spread: 'Retiré : en trop dans une rafale au-dessus de la limite.',
     bounce: 'Retiré : trop proche du clic précédent.',
     injected: "Transmis sans être compté : clic d'un logiciel.",

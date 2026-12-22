@@ -59,7 +59,7 @@ const NO_CPS: Cps = { detected: 0, passed: 0, blocked: 0 };
 export const GRAPH_MS = 4000;
 const KEEP_MS = GRAPH_MS + 1000;
 
-const REMOVED: readonly Reason[] = ['limit', 'sameTick', 'spread', 'bounce'];
+const REMOVED: readonly Reason[] = ['limit', 'spread', 'bounce'];
 
 /** Le limiteur a retiré cet appui. */
 export function isRemoved(click: Click): boolean {

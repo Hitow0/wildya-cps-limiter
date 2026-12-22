@@ -37,7 +37,6 @@ pub fn engine_reason(r: cps_engine::Reason) -> Option<Reason> {
         cps_engine::Reason::Passed => Reason::Passed,
         cps_engine::Reason::KeptSwinging => Reason::KeptSwinging,
         cps_engine::Reason::Limit => Reason::Limit,
-        cps_engine::Reason::SameTick => Reason::SameTick,
         cps_engine::Reason::Spread => Reason::Spread,
         cps_engine::Reason::Bounce => Reason::Bounce,
         cps_engine::Reason::Released => return None,

@@ -332,8 +332,6 @@ pub enum Reason {
     KeptSwinging,
     /// Retiré : la limite est atteinte.
     Limit,
-    /// Retiré : trop près du clic précédent (moins de 25 ms), en étant au-dessus de la limite.
-    SameTick,
     /// Retiré : en trop dans une rafale au-dessus de la limite.
     Spread,
     /// Retiré par le debounce : trop près du clic précédent.

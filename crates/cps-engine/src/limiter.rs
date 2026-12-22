@@ -14,17 +14,13 @@ pub const DEFAULT_LIMIT: u32 = 18;
 /// Debounce le plus long réglable, en millisecondes.
 pub const MAX_DEBOUNCE_MS: f64 = 20.0;
 
-/// Smart CPS, au-dessus de la limite : écart minimal avec le dernier appui transmis, un demi-tick.
-/// Deux appuis plus proches tombent le plus souvent dans le même tick, où un seul coup compte.
-pub const HALF_TICK_MS: f64 = 25.0;
-
 /// Smart CPS : écart au-delà duquel un appui passe même si la limite est atteinte, pour que l'épée
 /// ne s'arrête pas. L'animation d'un coup dure 6 ticks (300 ms) en 1.8.9
 /// (`EntityLivingBase.getArmSwingAnimationEnd`), 4 avec Célérité II.
 pub const MAX_HOLE_MS: f64 = 200.0;
 
 /// Smart CPS : rafale permise au-dessus de la limite, en appuis.
-const BUCKET: f64 = 2.0;
+const BUCKET: f64 = 3.0;
 
 /// Mode du limiteur. Les deux sont exclusifs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,8 +63,6 @@ pub enum Reason {
     Released,
     /// Bloqué : la limite est déjà atteinte sur la seconde glissante.
     Limit,
-    /// Bloqué : au-dessus de la limite, moins d'un demi-tick depuis le dernier transmis.
-    SameTick,
     /// Bloqué : au-dessus de la limite, appuis étalés sur la seconde.
     Spread,
     /// Bloqué par le debounce.
@@ -78,10 +72,7 @@ pub enum Reason {
 impl Reason {
     /// L'événement est-il supprimé ?
     pub fn is_blocked(self) -> bool {
-        matches!(
-            self,
-            Reason::Limit | Reason::SameTick | Reason::Spread | Reason::Bounce
-        )
+        matches!(self, Reason::Limit | Reason::Spread | Reason::Bounce)
     }
 }
 
@@ -163,8 +154,6 @@ impl ButtonState {
         }
         if full {
             Reason::Limit
-        } else if gap < HALF_TICK_MS {
-            Reason::SameTick
         } else if self.tokens < 1.0 {
             Reason::Spread
         } else {
@@ -338,6 +327,21 @@ mod tests {
                 kept > limit * 0.93 && kept < limit * 1.03,
                 "{limit} : {kept}"
             );
+        }
+    }
+
+    /// Butterfly : deux doigts, appuis par paires serrées. Sur chaque seconde, le jeu reçoit au
+    /// plus 2 appuis de moins que la limite.
+    #[test]
+    fn a_butterfly_over_the_limit_stays_close_to_it() {
+        let mut l = Limiter::new();
+        for i in 0..240 {
+            let t = f64::from(i / 2) * 90.0 + f64::from(i % 2) * 20.0;
+            l.on_press(L, t, &smart(18));
+            if t >= 1000.0 {
+                let kept = l.transmitted(L, t);
+                assert!((16..=18).contains(&kept), "{t} ms : {kept} transmis");
+            }
         }
     }
 
