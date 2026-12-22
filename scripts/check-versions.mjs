@@ -18,7 +18,7 @@ const npmLock = JSON.parse(read('package-lock.json'));
 const found = {
   'Cargo.toml [workspace.package]': workspace?.[1],
   'Cargo.lock cps-engine': crate('cps-engine'),
-  'Cargo.lock win-input': crate('win-input'),
+  'Cargo.lock mouse-input': crate('mouse-input'),
   'Cargo.lock wcl-desktop': crate('wcl-desktop'),
   'apps/desktop/src-tauri/tauri.conf.json': JSON.parse(read('apps/desktop/src-tauri/tauri.conf.json')).version,
   'apps/desktop/package.json': JSON.parse(read('apps/desktop/package.json')).version,

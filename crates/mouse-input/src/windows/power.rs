@@ -12,7 +12,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     DEVICE_NOTIFY_CALLBACK, PBT_APMRESUMEAUTOMATIC, PBT_APMRESUMESUSPEND,
 };
 
-use crate::hook;
+use super::hook;
 
 unsafe extern "system" fn on_power(
     _context: *const c_void,
@@ -68,7 +68,6 @@ impl Drop for Resume {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
 
     use windows_sys::Win32::UI::WindowsAndMessaging::PBT_APMSUSPEND;
@@ -77,14 +76,14 @@ mod tests {
 
     /// Remises à zéro faites par le thread du hook après une notification de veille.
     fn resets_after(kind: u32) -> u32 {
-        let before = hook::RESETS.load(Ordering::Relaxed);
+        let before = crate::filter::health().resets;
         // SAFETY: appelé comme Windows le fait ; le contexte et le réglage sont ignorés.
         unsafe { on_power(std::ptr::null(), kind, std::ptr::null()) };
         let deadline = Instant::now() + Duration::from_secs(1);
-        while Instant::now() < deadline && hook::RESETS.load(Ordering::Relaxed) == before {
+        while Instant::now() < deadline && crate::filter::health().resets == before {
             std::thread::sleep(Duration::from_millis(5));
         }
-        hook::RESETS.load(Ordering::Relaxed) - before
+        crate::filter::health().resets - before
     }
 
     /// WCL-032 : la sortie de veille remet le moteur à zéro, l'entrée en veille ne touche à rien.

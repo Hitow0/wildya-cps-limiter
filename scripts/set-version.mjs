@@ -32,7 +32,7 @@ function replace(path, pattern) {
 }
 
 replace('Cargo.toml', /\[workspace\.package\][^[]*?^version\s*=\s*"([^"]+)"/m);
-for (const name of ['cps-engine', 'win-input', 'wcl-desktop']) {
+for (const name of ['cps-engine', 'mouse-input', 'wcl-desktop']) {
   replace('Cargo.lock', new RegExp(`\\[\\[package\\]\\]\\r?\\nname = "${name}"\\r?\\nversion = "([^"]+)"`));
 }
 replace('apps/desktop/src-tauri/tauri.conf.json', /^ {2}"version": "([^"]+)"/m);

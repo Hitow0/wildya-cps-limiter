@@ -14,7 +14,6 @@
 use std::ffi::c_void;
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
-use std::sync::{Mutex, PoisonError};
 use std::thread::JoinHandle;
 
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, HWND};
@@ -32,133 +31,21 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     SetTimer, WINEVENT_OUTOFCONTEXT, WM_QUIT, WM_TIMER, WM_USER,
 };
 
-use crate::hook::IN_SCOPE;
-use crate::settings::GLOBAL;
+use crate::foreground::{self, Foreground, Game, version_in};
 
-/// Classes de fenêtre reconnues. Le jeu est reconnu par sa classe ; le nom du processus n'est
-/// qu'affiché (un client peut renommer son `javaw.exe`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ScopeRules {
-    /// Filtrées : LWJGL 2 (1.7.10, 1.8.9), dont le blocage est vérifié en jeu.
-    pub supported_classes: Vec<String>,
-    /// Reconnues comme Minecraft mais jamais filtrées : GLFW (1.13 et plus), où le blocage
-    /// échoue en jeu (risque R2).
-    pub unsupported_classes: Vec<String>,
-}
-
-impl Default for ScopeRules {
-    fn default() -> Self {
-        Self {
-            supported_classes: vec!["LWJGL".to_owned()],
-            unsupported_classes: vec!["GLFW30".to_owned()],
-        }
+/// Reconnaît le jeu à la classe de sa fenêtre ; le nom du processus n'est qu'affiché (un client peut
+/// renommer son `javaw.exe`). LWJGL 2 (1.7.10, 1.8.9) est filtré ; GLFW (1.13 et plus) est
+/// seulement signalé, le blocage y échoue en jeu (risque R2).
+fn game_of(class: &str) -> Game {
+    match class {
+        "LWJGL" => Game::Supported,
+        "GLFW30" => Game::Unsupported,
+        _ => Game::None,
     }
 }
 
-/// Ce qu'est la fenêtre au premier plan.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Game {
-    /// Pas de Minecraft au premier plan.
-    None,
-    /// Minecraft pris en charge : filtré en périmètre « Minecraft uniquement ».
-    Supported,
-    /// Minecraft d'une version non prise en charge : signalé, jamais filtré.
-    Unsupported,
-}
-
-/// La fenêtre au premier plan.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Foreground {
-    /// Nom de l'exécutable, sans chemin ; vide s'il est illisible.
-    pub process: String,
-    pub class: String,
-    pub game: Game,
-    /// Version de Minecraft lue dans le titre de la fenêtre (« 1.8.9 »), si le titre en montre une.
-    pub version: Option<String>,
-    /// `None` : jeton illisible, le plus souvent un processus élevé vu d'un processus non élevé.
-    pub elevated: Option<bool>,
-    /// Vrai si c'est une fenêtre du limiteur lui-même.
-    pub own: bool,
-    /// Processus de la fenêtre (0 : aucune).
-    pub pid: u32,
-}
-
-impl Foreground {
-    const NONE: Foreground = Foreground {
-        process: String::new(),
-        class: String::new(),
-        game: Game::None,
-        version: None,
-        elevated: Some(false),
-        own: false,
-        pid: 0,
-    };
-
-    /// Vrai si Windows empêche le hook de voir les clics de cette fenêtre (UIPI) : fenêtre élevée,
-    /// ou jeton illisible, alors que le limiteur ne l'est pas.
-    pub fn out_of_reach(&self, self_elevated: bool) -> bool {
-        !self_elevated && self.elevated != Some(false)
-    }
-}
-
-/// Première version de Minecraft Java (« 1.x » ou « 1.x.y ») d'un titre de fenêtre. Les numéros
-/// qui ne commencent pas par 1 (version d'un launcher, « v2.15.1 ») sont ignorés, comme ceux
-/// collés à un autre chiffre ou à un point.
-pub fn version_in(title: &str) -> Option<String> {
-    let bytes = title.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        let starts = bytes.get(i) == Some(&b'1')
-            && bytes.get(i + 1) == Some(&b'.')
-            && bytes.get(i + 2).is_some_and(u8::is_ascii_digit)
-            && (i == 0
-                || bytes
-                    .get(i - 1)
-                    .is_some_and(|b| !b.is_ascii_digit() && *b != b'.'));
-        if starts {
-            let mut end = i + 2;
-            let mut dots = 1;
-            while let Some(b) = bytes.get(end) {
-                if b.is_ascii_digit() {
-                    end += 1;
-                } else if *b == b'.'
-                    && dots < 2
-                    && bytes.get(end + 1).is_some_and(u8::is_ascii_digit)
-                {
-                    dots += 1;
-                    end += 1;
-                } else {
-                    break;
-                }
-            }
-            return title.get(i..end).map(str::to_owned);
-        }
-        i += 1;
-    }
-    None
-}
-
-/// Classe une fenêtre d'après sa classe.
-pub fn game_of(class: &str, rules: &ScopeRules) -> Game {
-    if rules.supported_classes.iter().any(|c| c == class) {
-        Game::Supported
-    } else if rules.unsupported_classes.iter().any(|c| c == class) {
-        Game::Unsupported
-    } else {
-        Game::None
-    }
-}
-
-static RULES: Mutex<Option<ScopeRules>> = Mutex::new(None);
-static FOREGROUND: Mutex<Foreground> = Mutex::new(Foreground::NONE);
-/// Vrai si le premier plan est un Minecraft pris en charge.
-static SUPPORTED: AtomicBool = AtomicBool::new(false);
-/// Vrai si le premier plan est une fenêtre du limiteur.
-static OWN: AtomicBool = AtomicBool::new(false);
 /// Vrai si Windows cache au hook les clics du premier plan (lu par le chien de garde).
 pub(crate) static OUT_OF_REACH: AtomicBool = AtomicBool::new(false);
-/// Incrémenté à chaque changement de premier plan.
-pub(crate) static CHANGES: AtomicU32 = AtomicU32::new(0);
 static SELF_ELEVATED: AtomicBool = AtomicBool::new(false);
 static THREAD_ID: AtomicU32 = AtomicU32::new(0);
 /// Dernière fenêtre évaluée, comparée au premier plan à chaque relecture.
@@ -166,28 +53,7 @@ static EVALUATED: AtomicIsize = AtomicIsize::new(0);
 
 /// Intervalle de relecture du premier plan, en millisecondes : un changement manqué par
 /// l'événement est rattrapé en 100 ms au plus.
-pub const POLL_MS: u32 = 100;
-
-/// Dernière fenêtre vue au premier plan.
-pub(crate) fn foreground() -> Foreground {
-    FOREGROUND
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone()
-}
-
-/// Recalcule le booléen lu par le hook après un changement de périmètre ou de premier plan.
-///
-/// En périmètre global, la fenêtre du limiteur reste hors périmètre : ses boutons répondent
-/// toujours, et sa zone d'essai voit chaque appui, puisqu'elle a son propre moteur et ne doit
-/// pas compter dans la session.
-pub(crate) fn refresh_in_scope() {
-    let global = GLOBAL.load(Ordering::Relaxed) && !OWN.load(Ordering::Relaxed);
-    IN_SCOPE.store(
-        global || SUPPORTED.load(Ordering::Relaxed),
-        Ordering::Relaxed,
-    );
-}
+const POLL_MS: u32 = 100;
 
 fn token_elevated(process: HANDLE) -> Option<bool> {
     let mut token: HANDLE = null_mut();
@@ -227,7 +93,7 @@ fn window_title(hwnd: HWND) -> String {
     String::from_utf16_lossy(buf.get(..len).unwrap_or_default())
 }
 
-fn read_window(hwnd: HWND, rules: &ScopeRules) -> Foreground {
+fn read_window(hwnd: HWND) -> Foreground {
     let mut pid = 0u32;
     let mut class_buf = [0u16; 256];
     // SAFETY: tampons locaux dont la taille est annoncée ; un hwnd invalide donne 0.
@@ -254,7 +120,7 @@ fn read_window(hwnd: HWND, rules: &ScopeRules) -> Foreground {
         unsafe { CloseHandle(handle) };
     }
     let own = pid == std::process::id();
-    let game = game_of(&class, rules);
+    let game = game_of(&class);
     // Titre lu seulement pour une fenêtre de jeu d'un autre processus : Windows le lit alors sans
     // envoyer de message, un jeu figé ne bloque pas ce thread. Sur une fenêtre de ce processus
     // (celle du limiteur, au premier plan au lancement), il enverrait WM_GETTEXT au thread
@@ -268,7 +134,6 @@ fn read_window(hwnd: HWND, rules: &ScopeRules) -> Foreground {
         version,
         game,
         process,
-        class,
         elevated,
         own,
         pid,
@@ -279,22 +144,13 @@ fn evaluate(hwnd: HWND) {
     if hwnd.is_null() {
         return;
     }
-    let rules = RULES
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone()
-        .unwrap_or_default();
-    let window = read_window(hwnd, &rules);
-    SUPPORTED.store(window.game == Game::Supported, Ordering::Relaxed);
-    OWN.store(window.own, Ordering::Relaxed);
+    let window = read_window(hwnd);
     OUT_OF_REACH.store(
         window.out_of_reach(SELF_ELEVATED.load(Ordering::Relaxed)),
         Ordering::Relaxed,
     );
-    refresh_in_scope();
-    *FOREGROUND.lock().unwrap_or_else(PoisonError::into_inner) = window;
+    foreground::publish(window);
     EVALUATED.store(hwnd as isize, Ordering::Relaxed);
-    CHANGES.fetch_add(1, Ordering::Relaxed);
 }
 
 /// Relecture périodique : réévalue si le premier plan n'est plus la fenêtre évaluée. Relit aussi
@@ -309,16 +165,16 @@ fn poll() {
         evaluate(current);
         return;
     }
-    let missing = {
-        let fg = FOREGROUND.lock().unwrap_or_else(PoisonError::into_inner);
-        fg.game != Game::None && !fg.own && fg.version.is_none()
-    };
-    if missing && let Some(version) = version_in(&window_title(current)) {
-        FOREGROUND
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .version = Some(version);
-        CHANGES.fetch_add(1, Ordering::Relaxed);
+    let window = foreground::current();
+    if window.game != Game::None
+        && !window.own
+        && window.version.is_none()
+        && let Some(version) = version_in(&window_title(current))
+    {
+        foreground::publish(Foreground {
+            version: Some(version),
+            ..window
+        });
     }
 }
 
@@ -353,8 +209,7 @@ pub enum ScopeError {
 }
 
 /// Démarre le suivi du premier plan et lit la fenêtre courante.
-pub(crate) fn start(rules: ScopeRules) -> Result<JoinHandle<()>, ScopeError> {
-    *RULES.lock().unwrap_or_else(PoisonError::into_inner) = Some(rules);
+pub(crate) fn start() -> Result<JoinHandle<()>, ScopeError> {
     SELF_ELEVATED.store(self_elevated(), Ordering::Relaxed);
     let (tx, rx) = std::sync::mpsc::channel::<Result<(), ScopeError>>();
     let handle = std::thread::Builder::new()
@@ -424,10 +279,8 @@ pub(crate) fn stop(handle: JoinHandle<()>) {
     }
     let _ = handle.join();
     EVALUATED.store(0, Ordering::Relaxed);
-    SUPPORTED.store(false, Ordering::Relaxed);
     OUT_OF_REACH.store(false, Ordering::Relaxed);
-    *FOREGROUND.lock().unwrap_or_else(PoisonError::into_inner) = Foreground::NONE;
-    refresh_in_scope();
+    foreground::publish(Foreground::NONE);
 }
 
 #[cfg(test)]
@@ -436,57 +289,19 @@ mod tests {
 
     #[test]
     fn games_are_recognised_by_window_class() {
-        let rules = ScopeRules::default();
-        assert_eq!(game_of("LWJGL", &rules), Game::Supported);
-        assert_eq!(game_of("GLFW30", &rules), Game::Unsupported);
-        assert_eq!(game_of("SunAwtFrame", &rules), Game::None);
-        assert_eq!(game_of("lwjgl", &rules), Game::None);
-        assert_eq!(game_of("", &rules), Game::None);
-    }
-
-    #[test]
-    fn minecraft_version_is_read_from_the_title() {
-        assert_eq!(version_in("Minecraft 1.8.9").as_deref(), Some("1.8.9"));
-        assert_eq!(version_in("Minecraft 1.7.10").as_deref(), Some("1.7.10"));
-        assert_eq!(
-            version_in("Lunar Client 1.8.9 (v2.16.0-2412)").as_deref(),
-            Some("1.8.9")
-        );
-        assert_eq!(
-            version_in("Badlion Client v3.18.2 (1.8.9)").as_deref(),
-            Some("1.8.9")
-        );
-        assert_eq!(
-            version_in("Minecraft* 1.21.4 - Multijoueur").as_deref(),
-            Some("1.21.4")
-        );
-        assert_eq!(version_in("Minecraft 1.8").as_deref(), Some("1.8"));
-        assert_eq!(version_in("Minecraft 1.8.9.").as_deref(), Some("1.8.9"));
-        assert_eq!(version_in("Lunar Client v2.15.1"), None);
-        assert_eq!(version_in("Build 11.8.2"), None);
-        assert_eq!(version_in("Minecraft"), None);
-        assert_eq!(version_in("1."), None);
-        assert_eq!(version_in(""), None);
-    }
-
-    #[test]
-    fn elevated_window_is_out_of_reach_only_when_not_elevated() {
-        let mut w = Foreground::NONE;
-        assert!(!w.out_of_reach(false));
-        w.elevated = Some(true);
-        assert!(w.out_of_reach(false));
-        assert!(!w.out_of_reach(true));
-        w.elevated = None;
-        assert!(w.out_of_reach(false));
+        assert_eq!(game_of("LWJGL"), Game::Supported);
+        assert_eq!(game_of("GLFW30"), Game::Unsupported);
+        assert_eq!(game_of("SunAwtFrame"), Game::None);
+        assert_eq!(game_of("lwjgl"), Game::None);
+        assert_eq!(game_of(""), Game::None);
     }
 
     #[test]
     fn current_foreground_is_read() {
         let _guard = crate::test_lock();
-        let handle = start(ScopeRules::default()).expect("suivi du premier plan");
-        assert!(CHANGES.load(Ordering::Relaxed) >= 1 || foreground() == Foreground::NONE);
+        let handle = start().expect("suivi du premier plan");
         stop(handle);
-        assert_eq!(foreground(), Foreground::NONE);
+        assert_eq!(foreground::current(), Foreground::NONE);
     }
 
     /// Un changement de premier plan sans événement (lancement de Lunar 1.8.9) est rattrapé par la
@@ -499,18 +314,18 @@ mod tests {
             eprintln!("aucune fenêtre au premier plan (session sans bureau) : test sans objet");
             return;
         }
-        let handle = start(ScopeRules::default()).expect("suivi du premier plan");
+        let handle = start().expect("suivi du premier plan");
         let stale = Foreground {
-            class: "fenêtre disparue".to_owned(),
+            process: "disparu.exe".to_owned(),
             ..Foreground::NONE
         };
-        *FOREGROUND.lock().unwrap_or_else(PoisonError::into_inner) = stale.clone();
+        foreground::publish(stale.clone());
         EVALUATED.store(1, Ordering::Relaxed);
         let deadline = std::time::Instant::now() + std::time::Duration::from_millis(1000);
-        while foreground() == stale && std::time::Instant::now() < deadline {
+        while foreground::current() == stale && std::time::Instant::now() < deadline {
             std::thread::sleep(std::time::Duration::from_millis(10));
         }
-        let caught = foreground();
+        let caught = foreground::current();
         let evaluated = EVALUATED.load(Ordering::Relaxed);
         stop(handle);
         assert_ne!(

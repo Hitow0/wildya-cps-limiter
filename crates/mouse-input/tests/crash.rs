@@ -10,7 +10,7 @@
 //! plus d'attente : le hook a disparu.
 //!
 //! Ignoré par défaut, parce qu'il gèle la souris une seconde (enfant suspendu) :
-//! `cargo test -p win-input --test crash -- --ignored`. La CI le lance avec
+//! `cargo test -p mouse-input --test crash -- --ignored`. La CI le lance avec
 //! `WCL_REQUIRE_INPUT=1`, qui change un passage sans entrée souris en échec.
 #![cfg(windows)]
 #![allow(clippy::expect_used)]
@@ -23,7 +23,7 @@ use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use win_input::{Input, ScopeRules, Settings};
+use mouse_input::{Input, Settings};
 use windows_sys::Win32::Foundation::{
     CloseHandle, HANDLE, INVALID_HANDLE_VALUE, LPARAM, LRESULT, WPARAM,
 };
@@ -249,9 +249,8 @@ fn set_suspended(pid: u32, suspended: bool) -> usize {
 
 /// Côté enfant : installe le vrai hook, le signale, puis meurt sans rien retirer.
 fn child() {
-    let input =
-        Input::start(&Settings::default(), ScopeRules::default()).expect("hook de l'enfant");
-    assert!(!input.health().hook_failed);
+    let input = Input::start(&Settings::default()).expect("hook de l'enfant");
+    assert!(!input.health().failed);
     println!("{READY}");
     let _ = std::io::stdout().flush();
     let mut line = String::new();

@@ -2,14 +2,14 @@
 //! par un logiciel est transmis, jamais compté par le moteur, et signalé (D4).
 //!
 //! Le test crée sa propre fenêtre, toujours au-dessus et sans activation, et ne clique que si elle
-//! est bien sous le curseur. Limite 1 en périmètre global : si les clics injectés étaient comptés,
-//! le deuxième serait supprimé. Le curseur est remis à sa place.
+//! est bien sous le curseur. Debounce de 20 ms en périmètre global et clics plus rapprochés : si
+//! les clics injectés étaient comptés, le deuxième serait supprimé. Le curseur est remis à sa place.
 //!
 //! Il garde aussi le périmètre : un clic sur une fenêtre sans activation ne doit pas la faire
 //! passer pour le premier plan.
 //!
 //! Ignoré par défaut, parce qu'il déplace le curseur :
-//! `cargo test -p win-input --test injected -- --ignored`. La CI le lance avec
+//! `cargo test -p mouse-input --test injected -- --ignored`. La CI le lance avec
 //! `WCL_REQUIRE_INPUT=1`, qui change un passage sans entrée souris en échec.
 #![cfg(windows)]
 #![allow(clippy::expect_used)]
@@ -18,8 +18,8 @@ use std::ptr::{null, null_mut};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use win_input::cps_engine::{Mode, Settings as Engine, Smoothing};
-use win_input::{Input, Kind, Record, Scope, ScopeRules, Settings};
+use mouse_input::cps_engine::{Mode, Settings as Engine};
+use mouse_input::{Input, Kind, Record, Scope, Settings};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
@@ -181,16 +181,15 @@ fn injected_clicks_pass_uncounted_and_flagged() {
     }
     let settings = Settings {
         engine: Engine {
-            mode: Mode::Smart,
-            limit: 1,
-            smoothing: Smoothing::Off,
-            debounce_ms: 0.0,
+            mode: Mode::Debounce,
+            debounce_ms: 20.0,
+            ..Engine::default()
         },
         left: true,
         right: true,
         scope: Scope::Global,
     };
-    let mut input = Input::start(&settings, ScopeRules::default()).expect("hook");
+    let mut input = Input::start(&settings).expect("hook");
     let mut saved = POINT { x: 0, y: 0 };
     // SAFETY: `saved` est une variable locale valide ; le curseur est remis en place plus bas.
     unsafe {
@@ -207,9 +206,9 @@ fn injected_clicks_pass_uncounted_and_flagged() {
         if button(MOUSEEVENTF_LEFTDOWN) {
             sent += 1;
         }
-        pump(Duration::from_millis(20));
+        pump(Duration::from_millis(2));
         button(MOUSEEVENTF_LEFTUP);
-        pump(Duration::from_millis(60));
+        pump(Duration::from_millis(5));
     }
     let deadline = Instant::now() + Duration::from_secs(2);
     while RECEIVED.load(Ordering::SeqCst) < sent && Instant::now() < deadline {
@@ -227,7 +226,7 @@ fn injected_clicks_pass_uncounted_and_flagged() {
         return;
     }
     assert_eq!(sent, CLICKS, "clics envoyés");
-    // Transmis : la limite 1 n'a rien supprimé.
+    // Transmis : le debounce n'a rien supprimé.
     assert_eq!(
         RECEIVED.load(Ordering::SeqCst),
         CLICKS,

@@ -5,7 +5,7 @@
 
 use std::time::{Duration, Instant};
 
-use win_input::{Input, Scope, ScopeRules, Settings, StartError};
+use mouse_input::{Input, Scope, Settings, StartError};
 
 fn wait_for(mut done: impl FnMut() -> bool) -> bool {
     let deadline = Instant::now() + Duration::from_secs(2);
@@ -21,13 +21,13 @@ fn wait_for(mut done: impl FnMut() -> bool) -> bool {
 #[test]
 fn start_reset_stop_and_restart() {
     let settings = Settings::default();
-    let input = Input::start(&settings, ScopeRules::default()).expect("démarrage");
+    let input = Input::start(&settings).expect("démarrage");
     assert!(matches!(
-        Input::start(&settings, ScopeRules::default()),
+        Input::start(&settings),
         Err(StartError::AlreadyRunning)
     ));
     let health = input.health();
-    assert!(!health.hook_failed);
+    assert!(!health.failed);
     assert!(health.watchdog, "chien de garde absent");
     assert!(health.resume_reset, "sortie de veille non abonnée");
     assert_eq!(health.reinstalls, 0);
@@ -44,10 +44,10 @@ fn start_reset_stop_and_restart() {
     input.stop();
 
     // Arrêt propre : on peut redémarrer, et les compteurs repartent de zéro.
-    let again = Input::start(&settings, ScopeRules::default()).expect("redémarrage");
+    let again = Input::start(&settings).expect("redémarrage");
     assert_eq!(again.health().resets, 0);
     drop(again);
-    Input::start(&settings, ScopeRules::default())
+    Input::start(&settings)
         .expect("redémarrage après destruction")
         .stop();
 }

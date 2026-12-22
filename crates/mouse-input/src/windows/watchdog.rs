@@ -25,7 +25,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WM_INPUT, WM_QUIT, WM_TIMER, WM_USER, WNDCLASSW,
 };
 
-use crate::{clock, hook, scope};
+use super::{clock, hook, scope};
 
 const RI_MOUSE_LEFT_BUTTON_DOWN: u16 = 0x0001;
 const RI_MOUSE_RIGHT_BUTTON_DOWN: u16 = 0x0004;

@@ -1,4 +1,4 @@
-//! File SPSC sans verrou entre le callback du hook (producteur) et le thread de statistiques
+//! File SPSC sans verrou entre le thread qui écoute la souris (producteur) et l'hôte
 //! (consommateur). Si la file est pleine, l'enregistrement est perdu et compté ; la décision, elle,
 //! a déjà été appliquée.
 
@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 use cps_engine::{Button, Reason};
 
-/// Ce que le hook a fait d'un événement d'un bouton limité.
+/// Ce que l'entrée a fait d'un événement d'un bouton limité.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     /// Décidé par le moteur.
@@ -16,48 +16,22 @@ pub enum Kind {
     Injected,
 }
 
-/// Contexte d'une décision du moteur, pour l'expliquer à l'écran. Que des entiers : la copie reste
-/// triviale et le callback ne fait aucun calcul flottant de plus que la décision.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub struct Detail {
-    /// Appuis transmis par ce bouton dans ]t − 1000, t] après la décision.
-    pub transmitted: u8,
-    /// Limite en vigueur, en CPS.
-    pub limit: u8,
-    /// Debounce en vigueur, en microsecondes.
-    pub debounce_us: u16,
-    /// Pour un rebond, l'écart avec le front précédent ; pour un même tick, avec le dernier appui
-    /// transmis. En microsecondes, `None` pour les autres raisons.
-    pub cause_us: Option<u32>,
-}
-
-/// Un événement de bouton limité, tel que le hook l'a vu.
+/// Un événement de bouton limité, tel que l'entrée l'a vu.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Record {
-    /// Instant QPC à l'entrée du callback.
+    /// Instant où l'événement a été vu, en ticks de `clock`.
     pub ticks: i64,
-    /// Temps passé dans le callback jusqu'à la décision, en nanosecondes.
-    pub callback_ns: u32,
     pub button: Button,
     pub press: bool,
     pub kind: Kind,
-    /// Contexte de la décision ; vide pour un clic injecté.
-    pub detail: Detail,
 }
 
 impl Record {
     const EMPTY: Record = Record {
         ticks: 0,
-        callback_ns: 0,
         button: Button::Left,
         press: false,
         kind: Kind::Injected,
-        detail: Detail {
-            transmitted: 0,
-            limit: 0,
-            debounce_us: 0,
-            cause_us: None,
-        },
     };
 }
 
@@ -99,7 +73,7 @@ impl Ring {
         }
     }
 
-    /// Producteur unique (le thread du hook). Sans allocation, sans verrou.
+    /// Producteur unique. Sans allocation, sans verrou.
     #[inline]
     pub fn push(&self, record: Record) {
         let head = self.head.load(Ordering::Relaxed);
