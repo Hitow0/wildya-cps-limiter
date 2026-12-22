@@ -1,6 +1,6 @@
 [package]
 name = "cps-engine"
-description = "Logique de limitation de Wildya CPS Limiter : fenêtre glissante, lissage, debounce, statistiques. Sans dépendance Windows."
+description = "Logique de limitation de Wildya CPS Limiter : Smart CPS et Debounce, sur une seconde glissante. Sans dépendance à un système."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
