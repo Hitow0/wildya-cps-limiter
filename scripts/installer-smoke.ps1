@@ -60,6 +60,8 @@ $shortcuts = Find-Shortcuts
 Assert-That ($shortcuts.Count -ge 1) "raccourcis : $($shortcuts.FullName -join ', ')"
 
 # Ce que l'application écrit elle-même : démarrage avec Windows et réglages.
+# Une session neuve n'a pas toujours la clé Run ; l'application la crée aussi au besoin.
+if (-not (Test-Path $run)) { New-Item $run | Out-Null }
 Set-ItemProperty $run $product "`"$exe`" --autostart"
 New-Item -ItemType Directory -Force $settings | Out-Null
 Set-Content (Join-Path $settings 'config.json') '{"limit": 15, "version": 1}'
