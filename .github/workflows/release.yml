@@ -1,6 +1,6 @@
 name: Release
 
-# Release complète à partir d'un tag vX.Y.Z (WCL-040) : build Windows, signature de mise à jour, sommes,
+# Release complète à partir d'un tag vX.Y.Z (WCL-040) : build des trois systèmes, signature de mise à jour, sommes,
 # manifeste de mise à jour, puis brouillon de release. Le mainteneur relit et publie lui-même.
 # Une préversion (-beta.N, -rc.N) sort en prerelease : la mise à jour automatique ne la propose
 # pas, elle ne lit que la dernière release stable.
@@ -73,19 +73,26 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: wildya-cps-limiter-${{ needs.prepare.outputs.version }}-windows-x64
-          path: dist
+          pattern: wildya-cps-limiter-${{ needs.prepare.outputs.version }}-*
+          path: builds
 
       # Ce qui arrive du build est bien ce que le build a produit (WCL-041).
       - name: Sommes du build revérifiées
-        run: node scripts/checksums.mjs verify dist
+        run: |
+          mkdir dist
+          for build in builds/*/; do
+            node scripts/checksums.mjs verify "$build"
+            rm "$build/SHA256SUMS.txt"
+            mv "$build"* dist/
+          done
 
       # L'application vérifiera cette signature avec sa clé publique : la release s'arrête ici si
       # la clé privée du build ne lui correspond pas, ou si la version signée diffère.
       - name: Signature de mise à jour
         run: |
-          setup=(dist/*-setup.exe)
-          node scripts/verify-update-signature.mjs "${setup[0]}" "$VERSION"
+          for signature in dist/*.sig; do
+            node scripts/verify-update-signature.mjs "${signature%.sig}" "$VERSION"
+          done
 
       - name: Notes et manifeste de mise à jour
         run: |
@@ -97,23 +104,33 @@ jobs:
           node scripts/checksums.mjs write dist
           node scripts/checksums.mjs verify dist
 
-      # La page de la release commence par le seul fichier dont un joueur a besoin. Les notes de
+      # La page de la release commence par le fichier dont chaque joueur a besoin. Les notes de
       # latest.json, affichées par l'application, n'ont pas cette ligne.
       - name: Brouillon de release
         env:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
         run: |
-          setup=(dist/*-setup.exe)
-          name=$(basename "${setup[0]}")
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+          file() { basename dist/*"$1"; }
+          row() { echo "| $1 | [\`$(file "$2")\`]($url/$(file "$2")) |"; }
           {
-            echo "**Télécharge seulement [\`$name\`](https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/$name)** et lance-le. Le reste est facultatif : l'archive \`portable.zip\` pour ne rien installer, \`SHA256SUMS.txt\` pour vérifier le téléchargement. \`latest.json\` et le fichier \`.sig\` servent à la mise à jour automatique : l'application les lit seule."
+            echo "**Télécharge le fichier de ton système :**"
+            echo
+            echo "| Système | Fichier |"
+            echo "| --- | --- |"
+            row "Windows 10 et 11" -setup.exe
+            row "Linux" .AppImage
+            row "Debian, Ubuntu" .deb
+            row "macOS 11 et plus" .dmg
+            echo
+            echo "Le reste est facultatif : \`portable.zip\` pour ne rien installer sous Windows, \`SHA256SUMS.txt\` pour vérifier le téléchargement. \`latest.json\`, \`.app.tar.gz\` et les fichiers \`.sig\` servent à la mise à jour automatique."
             echo
             cat "$RUNNER_TEMP/notes.md"
             echo
             echo "---"
             echo
-            echo "Le limiteur n'a pas de signature Authenticode : au premier lancement, Windows SmartScreen peut afficher « Windows a protégé votre ordinateur ». Clique sur « Informations complémentaires », puis « Exécuter quand même » ([guide d'installation](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/user/INSTALLATION.md))."
+            echo "Au premier lancement, Windows et macOS préviennent que l'éditeur est inconnu, et Linux comme macOS demandent une autorisation : tout est expliqué dans le [guide d'installation](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/user/INSTALLATION.md)."
           } > "$RUNNER_TEMP/body.md"
           flags=(--draft --verify-tag --title "Wildya CPS Limiter $VERSION" --notes-file "$RUNNER_TEMP/body.md")
           [[ "$PRERELEASE" == true ]] && flags+=(--prerelease)
