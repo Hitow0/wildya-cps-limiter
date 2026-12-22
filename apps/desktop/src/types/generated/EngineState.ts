@@ -3,4 +3,4 @@
 /**
  * État du moteur, selon le cycle de vie d'OVERVIEW.md.
  */
-export type EngineState = "stopped" | "starting" | "active" | "idle" | "degraded" | "error";
+export type EngineState = "stopped" | "starting" | "needsPermission" | "active" | "idle" | "degraded" | "error";

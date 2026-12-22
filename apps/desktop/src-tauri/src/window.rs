@@ -1,12 +1,11 @@
 //! Fenêtre principale : créée à l'ouverture, détruite à la fermeture.
 //!
-//! Jamais `set_focus` (interdit par `clippy.toml`) : quand Windows refuse le premier plan, tao, la
-//! couche fenêtres de Tauri, simule un appui sur Alt avec `SendInput` pour forcer la main de
-//! Windows. L'application ne fabrique aucun événement d'entrée (SECURITY.md) : elle demande le
+//! Sous Windows, jamais `set_focus` (interdit par `clippy.toml`) : quand Windows refuse le premier
+//! plan, tao, la couche fenêtres de Tauri, simule un appui sur Alt avec `SendInput` pour lui forcer
+//! la main. L'application ne fabrique aucun événement d'entrée (SECURITY.md) : elle demande le
 //! premier plan à Windows, qui peut refuser ; la fenêtre est alors montrée sans le prendre.
 
 use tauri::{AppHandle, Manager, Url, WebviewWindow, WebviewWindowBuilder};
-use windows_sys::Win32::UI::WindowsAndMessaging::SetForegroundWindow;
 
 /// Libellé de la fenêtre principale dans `tauri.conf.json`.
 pub const MAIN: &str = "main";
@@ -41,11 +40,19 @@ pub fn show_main(app: &AppHandle) {
 }
 
 /// Demande le premier plan à Windows, sans contournement : un refus est accepté.
+#[cfg(windows)]
 fn bring_to_front(window: &WebviewWindow) {
     if let Ok(hwnd) = window.hwnd() {
         // SAFETY: handle d'une fenêtre de ce processus, vivante pendant l'appel.
-        unsafe { SetForegroundWindow(hwnd.0) };
+        unsafe { windows_sys::Win32::UI::WindowsAndMessaging::SetForegroundWindow(hwnd.0) };
     }
+}
+
+/// Demande le premier plan. Sous Linux et macOS, tao n'y simule aucune entrée.
+#[cfg(not(windows))]
+#[allow(clippy::disallowed_methods)]
+fn bring_to_front(window: &WebviewWindow) {
+    let _ = window.set_focus();
 }
 
 /// La fenêtre ne quitte jamais l'interface embarquée : une navigation vers une autre page (lien,

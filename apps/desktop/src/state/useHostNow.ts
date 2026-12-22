@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { useHostStore } from './HostContext';
 
 /**
- * Instant hôte courant, rafraîchi toutes les `periodMs` (par image sous 250 ms, par minuterie
- * au-delà). Figé tant que `paused` est vrai. L'image s'arrête d'elle-même fenêtre réduite.
+ * Instant hôte courant, rafraîchi image par image, au plus toutes les `periodMs`. Figé tant que
+ * `paused` est vrai. Le navigateur arrête les images d'une fenêtre réduite.
  */
 export function useHostNow(periodMs: number, paused = false): number {
   const store = useHostStore();
@@ -11,14 +11,6 @@ export function useHostNow(periodMs: number, paused = false): number {
   useEffect(() => {
     if (paused) {
       return undefined;
-    }
-    if (periodMs >= 250 || typeof requestAnimationFrame !== 'function') {
-      const timer = setInterval(() => {
-        setNow(store.hostNow());
-      }, periodMs);
-      return () => {
-        clearInterval(timer);
-      };
     }
     let frame = 0;
     let last = 0;

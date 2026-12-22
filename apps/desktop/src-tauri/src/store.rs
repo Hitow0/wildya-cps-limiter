@@ -1,4 +1,4 @@
-//! Réglages enregistrés dans `%APPDATA%\Wildya\CPS Limiter` : `config.json` pour le limiteur,
+//! Réglages enregistrés à chaque changement et repris au lancement : `config.json` pour le limiteur,
 //! `preferences.json` pour l'application.
 //!
 //! Chargement champ par champ, avec la validation des commandes : une valeur invalide est
@@ -13,22 +13,45 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-use crate::contract::{Config, ConfigError, ConfigPatch, Preferences, PreferencesPatch};
+use crate::contract::{Config, ConfigError, ConfigPatch, MIN_LIMIT, Preferences, PreferencesPatch};
 
-/// Version du format, écrite dans le fichier.
-const VERSION: u64 = 1;
+/// Version du format, écrite dans le fichier. 1 : avant la 1.0, avec lissage et « No Debounce ».
+const VERSION: u64 = 2;
 
 /// Valeur enregistrée dans un fichier, chargée champ par champ avec sa propre validation.
 pub trait Stored: Default + Serialize + Sized {
     type Patch: DeserializeOwned;
     /// Nom du fichier ; la copie mise de côté et le fichier temporaire en dérivent.
     const NAME: &'static str;
+    /// Traduit les champs d'un fichier de version 1.
+    fn upgrade(fields: &mut Map<String, Value>);
     fn apply(&self, patch: &Self::Patch) -> Result<Self, ConfigError>;
 }
 
 impl Stored for Config {
     type Patch = ConfigPatch;
     const NAME: &'static str = "config";
+
+    fn upgrade(fields: &mut Map<String, Value>) {
+        fields.remove("smoothing");
+        if fields.get("mode").and_then(Value::as_str) == Some("noDebounce") {
+            // « Sans filtre » est maintenant un debounce de 0 ms.
+            fields.insert("mode".to_owned(), Value::from("debounce"));
+            fields.insert("debounceMs".to_owned(), Value::from(0));
+        } else if fields.get("debounceMs").and_then(Value::as_u64) == Some(0) {
+            // Le debounce s'ajoutait au mode Smart, coupé par défaut : il devient un mode à part,
+            // qui a sa propre valeur de départ.
+            fields.remove("debounceMs");
+        }
+        if fields
+            .get("limit")
+            .and_then(Value::as_u64)
+            .is_some_and(|l| l < u64::from(MIN_LIMIT))
+        {
+            fields.insert("limit".to_owned(), Value::from(MIN_LIMIT));
+        }
+    }
+
     fn apply(&self, patch: &ConfigPatch) -> Result<Self, ConfigError> {
         Config::apply(self, patch)
     }
@@ -37,15 +60,52 @@ impl Stored for Config {
 impl Stored for Preferences {
     type Patch = PreferencesPatch;
     const NAME: &'static str = "preferences";
+
+    fn upgrade(fields: &mut Map<String, Value>) {
+        for retired in [
+            "filterOnLaunch",
+            "defaultMode",
+            "defaultLimit",
+            "defaultScope",
+        ] {
+            fields.remove(retired);
+        }
+    }
+
     fn apply(&self, patch: &PreferencesPatch) -> Result<Self, ConfigError> {
-        Preferences::apply(self, patch)
+        Ok(Preferences::apply(self, patch))
     }
 }
 
-/// Dossier des réglages : `%APPDATA%\Wildya\CPS Limiter`. `None` sans `APPDATA`.
+/// Dossier des réglages. `None` si le système ne donne pas le dossier de l'utilisateur.
+///
+/// Windows : `%APPDATA%\Wildya\CPS Limiter`. Linux : `$XDG_CONFIG_HOME/wildya-cps-limiter`, par
+/// défaut dans `~/.config`. macOS : `~/Library/Application Support/Wildya CPS Limiter`.
 pub fn dir() -> Option<PathBuf> {
-    std::env::var_os("APPDATA")
-        .map(|appdata| PathBuf::from(appdata).join("Wildya").join("CPS Limiter"))
+    if cfg!(windows) {
+        Some(
+            PathBuf::from(std::env::var_os("APPDATA")?)
+                .join("Wildya")
+                .join("CPS Limiter"),
+        )
+    } else if cfg!(target_os = "macos") {
+        Some(home()?.join("Library/Application Support/Wildya CPS Limiter"))
+    } else {
+        Some(xdg_config()?.join("wildya-cps-limiter"))
+    }
+}
+
+/// Dossier de l'utilisateur sous Linux et macOS.
+pub(crate) fn home() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(PathBuf::from)
+}
+
+/// `$XDG_CONFIG_HOME`, ou `~/.config`.
+pub(crate) fn xdg_config() -> Option<PathBuf> {
+    std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .or_else(|| Some(home()?.join(".config")))
 }
 
 /// Résultat du chargement.
@@ -69,13 +129,16 @@ pub fn load<T: Stored>(dir: &Path) -> Loaded<T> {
     let Ok(text) = std::fs::read_to_string(&path) else {
         return defaults;
     };
-    let Ok(Value::Object(fields)) = serde_json::from_str::<Value>(&text) else {
+    let Ok(Value::Object(mut fields)) = serde_json::from_str::<Value>(&text) else {
         let _ = std::fs::rename(&path, dir.join(format!("{}.corrupt.json", T::NAME)));
         return Loaded {
             corrupt: true,
             ..defaults
         };
     };
+    if fields.get("version").and_then(Value::as_u64) < Some(VERSION) {
+        T::upgrade(&mut fields);
+    }
     let (value, rejected) = from_fields::<T>(fields);
     Loaded {
         value,
@@ -121,7 +184,7 @@ pub fn save<T: Stored>(dir: &Path, value: &T) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::contract::{Mode, Scope, Smoothing};
+    use crate::contract::{Mode, Scope};
 
     const FILE: &str = "config.json";
     const CORRUPT: &str = "config.corrupt.json";
@@ -156,9 +219,8 @@ mod tests {
     fn saved_config_loads_back() {
         let dir = TempDir::new("roundtrip");
         let config = Config {
-            mode: Mode::NoDebounce,
+            mode: Mode::Debounce,
             limit: 12,
-            smoothing: Smoothing::Strong,
             debounce_ms: 4,
             scope: Scope::Global,
             left_button: false,
@@ -167,7 +229,7 @@ mod tests {
         save(&dir.0, &config).unwrap();
         assert!(!dir.0.join("config.json.tmp").exists());
         let text = std::fs::read_to_string(dir.0.join(FILE)).unwrap();
-        assert!(text.contains("\"version\": 1"), "{text}");
+        assert!(text.contains("\"version\": 2"), "{text}");
         let loaded = load::<Config>(&dir.0);
         assert_eq!(loaded.value, config);
         assert!(loaded.rejected.is_empty());
@@ -182,14 +244,13 @@ mod tests {
         std::fs::create_dir_all(&dir.0).unwrap();
         std::fs::write(
             dir.0.join(FILE),
-            r#"{ "version": 1, "limit": 50, "debounceMs": 4, "mode": "turbo",
-                "smoothing": "off", "scope": 3, "leftButton": false, "colour": "red" }"#,
+            r#"{ "version": 2, "limit": 50, "debounceMs": 4, "mode": "turbo",
+                "scope": 3, "leftButton": false, "colour": "red" }"#,
         )
         .unwrap();
         let loaded = load::<Config>(&dir.0);
         let expected = Config {
             debounce_ms: 4,
-            smoothing: Smoothing::Off,
             left_button: false,
             ..Config::default()
         };
@@ -203,46 +264,48 @@ mod tests {
         let dir = TempDir::new("preferences");
         let prefs = Preferences {
             close_to_tray: false,
-            default_limit: 16,
-            default_scope: Scope::Global,
             ..Preferences::default()
         };
         save(&dir.0, &prefs).unwrap();
         save(&dir.0, &Config::default()).unwrap();
         assert_eq!(load::<Preferences>(&dir.0).value, prefs);
         assert_eq!(load::<Config>(&dir.0).value, Config::default());
-        std::fs::write(
-            dir.0.join("preferences.json"),
-            r#"{ "defaultLimit": 0, "startMinimized": true }"#,
-        )
-        .unwrap();
-        let loaded = load::<Preferences>(&dir.0);
-        assert!(loaded.value.start_minimized);
-        assert_eq!(loaded.value.default_limit, 18);
-        assert_eq!(loaded.rejected, ["defaultLimit"]);
     }
 
-    /// Un fichier d'avant WCL-040 n'a pas `checkUpdates` : la vérification reste active, sans
-    /// rien signaler.
+    /// Fichiers écrits par la 1.0.0-rc.1 et avant : repris sans rien signaler.
     #[test]
-    fn older_preferences_keep_update_checks_on() {
-        let dir = TempDir::new("older-preferences");
+    fn older_files_are_upgraded() {
+        let dir = TempDir::new("older");
         std::fs::create_dir_all(&dir.0).unwrap();
+        let config = |text: &str| {
+            std::fs::write(dir.0.join(FILE), text).unwrap();
+            let loaded = load::<Config>(&dir.0);
+            assert!(loaded.rejected.is_empty(), "{:?}", loaded.rejected);
+            (
+                loaded.value.mode,
+                loaded.value.limit,
+                loaded.value.debounce_ms,
+            )
+        };
+        assert_eq!(
+            config(
+                r#"{ "version": 1, "mode": "smart", "limit": 6, "smoothing": "strong", "debounceMs": 0 }"#
+            ),
+            (Mode::Smart, 10, 10)
+        );
+        assert_eq!(
+            config(r#"{ "version": 1, "mode": "noDebounce", "limit": 17, "debounceMs": 4 }"#),
+            (Mode::Debounce, 17, 0)
+        );
         std::fs::write(
             dir.0.join("preferences.json"),
-            r#"{ "version": 1, "autostart": false, "closeToTray": true, "defaultLimit": 17 }"#,
+            r#"{ "version": 1, "startMinimized": true, "defaultLimit": 17, "defaultMode": "smart",
+                "defaultScope": "global", "filterOnLaunch": false }"#,
         )
         .unwrap();
         let loaded = load::<Preferences>(&dir.0);
-        assert!(loaded.value.check_updates);
-        assert_eq!(loaded.value.default_limit, 17);
         assert!(loaded.rejected.is_empty());
-        std::fs::write(
-            dir.0.join("preferences.json"),
-            r#"{ "checkUpdates": false }"#,
-        )
-        .unwrap();
-        assert!(!load::<Preferences>(&dir.0).value.check_updates);
+        assert!(loaded.value.start_minimized && loaded.value.check_updates);
     }
 
     #[test]

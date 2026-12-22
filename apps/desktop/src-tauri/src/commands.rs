@@ -8,7 +8,7 @@ use tauri::{AppHandle, State};
 
 use crate::contract::{
     About, AppState, Config, ConfigError, ConfigPatch, HostMessage, Preferences, PreferencesPatch,
-    Reason, SessionTotals, Status, TrialPress, UpdateInfo,
+    Reason, Status, TrialPress, UpdateInfo,
 };
 use crate::elevation::{self, RelaunchError};
 use crate::host::Host;
@@ -19,8 +19,8 @@ const NAMES: [&str; 13] = [
     "get_state",
     "set_config",
     "set_enabled",
-    "reset_stats",
     "subscribe_snapshots",
+    "request_permission",
     "relaunch_elevated",
     "trial_press",
     "set_preferences",
@@ -31,7 +31,7 @@ const NAMES: [&str; 13] = [
     "open_release_notes",
 ];
 
-/// Réglages, statut et totaux, pour l'ouverture de la fenêtre.
+/// Réglages et statut, pour l'ouverture de la fenêtre.
 #[tauri::command]
 pub fn get_state(host: State<'_, Host>) -> AppState {
     host.state()
@@ -49,13 +49,18 @@ pub fn set_enabled(host: State<'_, Host>, enabled: bool) -> Status {
     host.set_enabled(enabled)
 }
 
-/// Remet les totaux de session à zéro.
+/// Linux et macOS : demande au système l'autorisation de filtrer la souris, puis démarre.
+/// Asynchrone : sous Linux, elle attend le mot de passe administrateur.
 #[tauri::command]
-pub fn reset_stats(host: State<'_, Host>) -> SessionTotals {
-    host.reset_stats()
+pub async fn request_permission(host: State<'_, Host>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(mouse_input::request_permission)
+        .await
+        .map_err(|e| e.to_string())??;
+    host.set_enabled(true);
+    Ok(())
 }
 
-/// Valide et applique les préférences ; le démarrage avec Windows est écrit dans le registre.
+/// Applique les préférences ; le démarrage automatique est inscrit auprès du système.
 #[tauri::command]
 pub fn set_preferences(
     host: State<'_, Host>,
@@ -76,7 +81,7 @@ pub fn open_website() -> Result<(), String> {
     crate::about::open_website()
 }
 
-/// Zone d'essai : décide un front avec les réglages en vigueur, hors session.
+/// Zone d'essai : décide un front avec les réglages en vigueur, hors de la souris filtrée.
 #[tauri::command]
 pub fn trial_press(host: State<'_, Host>, press: TrialPress) -> Option<Reason> {
     host.trial_press(&press)
@@ -88,15 +93,11 @@ pub fn subscribe_snapshots(host: State<'_, Host>, channel: Channel<HostMessage>)
     host.subscribe(channel);
 }
 
-/// Relance l'application en administrateur, puis quitte celle-ci.
+/// Windows : relance l'application en administrateur, puis quitte celle-ci.
 #[tauri::command]
-pub fn relaunch_elevated(app: AppHandle, host: State<'_, Host>) -> Result<(), String> {
-    if host.state().status.elevated {
+pub fn relaunch_elevated(app: AppHandle) -> Result<(), String> {
+    if mouse_input::self_elevated() {
         return Err(RelaunchError::AlreadyElevated.to_string());
-    }
-    // La nouvelle instance reprend ces réglages, pas les défauts de lancement.
-    if let Err(err) = host.save_config() {
-        eprintln!("réglages non enregistrés avant la relance : {err}");
     }
     elevation::spawn_elevated().map_err(|e| e.to_string())?;
     app.exit(0);

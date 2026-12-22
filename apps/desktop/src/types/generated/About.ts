@@ -2,13 +2,13 @@
 import type { SignatureState } from "./SignatureState";
 
 /**
- * Onglet À propos.
+ * À propos.
  */
 export type About = { version: string, 
 /**
  * Version, commit et plateforme.
  */
-build: string, signature: SignatureState, 
+build: string, signature: SignatureState | null, 
 /**
  * Nom du signataire, lu dans le certificat.
  */

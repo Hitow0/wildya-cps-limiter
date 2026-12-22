@@ -1,4 +1,3 @@
-import { DEFAULT_CONFIG } from '../state/derive';
 import type { HostApi } from '../state/hostStore';
 import type {
   About,
@@ -6,50 +5,23 @@ import type {
   Click,
   Config,
   ConfigPatch,
+  Cps,
   HostMessage,
+  Platform,
   Preferences,
   PreferencesPatch,
   Reason,
-  SessionTotals,
   Status,
   TrialPress,
   UpdateInfo,
 } from '../types/contract';
 
-export { DEFAULT_CONFIG };
-
-export const DEFAULT_PREFERENCES: Preferences = {
-  autostart: false,
-  closeToTray: true,
-  startMinimized: false,
-  filterOnLaunch: true,
-  defaultMode: 'smart',
-  defaultLimit: 18,
-  defaultScope: 'minecraft',
-  checkUpdates: true,
-};
-
-export const NO_TOTALS: SessionTotals = {
-  detected: 0,
-  passed: 0,
-  blocked: 0,
-  ignored: 0,
-  peakCps: 0,
-  droppedRecords: 0,
-  startedMs: 0,
-  hook: { calls: 0, p50Ns: 0, p99Ns: 0, maxNs: 0, over1ms: 0, slowCallbacks: 0 },
-};
-
 export function status(engine: Status['engine'], extra: Partial<Status> = {}): Status {
   return {
     engine,
     minecraft: 'notDetected',
-    process: null,
     minecraftVersion: null,
-    elevated: false,
-    injectedClicksSeen: false,
     gameOutOfReach: false,
-    hookRestores: 0,
     update: null,
     ...extra,
   };
@@ -57,31 +29,34 @@ export function status(engine: Status['engine'], extra: Partial<Status> = {}): S
 
 let nextId = 0;
 
-/** Un appui du bouton gauche ; les détails de décision par défaut sont ceux d'un appui transmis. */
-export function click(
-  tMs: number,
-  reason: Click['reason'] = 'passed',
-  extra: Partial<Click> = {},
-): Click {
+export function click(tMs: number, reason: Click['reason'] = 'passed'): Click {
   nextId += 1;
+  return { id: nextId, tMs, reason };
+}
+
+export function snapshot(tMs: number, clicks: Click[], cps: Partial<Cps> = {}): HostMessage {
   return {
-    id: nextId,
-    tMs,
-    button: 'left',
-    reason,
-    gapMs: null,
-    transmitted: 1,
-    limit: 18,
-    debounceMs: 0,
-    causeMs: null,
-    ...extra,
+    kind: 'snapshot',
+    data: { tMs, clicks, cps: { detected: 0, passed: 0, blocked: 0, ...cps } },
   };
 }
 
 /** Hôte factice : répond aux commandes et laisse le test pousser des messages. */
 export class FakeHost implements HostApi {
-  config: Config = { ...DEFAULT_CONFIG };
-  preferences: Preferences = { ...DEFAULT_PREFERENCES };
+  config: Config = {
+    mode: 'smart',
+    limit: 18,
+    debounceMs: 10,
+    scope: 'minecraft',
+    leftButton: true,
+    rightButton: false,
+  };
+  preferences: Preferences = {
+    autostart: false,
+    startMinimized: false,
+    closeToTray: true,
+    checkUpdates: true,
+  };
   about: About = {
     version: '1.0.0',
     build: '1.0.0+3f2a9c1 · Windows x64',
@@ -89,7 +64,7 @@ export class FakeHost implements HostApi {
     signer: null,
   };
   status: Status = status('idle');
-  totals: SessionTotals = { ...NO_TOTALS };
+  platform: Platform = 'windows';
   /** Instant hôte renvoyé par `getState`. */
   tMs = 0;
   calls: string[] = [];
@@ -100,10 +75,9 @@ export class FakeHost implements HostApi {
       config: this.config,
       preferences: this.preferences,
       status: this.status,
-      totals: this.totals,
       version: '1.0.0',
+      platform: this.platform,
       tMs: this.tMs,
-      originEpochMs: Date.UTC(2026, 11, 12, 13, 0, 0),
     });
 
   setConfig = (patch: ConfigPatch): Promise<Config> => {
@@ -125,6 +99,11 @@ export class FakeHost implements HostApi {
   };
 
   getAbout = (): Promise<About> => Promise.resolve(this.about);
+
+  requestPermission = (): Promise<undefined> => {
+    this.calls.push('requestPermission');
+    return Promise.resolve(undefined);
+  };
 
   relaunchElevated = (): Promise<undefined> => {
     this.calls.push('relaunchElevated');
@@ -161,12 +140,6 @@ export class FakeHost implements HostApi {
   trialPress = (press: TrialPress): Promise<Reason | null> => {
     this.trials.push(press);
     return Promise.resolve(press.down ? this.trialReason(press) : null);
-  };
-
-  resetStats = (): Promise<SessionTotals> => {
-    this.calls.push('resetStats');
-    this.totals = { ...NO_TOTALS };
-    return Promise.resolve(this.totals);
   };
 
   subscribe = (onMessage: (message: HostMessage) => void): Promise<void> => {

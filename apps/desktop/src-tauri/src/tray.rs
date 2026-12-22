@@ -1,7 +1,7 @@
 //! Zone de notification : icône selon l'état, infobulle avec l'état et les CPS, menu natif.
 //!
 //! Le limiteur continue fenêtre fermée et se pilote d'ici : activer ou couper, changer de mode,
-//! rouvrir la fenêtre, quitter (ce qui retire le hook). Quatre fois par seconde, l'état de l'hôte
+//! rouvrir la fenêtre, quitter. Quatre fois par seconde, l'état de l'hôte
 //! est relu et l'icône, l'infobulle ou le menu ne sont touchés que s'ils ont changé.
 //!
 //! Tout se fait sur le thread principal. Tauri n'y modifie le menu et l'icône que là : appelé
@@ -28,22 +28,22 @@ const ID: &str = "main";
 const OPEN: &str = "open";
 const ENABLED: &str = "enabled";
 const SMART: &str = "mode-smart";
-const NO_DEBOUNCE: &str = "mode-no-debounce";
+const DEBOUNCE: &str = "mode-debounce";
 const QUIT: &str = "quit";
 const APP: &str = "Wildya CPS Limiter";
 
 /// Relecture de l'état : quatre fois par seconde suffisent pour la pastille de limitation.
 const REFRESH: Duration = Duration::from_millis(250);
 
-/// Écart minimal entre deux notifications Windows du même genre : un jeu qui rame peut faire
-/// retirer le hook plusieurs fois de suite.
+/// Écart minimal entre deux notifications du même genre : un jeu qui rame peut faire couper l'écoute
+/// plusieurs fois de suite.
 const NOTICE_GAP: Duration = Duration::from_secs(60);
 
-/// Notification Windows d'un changement d'état système (WCL-030).
+/// Notification d'un changement d'état système (WCL-030).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Notice {
-    /// Windows a retiré le hook et l'hôte l'a réinstallé.
-    HookRestored,
+    /// Le système a coupé l'écoute de la souris, l'hôte l'a rétablie.
+    ListenRestored,
     /// Le filtrage s'est arrêté : relance impossible.
     FilteringStopped,
 }
@@ -51,14 +51,14 @@ pub enum Notice {
 impl Notice {
     fn text(self) -> (&'static str, &'static str) {
         match self {
-            Self::HookRestored => (
+            Self::ListenRestored => (
                 "Écoute souris rétablie",
-                "Windows avait coupé l'écoute de la souris. Elle est relancée ; entre-temps, \
+                "Le système avait coupé l'écoute de la souris. Elle est relancée ; entre-temps, \
                  quelques clics ont pu passer sans filtre.",
             ),
             Self::FilteringStopped => (
                 "Filtrage arrêté",
-                "Windows a coupé l'écoute de la souris et la relance a échoué. Tes clics ne sont \
+                "Le système a coupé l'écoute de la souris et la relance a échoué. Tes clics ne sont \
                  plus filtrés : ouvre le limiteur pour relancer.",
             ),
         }
@@ -66,7 +66,7 @@ impl Notice {
 
     fn slot(self) -> usize {
         match self {
-            Self::HookRestored => 0,
+            Self::ListenRestored => 0,
             Self::FilteringStopped => 1,
         }
     }
@@ -77,19 +77,18 @@ pub fn notice(prev: &Status, next: &Status) -> Option<Notice> {
     if next.engine == EngineState::Error && prev.engine != EngineState::Error {
         return Some(Notice::FilteringStopped);
     }
-    (next.hook_restores > prev.hook_restores).then_some(Notice::HookRestored)
+    (next.engine == EngineState::Degraded && prev.engine != EngineState::Degraded)
+        .then_some(Notice::ListenRestored)
 }
 
-/// Les cinq icônes de la maquette (docs/images/zone-de-notification.png).
+/// Les quatre icônes de la maquette (docs/images/zone-de-notification.png).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Look {
     /// Sous la limite, rien à bloquer.
     Active,
     /// Des clics sont bloqués en ce moment : pastille rouge.
     Limiting,
-    /// Aucun filtrage : hexagone orange.
-    NoDebounce,
-    /// Minecraft absent du premier plan, démarrage ou écoute en cours de rétablissement.
+    /// Minecraft absent du premier plan, démarrage, autorisation attendue ou écoute rétablie.
     Idle,
     /// Limiteur coupé ou en erreur : la souris n'est pas filtrée.
     Off,
@@ -100,7 +99,6 @@ impl Look {
         match self {
             Self::Active => tauri::include_image!("icons/tray/active.png"),
             Self::Limiting => tauri::include_image!("icons/tray/limiting.png"),
-            Self::NoDebounce => tauri::include_image!("icons/tray/no-debounce.png"),
             Self::Idle => tauri::include_image!("icons/tray/idle.png"),
             Self::Off => tauri::include_image!("icons/tray/off.png"),
         }
@@ -117,6 +115,7 @@ pub struct View {
     pub enabled: bool,
     pub mode: Mode,
     pub limit: u8,
+    pub debounce_ms: u8,
 }
 
 /// Même règle que la phase de l'interface (`phaseOf`, derive.ts).
@@ -128,6 +127,7 @@ pub fn view(status: &Status, config: &Config, cps: &Cps) -> View {
         ),
         EngineState::Error => (Look::Off, "Erreur · la souris n'est pas filtrée".to_owned()),
         EngineState::Starting => (Look::Idle, "Démarrage du limiteur…".to_owned()),
+        EngineState::NeedsPermission => (Look::Idle, "Autorisation du système attendue".to_owned()),
         EngineState::Degraded => (
             Look::Idle,
             "Écoute souris en cours de rétablissement".to_owned(),
@@ -140,23 +140,18 @@ pub fn view(status: &Status, config: &Config, cps: &Cps) -> View {
             Look::Idle,
             "En veille · Minecraft n'est pas au premier plan".to_owned(),
         ),
-        EngineState::Active if config.mode == Mode::NoDebounce => (
-            Look::NoDebounce,
-            format!("No Debounce · {} CPS, aucun filtrage", cps.detected),
-        ),
-        EngineState::Active if cps.blocked > 0 => (
-            Look::Limiting,
-            format!(
-                "Limitation · {} CPS détectés, {} max",
-                cps.detected, config.limit
-            ),
-        ),
         EngineState::Active => (
-            Look::Active,
-            format!(
-                "Actif · {} CPS détectés, {} max",
-                cps.detected, config.limit
-            ),
+            if cps.blocked > 0 {
+                Look::Limiting
+            } else {
+                Look::Active
+            },
+            match config.mode {
+                Mode::Smart => format!("{} CPS · Smart CPS, {} max", cps.passed, config.limit),
+                Mode::Debounce => {
+                    format!("{} CPS · Debounce {} ms", cps.passed, config.debounce_ms)
+                }
+            },
         ),
     };
     let watching = matches!(status.engine, EngineState::Active | EngineState::Degraded);
@@ -173,11 +168,16 @@ pub fn view(status: &Status, config: &Config, cps: &Cps) -> View {
         enabled: status.engine != EngineState::Stopped,
         mode: config.mode,
         limit: config.limit,
+        debounce_ms: config.debounce_ms,
     }
 }
 
 fn smart_label(limit: u8) -> String {
-    format!("Smart CPS Limiter · {limit} CPS")
+    format!("Smart CPS · {limit} max")
+}
+
+fn debounce_label(ms: u8) -> String {
+    format!("Debounce · {ms} ms")
 }
 
 /// Éléments du menu modifiés à chaque changement d'état.
@@ -186,7 +186,7 @@ struct Items {
     cps: MenuItem<Wry>,
     enabled: CheckMenuItem<Wry>,
     smart: CheckMenuItem<Wry>,
-    no_debounce: CheckMenuItem<Wry>,
+    debounce: CheckMenuItem<Wry>,
     /// Dernier état appliqué ; `None` force le prochain.
     shown: Mutex<Option<View>>,
     /// Dernier statut vu, pour repérer les changements à notifier.
@@ -212,10 +212,13 @@ impl Items {
         if prev.map(|v| v.limit) != Some(next.limit) {
             let _ = self.smart.set_text(smart_label(next.limit));
         }
+        if prev.map(|v| v.debounce_ms) != Some(next.debounce_ms) {
+            let _ = self.debounce.set_text(debounce_label(next.debounce_ms));
+        }
         // Un élément coché bascule tout seul au clic : on remet toujours l'état réel.
         let _ = self.enabled.set_checked(next.enabled);
         let _ = self.smart.set_checked(next.mode == Mode::Smart);
-        let _ = self.no_debounce.set_checked(next.mode == Mode::NoDebounce);
+        let _ = self.debounce.set_checked(next.mode == Mode::Debounce);
         *shown = Some(next);
     }
 
@@ -229,7 +232,7 @@ impl Items {
         }
     }
 
-    /// Notification Windows, sauf si le joueur regarde déjà la fenêtre : le bandeau y suffit.
+    /// Notification, sauf si le joueur regarde déjà la fenêtre : le bandeau y suffit.
     fn notify(&self, app: &AppHandle, n: Notice) {
         use tauri_plugin_notification::NotificationExt;
 
@@ -281,15 +284,15 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         first.mode == Mode::Smart,
         None::<&str>,
     )?;
-    let no_debounce = CheckMenuItem::with_id(
+    let debounce = CheckMenuItem::with_id(
         app,
-        NO_DEBOUNCE,
-        "No Debounce · sans filtre",
+        DEBOUNCE,
+        debounce_label(first.debounce_ms),
         true,
-        first.mode == Mode::NoDebounce,
+        first.mode == Mode::Debounce,
         None::<&str>,
     )?;
-    let modes = Submenu::with_items(app, "Changer de mode", true, &[&smart, &no_debounce])?;
+    let modes = Submenu::with_items(app, "Changer de mode", true, &[&smart, &debounce])?;
     let quit = MenuItem::with_id(app, QUIT, "Quitter", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
@@ -319,11 +322,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                     let on = host.live().0.engine == EngineState::Stopped;
                     host.set_enabled(on);
                 }
-                SMART | NO_DEBOUNCE => {
+                SMART | DEBOUNCE => {
                     let mode = if event.id().as_ref() == SMART {
                         Mode::Smart
                     } else {
-                        Mode::NoDebounce
+                        Mode::Debounce
                     };
                     let patch = ConfigPatch {
                         mode: Some(mode),
@@ -361,7 +364,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         cps: cps_item,
         enabled,
         smart,
-        no_debounce,
+        debounce,
         shown: Mutex::new(None),
         last_status: Mutex::new(None),
         last_notice: Mutex::new([None, None]),
@@ -384,7 +387,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Première fermeture de la fenêtre : une notification Windows, une seule fois, dit que le
+/// Première fermeture de la fenêtre : une notification, une seule fois, dit que le
 /// limiteur reste dans la zone de notification. Un fichier témoin à côté des réglages s'en
 /// souvient.
 pub fn notify_first_close(app: &AppHandle) {
@@ -429,12 +432,8 @@ mod tests {
         Status {
             engine,
             minecraft: MinecraftState::Detected,
-            process: None,
             minecraft_version: None,
-            elevated: false,
-            injected_clicks_seen: false,
             game_out_of_reach: false,
-            hook_restores: 0,
             update: None,
         }
     }
@@ -448,19 +447,14 @@ mod tests {
     }
 
     #[test]
-    fn five_looks_follow_the_interface_phases() {
+    fn four_looks_follow_the_interface_phases() {
         let smart = Config::default();
-        let nd = Config {
-            mode: Mode::NoDebounce,
-            ..Config::default()
-        };
         let look = |e, c: &Config, k: Cps| view(&status(e), c, &k).look;
         assert_eq!(look(EngineState::Active, &smart, cps(12, 0)), Look::Active);
         assert_eq!(
             look(EngineState::Active, &smart, cps(21, 3)),
             Look::Limiting
         );
-        assert_eq!(look(EngineState::Active, &nd, cps(25, 0)), Look::NoDebounce);
         assert_eq!(look(EngineState::Idle, &smart, cps(0, 0)), Look::Idle);
         assert_eq!(look(EngineState::Starting, &smart, cps(0, 0)), Look::Idle);
         assert_eq!(look(EngineState::Degraded, &smart, cps(0, 0)), Look::Idle);
@@ -475,10 +469,7 @@ mod tests {
             &Config::default(),
             &cps(21, 3),
         );
-        assert_eq!(
-            v.tooltip,
-            "Wildya CPS Limiter\nLimitation · 21 CPS détectés, 18 max"
-        );
+        assert_eq!(v.tooltip, "Wildya CPS Limiter\n18 CPS · Smart CPS, 18 max");
         assert_eq!(v.cps_line, "CPS actuel : 21 · 3 bloqués");
         assert!(v.enabled);
         assert_eq!(
@@ -492,10 +483,20 @@ mod tests {
         );
         assert_eq!(off.cps_line, "CPS actuel : —");
         assert!(!off.enabled);
+        let debounce = Config {
+            mode: Mode::Debounce,
+            debounce_ms: 20,
+            ..Config::default()
+        };
+        assert_eq!(
+            view(&status(EngineState::Active), &debounce, &cps(25, 0)).tooltip,
+            "Wildya CPS Limiter\n25 CPS · Debounce 20 ms"
+        );
         // Infobulle Windows : 127 caractères au plus.
         for e in [
             EngineState::Stopped,
             EngineState::Starting,
+            EngineState::NeedsPermission,
             EngineState::Active,
             EngineState::Idle,
             EngineState::Degraded,
@@ -509,32 +510,18 @@ mod tests {
     #[test]
     fn notices_follow_restores_and_stops() {
         let active = status(EngineState::Active);
-        let restored = Status {
-            engine: EngineState::Degraded,
-            hook_restores: 1,
-            ..active.clone()
-        };
-        assert_eq!(notice(&active, &restored), Some(Notice::HookRestored));
+        let restored = status(EngineState::Degraded);
+        let failed = status(EngineState::Error);
+        assert_eq!(notice(&active, &restored), Some(Notice::ListenRestored));
         assert_eq!(notice(&restored, &restored), None);
-        let failed = Status {
-            engine: EngineState::Error,
-            ..restored.clone()
-        };
+        assert_eq!(notice(&restored, &active), None);
         assert_eq!(notice(&restored, &failed), Some(Notice::FilteringStopped));
         assert_eq!(notice(&failed, &failed), None);
-        // Désactivé puis réactivé : le compteur repart de zéro, rien à dire.
-        assert_eq!(notice(&restored, &active), None);
     }
 
     #[test]
     fn tray_icons_are_32_pixels() {
-        for look in [
-            Look::Active,
-            Look::Limiting,
-            Look::NoDebounce,
-            Look::Idle,
-            Look::Off,
-        ] {
+        for look in [Look::Active, Look::Limiting, Look::Idle, Look::Off] {
             let image = look.image();
             assert_eq!((image.width(), image.height()), (32, 32), "{look:?}");
         }

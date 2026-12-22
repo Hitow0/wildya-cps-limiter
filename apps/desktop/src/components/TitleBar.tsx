@@ -1,56 +1,46 @@
-import { Minus, Square, X } from 'lucide-react';
-import { useT } from '../i18n';
+import { Minus, Settings, X } from 'lucide-react';
 import { appWindow } from '../services/window';
+import { t } from '../text';
 import { Logo } from './ui/Logo';
 
 const BUTTON =
-  'inline-flex h-[38px] w-[46px] cursor-pointer items-center justify-center border-0 bg-transparent text-tx2';
+  'inline-flex h-10 w-11 cursor-pointer items-center justify-center border-0 bg-transparent text-tx2 hover:bg-raise';
 
-/** Barre de titre de la fenêtre sans décoration : 38 px, zone de glisser, trois boutons Windows. */
-export function TitleBar({ version }: { version: string }) {
-  const t = useT();
+/** Barre de titre de la fenêtre sans décoration : zone de glisser, paramètres, réduire, fermer. */
+export function TitleBar({ onSettings }: { onSettings: () => void }) {
   return (
-    <div className="flex h-[38px] flex-none items-center border-b border-line bg-deep">
+    <header className="flex h-10 flex-none items-center bg-bg">
       <span
         data-tauri-drag-region
-        className="flex h-full min-w-0 flex-auto items-center gap-[9px] px-3.5"
+        className="flex h-full min-w-0 flex-auto items-center gap-2 pl-4"
       >
         <Logo size={16} />
-        <span data-tauri-drag-region className="text-[12.5px] leading-none font-semibold text-tx1">
-          {t.app.name}
-        </span>
-        <span
+        <h1
           data-tauri-drag-region
-          className="font-mono text-[11px] leading-none font-medium text-mut"
+          className="m-0 text-[12.5px] leading-none font-semibold text-tx1"
         >
-          {version}
-        </span>
+          {t.name}
+        </h1>
       </span>
+      <button type="button" aria-label={t.window.settings} className={BUTTON} onClick={onSettings}>
+        <Settings size={15} aria-hidden />
+      </button>
       <button
         type="button"
-        aria-label={t.titleBar.minimize}
-        className={`${BUTTON} hover:bg-raise`}
+        aria-label={t.window.minimize}
+        className={BUTTON}
         onClick={() => void appWindow.minimize()}
       >
-        <Minus size={14} strokeWidth={2} aria-hidden />
+        <Minus size={15} aria-hidden />
       </button>
       <button
         type="button"
-        disabled
-        aria-label={t.titleBar.maximize}
-        title={t.titleBar.maximizeOff}
-        className={`${BUTTON} cursor-not-allowed text-off`}
-      >
-        <Square size={12} strokeWidth={2.4} aria-hidden />
-      </button>
-      <button
-        type="button"
-        aria-label={t.titleBar.close}
+        aria-label={t.window.close}
         className={`${BUTTON} hover:bg-[#C42B1C] hover:text-white`}
         onClick={() => void appWindow.close()}
       >
-        <X size={14} strokeWidth={2} aria-hidden />
+        <X size={15} aria-hidden />
       </button>
-    </div>
+    </header>
   );
 }

@@ -8,31 +8,14 @@ import type { UpdateInfo } from "./UpdateInfo";
  */
 export type Status = { engine: EngineState, minecraft: MinecraftState, 
 /**
- * Exécutable du jeu au premier plan (« javaw.exe »), si Minecraft est détecté ou signalé.
- */
-process: string | null, 
-/**
- * Version lue dans le titre de la fenêtre du jeu (« 1.8.9 »), si elle y figure.
+ * Version du jeu au premier plan (« 1.8.9 »), si elle est connue.
  */
 minecraftVersion: string | null, 
-/**
- * L'application tourne en administrateur.
- */
-elevated: boolean, 
-/**
- * Un autre logiciel injecte des clics (D4).
- */
-injectedClicksSeen: boolean, 
 /**
  * Le jeu au premier plan tourne en administrateur et pas le limiteur : Windows lui cache
  * ses clics (UIPI), rien n'est filtré.
  */
 gameOutOfReach: boolean, 
-/**
- * Réinstallations du hook depuis l'activation : chacune a pu laisser passer quelques clics
- * sans filtre.
- */
-hookRestores: number, 
 /**
  * Version plus récente trouvée, s'il y en a une.
  */

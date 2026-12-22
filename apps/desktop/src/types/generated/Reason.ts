@@ -3,4 +3,4 @@
 /**
  * Raison d'une décision, telle que l'interface l'affiche.
  */
-export type Reason = "passed" | "unfiltered" | "limit" | "sameTick" | "burst" | "bounce" | "injected";
+export type Reason = "passed" | "keptSwinging" | "limit" | "sameTick" | "spread" | "bounce" | "injected";

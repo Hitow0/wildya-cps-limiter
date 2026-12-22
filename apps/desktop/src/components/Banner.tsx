@@ -1,87 +1,99 @@
-import type { ReactNode } from 'react';
+import { useState } from 'react';
+import { useHostStore } from '../state/HostContext';
+import type { HostView } from '../state/hostStore';
+import { t } from '../text';
+import { Button } from './ui/Button';
 
-export type BannerTone = 'danger' | 'warn' | 'info' | 'neutral';
-
-const TONE: Record<BannerTone, { box: string; glyph: string }> = {
-  danger: {
-    box: 'border-[rgba(255,77,94,.45)] bg-blktint',
-    glyph: 'bg-[rgba(255,77,94,.2)] text-blkt',
-  },
-  warn: {
-    box: 'border-[rgba(255,154,61,.45)] bg-warntint',
-    glyph: 'bg-[rgba(255,154,61,.2)] text-warnt',
-  },
-  info: { box: 'border-[rgba(0,104,255,.45)] bg-btint', glyph: 'bg-[rgba(0,104,255,.2)] text-bt' },
-  neutral: { box: 'border-line2 bg-card', glyph: 'bg-raise text-tx1' },
-};
-
-export interface BannerAction {
-  label: string;
-  run: () => void;
-  primary?: boolean;
+interface Notice {
+  tone: 'danger' | 'warn' | 'info';
+  title: string;
+  text: string;
+  action?: { label: string; run: () => void };
+  hide?: () => void;
 }
 
-const BUTTON = 'h-8 cursor-pointer rounded-[8px] px-3 text-[12.5px] leading-none font-semibold';
+const TONE = {
+  danger: 'border-blk/45 bg-blktint',
+  warn: 'border-warn/45 bg-warntint',
+  info: 'border-blue/45 bg-btint',
+} as const;
 
-/** Bandeau d'état système, en haut de la zone principale (design system : « États système »). */
-export function Banner({
-  tone,
-  glyph,
-  title,
-  code,
-  text,
-  actions,
-  alert = false,
-  children,
-}: {
-  tone: BannerTone;
-  glyph: string;
-  title: string;
-  /** Code court, pour le support. */
-  code: string;
-  text: string;
-  actions: readonly BannerAction[];
-  /** `role="alert"` : le filtrage ne fonctionne pas. */
-  alert?: boolean;
-  children?: ReactNode;
-}) {
-  const t = TONE[tone];
+/** Un seul bandeau à la fois : le premier de cette liste qui s'applique. */
+export function Banner({ view }: { view: HostView }) {
+  const store = useHostStore();
+  const [hiddenUpdate, setHiddenUpdate] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const { status, problem } = view;
+  const b = t.banner;
+
+  const notice = ((): Notice | null => {
+    if (problem) {
+      return {
+        tone: 'danger',
+        title: b.problem,
+        text: problem,
+        hide: () => {
+          store.hideProblem();
+        },
+      };
+    }
+    if (status.engine === 'error') {
+      const run = () => void store.setEnabled(true);
+      return { ...b.error, tone: 'danger', action: { label: b.error.action, run } };
+    }
+    if (status.engine === 'needsPermission') {
+      const run = () => {
+        setAsking(true);
+        void store.requestPermission().finally(() => {
+          setAsking(false);
+        });
+      };
+      const { title, text, action } = b.permission;
+      return { tone: 'warn', title, text: text[view.platform], action: { label: action, run } };
+    }
+    if (status.gameOutOfReach) {
+      const run = () => void store.relaunchElevated();
+      return { ...b.unreachable, tone: 'warn', action: { label: b.unreachable.action, run } };
+    }
+    // Masquée pour cette version seulement : une version plus récente revient.
+    const update = status.update;
+    if (update && update.version !== hiddenUpdate) {
+      return {
+        tone: 'info',
+        title: b.update.title(update.version),
+        text: update.installable ? b.update.ready : b.update.manual,
+        action: update.installable
+          ? { label: b.update.restart, run: () => void store.installUpdate() }
+          : { label: b.update.notes, run: () => void store.openReleaseNotes(true) },
+        hide: () => {
+          setHiddenUpdate(update.version);
+        },
+      };
+    }
+    return null;
+  })();
+
+  if (!notice) {
+    return null;
+  }
   return (
-    <div
-      role={alert ? 'alert' : 'status'}
-      aria-label={title}
-      className={`mb-4 flex items-start gap-3.5 rounded-[14px] border px-[18px] py-4 ${t.box}`}
+    <section
+      role={notice.tone === 'info' ? 'status' : 'alert'}
+      aria-label={notice.title}
+      className={`flex flex-col gap-2.5 rounded-opt border px-3.5 py-3 ${TONE[notice.tone]}`}
     >
-      <span
-        aria-hidden
-        className={`inline-flex size-8 flex-none items-center justify-center rounded-[9px] text-[16px] leading-none font-extrabold ${t.glyph}`}
-      >
-        {glyph}
+      <span className="flex flex-col gap-0.5">
+        <strong className="text-[13.5px] font-semibold text-tx">{notice.title}</strong>
+        <span className="text-[12.5px] leading-snug text-tx2">{notice.text}</span>
       </span>
-      <span className="flex min-w-0 flex-auto flex-col gap-1">
-        <span className="flex items-center gap-2.5">
-          <span className="text-[14.5px] leading-[1.3] font-bold text-tx">{title}</span>
-          <span className="font-mono text-[11px] leading-none font-medium text-mut">{code}</span>
-        </span>
-        <span className="text-[13px] leading-normal text-tx2">{text}</span>
-        {children}
-        <span className="mt-2 flex gap-2">
-          {actions.map((a) => (
-            <button
-              key={a.label}
-              type="button"
-              onClick={a.run}
-              className={
-                a.primary
-                  ? `${BUTTON} border-0 bg-blue text-white hover:bg-blueh`
-                  : `${BUTTON} border border-line2 bg-transparent text-tx1 hover:bg-raise`
-              }
-            >
-              {a.label}
-            </button>
-          ))}
-        </span>
+      <span className="flex gap-2">
+        {notice.action && (
+          <Button primary disabled={asking} onClick={notice.action.run}>
+            {notice.action.label}
+          </Button>
+        )}
+        {notice.hide && <Button onClick={notice.hide}>{b.hide}</Button>}
       </span>
-    </div>
+    </section>
   );
 }

@@ -9,7 +9,6 @@ import type {
   Preferences,
   PreferencesPatch,
   Reason,
-  SessionTotals,
   Status,
   TrialPress,
   UpdateInfo,
@@ -20,7 +19,7 @@ import type {
  * d'OVERVIEW.md ; les types viennent de Rust.
  */
 export const host = {
-  /** Réglages, statut et totaux, à l'ouverture de la fenêtre. */
+  /** Réglages et statut, à l'ouverture de la fenêtre. */
   getState: () => invoke<AppState>('get_state'),
 
   /** Valide côté Rust ; en cas de refus, la promesse est rejetée avec un {@link ConfigError}. */
@@ -28,12 +27,10 @@ export const host = {
 
   setEnabled: (enabled: boolean) => invoke<Status>('set_enabled', { enabled }),
 
-  resetStats: () => invoke<SessionTotals>('reset_stats'),
-
-  /** Valide côté Rust ; un refus (limite hors bornes, registre refusé) rejette un {@link ConfigError}. */
+  /** Valide côté Rust ; un refus (démarrage automatique) rejette un {@link ConfigError}. */
   setPreferences: (patch: PreferencesPatch) => invoke<Preferences>('set_preferences', { patch }),
 
-  /** Version, build et signature de l'exécutable, vérifiée par Windows. */
+  /** Version, build et, sous Windows, signature de l'exécutable. */
   getAbout: () => invoke<About>('get_about'),
 
   /** Ouvre le site officiel dans le navigateur par défaut. */
@@ -64,7 +61,10 @@ export const host = {
     await invoke('subscribe_snapshots', { channel });
   },
 
-  /** Relance en administrateur ; rejetée avec un message si le joueur refuse dans Windows. */
+  /** Linux et macOS : demande au système le droit de filtrer la souris. */
+  requestPermission: () => invoke<undefined>('request_permission'),
+
+  /** Windows : relance en administrateur ; rejetée avec un message si le joueur refuse dans Windows. */
   relaunchElevated: () => invoke<undefined>('relaunch_elevated'),
 };
 

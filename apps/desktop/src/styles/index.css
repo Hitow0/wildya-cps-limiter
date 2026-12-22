@@ -48,17 +48,6 @@
   --shadow-modal: var(--sh);
 }
 
-@keyframes wy-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* Curseur natif invisible posé sur le rail dessiné : clavier et lecteurs d'écran inchangés. */
 .wy-rng {
   position: absolute;
@@ -68,9 +57,6 @@
   margin: 0;
   opacity: 0;
   cursor: pointer;
-}
-.wy-rng:disabled {
-  cursor: not-allowed;
 }
 /* Le focus du curseur invisible se voit sur le bouton dessiné qui le suit. */
 .wy-rng:focus-visible + * .wy-knob {

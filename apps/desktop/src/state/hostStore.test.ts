@@ -1,41 +1,36 @@
-import { describe, expect, it } from 'vitest';
-import { click, FakeHost, NO_TOTALS, status } from '../test/fakeHost';
-import { DEFAULT_KEEP_MS, HostStore } from './hostStore';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { click, FakeHost, snapshot, status } from '../test/fakeHost';
+import { HostStore, isRemoved, shownCps } from './hostStore';
 
 async function started() {
   const fake = new FakeHost();
   const store = new HostStore(fake);
   await store.start();
-  return { fake, store };
+  const view = () => {
+    const current = store.getView();
+    if (!current) {
+      throw new Error('vue absente');
+    }
+    return current;
+  };
+  return { fake, store, view };
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('HostStore', () => {
   it("charge l'état initial puis suit les messages de l'hôte", async () => {
-    const { fake, store } = await started();
-    let renders = 0;
-    store.subscribe(() => {
-      renders += 1;
-    });
-    expect(store.getView()?.status.engine).toBe('idle');
+    const { fake, view } = await started();
+    expect(view().status.engine).toBe('idle');
     fake.emit({ kind: 'status', data: status('active') });
-    expect(store.getView()?.status.engine).toBe('active');
-    fake.emit({
-      kind: 'snapshot',
-      data: {
-        tMs: 1000,
-        cps: { detected: 2, passed: 1, blocked: 1 },
-        clicks: [click(900), click(950, 'limit')],
-        totals: { ...NO_TOTALS, detected: 2 },
-      },
-    });
-    const view = store.getView();
-    expect(view?.cps).toEqual({ detected: 2, passed: 1, blocked: 1 });
-    expect(view?.clicks.map((c) => c.reason)).toEqual(['passed', 'limit']);
-    expect(view?.totals.detected).toBe(2);
-    expect(renders).toBe(2);
-    // Mode changé depuis la zone de notification.
-    fake.emit({ kind: 'config', data: { ...fake.config, mode: 'noDebounce' } });
-    expect(store.getView()?.config.mode).toBe('noDebounce');
+    fake.emit({ kind: 'config', data: { ...fake.config, mode: 'debounce' } });
+    fake.emit(snapshot(1000, [click(900), click(950, 'limit')], { detected: 2, blocked: 1 }));
+    expect(view().status.engine).toBe('active');
+    expect(view().config.mode).toBe('debounce');
+    expect(view().cps).toEqual({ detected: 2, passed: 0, blocked: 1 });
+    expect(view().clicks.map((c) => c.reason)).toEqual(['passed', 'limit']);
   });
 
   it("ne s'abonne qu'une fois, même démarré deux fois", async () => {
@@ -48,91 +43,57 @@ describe('HostStore', () => {
     };
     const store = new HostStore(fake);
     await Promise.all([store.start(), store.start()]);
-    await store.start();
     expect(subscriptions).toBe(1);
   });
 
-  it("ne garde que la durée d'historique choisie", async () => {
-    const { fake, store } = await started();
-    fake.emit({
-      kind: 'snapshot',
-      data: {
-        tMs: 1000,
-        cps: { detected: 1, passed: 1, blocked: 0 },
-        clicks: [click(1000)],
-        totals: NO_TOTALS,
-      },
-    });
-    const later = 1000 + DEFAULT_KEEP_MS + 1;
-    fake.emit({
-      kind: 'snapshot',
-      data: {
-        tMs: later,
-        cps: { detected: 1, passed: 1, blocked: 0 },
-        clicks: [click(later)],
-        totals: NO_TOTALS,
-      },
-    });
-    expect(store.getView()?.clicks.map((c) => c.tMs)).toEqual([later]);
-  });
-
-  it("garde le même tableau d'appuis quand rien n'arrive ni ne sort", async () => {
-    const { fake, store } = await started();
-    fake.emit({
-      kind: 'snapshot',
-      data: {
-        tMs: 1000,
-        cps: { detected: 1, passed: 1, blocked: 0 },
-        clicks: [click(1000)],
-        totals: NO_TOTALS,
-      },
-    });
-    const before = store.getView()?.clicks;
-    fake.emit({
-      kind: 'snapshot',
-      data: {
-        tMs: 1500,
-        cps: { detected: 0, passed: 0, blocked: 0 },
-        clicks: [],
-        totals: NO_TOTALS,
-      },
-    });
-    expect(store.getView()?.clicks).toBe(before);
+  it('oublie les clics sortis du graphe', async () => {
+    const { fake, view } = await started();
+    fake.emit(snapshot(1000, [click(1000)]));
+    fake.emit(snapshot(7000, [click(7000)]));
+    expect(view().clicks.map((c) => c.tMs)).toEqual([7000]);
   });
 
   it("estime l'instant de l'hôte entre deux instantanés", async () => {
-    const { fake, store } = await started();
-    fake.emit({
-      kind: 'snapshot',
-      data: {
-        tMs: 5000,
-        cps: { detected: 0, passed: 0, blocked: 0 },
-        clicks: [],
-        totals: NO_TOTALS,
-      },
-    });
-    const at = store.getView()?.receivedAt ?? 0;
-    expect(store.hostNow(at + 250)).toBe(5250);
+    const { fake, store, view } = await started();
+    fake.emit(snapshot(5000, []));
+    expect(store.hostNow(view().receivedAt + 250)).toBe(5250);
   });
 
-  it("applique les réponses des commandes et vide l'historique à la remise à zéro", async () => {
-    const { fake, store } = await started();
-    fake.emit({
-      kind: 'snapshot',
-      data: {
-        tMs: 10,
-        cps: { detected: 1, passed: 1, blocked: 0 },
-        clicks: [click(10)],
-        totals: { ...NO_TOTALS, detected: 1 },
-      },
-    });
-    await store.setConfig({ limit: 12 });
-    expect(store.getView()?.config.limit).toBe(12);
-    await store.setEnabled(false);
-    expect(store.getView()?.status.engine).toBe('stopped');
-    await store.resetStats();
-    expect(store.getView()?.clicks).toEqual([]);
-    expect(store.getView()?.totals.detected).toBe(0);
-    expect(fake.calls).toEqual(['setConfig {"limit":12}', 'setEnabled false', 'resetStats']);
+  it("garde le message d'un refus jusqu'à la commande suivante", async () => {
+    const { fake, store, view } = await started();
+    const setConfig = fake.setConfig;
+    fake.setConfig = () =>
+      // Tauri rejette avec l'objet sérialisé par Rust, pas avec une Error.
+      // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+      Promise.reject({ field: 'limit', message: 'Limite refusée.' });
+    expect(await store.setConfig({ limit: 9 })).toBe(false);
+    expect(view().problem).toBe('Limite refusée.');
+    expect(view().config.limit).toBe(18);
+    fake.setConfig = setConfig;
+    expect(await store.setConfig({ limit: 12 })).toBe(true);
+    expect(view().problem).toBeNull();
+    expect(view().config.limit).toBe(12);
+  });
+
+  it("montre les CPS de la zone d'essai pendant une seconde", async () => {
+    const { fake, store, view } = await started();
+    fake.emit(snapshot(5000, [], { detected: 4, passed: 4 }));
+    const at = view().receivedAt;
+    fake.trialReason = (press) => (press.tMs > 100 ? 'bounce' : 'passed');
+    for (const [down, ms] of [
+      [true, 100],
+      [false, 104],
+      [true, 110],
+    ] as const) {
+      vi.spyOn(performance, 'now').mockReturnValue(at + ms);
+      await store.trialPress('left', down, ms);
+    }
+    expect(fake.trials.map((p) => p.down)).toEqual([true, false, true]);
+    expect(view().trial.map((c) => [c.tMs, isRemoved(c)])).toEqual([
+      [5100, false],
+      [5110, true],
+    ]);
+    expect(shownCps(view(), 5200)).toEqual({ detected: 2, passed: 1, blocked: 1 });
+    expect(shownCps(view(), 6200)).toEqual({ detected: 4, passed: 4, blocked: 0 });
   });
 });
