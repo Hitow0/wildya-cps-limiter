@@ -1,0 +1,4 @@
+# Wildya CPS Limiter : l'utilisateur assis devant l'ordinateur peut lire ses souris et créer la
+# souris filtrée. Jamais les claviers.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", ENV{ID_INPUT_KEYBOARD}!="1", TAG+="uaccess"

@@ -16,10 +16,10 @@
         "label": "main",
         "create": false,
         "title": "Wildya CPS Limiter",
-        "width": 1240,
-        "height": 800,
-        "minWidth": 1100,
-        "minHeight": 720,
+        "width": 440,
+        "height": 620,
+        "minWidth": 400,
+        "minHeight": 560,
         "center": true,
         "visible": false,
         "decorations": false,
@@ -48,19 +48,37 @@
   "bundle": {
     "active": true,
     "targets": [
-      "nsis"
+      "nsis",
+      "appimage",
+      "deb",
+      "app",
+      "dmg"
     ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
+      "icons/icon.icns",
       "icons/icon.ico"
     ],
     "category": "Utility",
-    "shortDescription": "Garde ton butterfly sous la limite de 20 CPS de Wildya.",
+    "shortDescription": "Garde tes clics sous la limite de 20 CPS de Wildya.",
     "publisher": "Wildya Network",
     "copyright": "© 2026 Wildya Network. Licence GPL-3.0.",
     "homepage": "https://www.wildya.fr",
+    "linux": {
+      "deb": {
+        "section": "games",
+        "files": {
+          "/usr/lib/udev/rules.d/70-wildya-cps-limiter.rules": "../../../crates/mouse-input/linux/70-wildya-cps-limiter.rules"
+        },
+        "postInstallScript": "linux/postinst.sh"
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-"
+    },
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"

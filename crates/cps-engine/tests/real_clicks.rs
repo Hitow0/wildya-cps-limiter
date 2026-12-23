@@ -1,207 +1,103 @@
-//! Rejeu de vrais clics enregistrés en jeu (Lunar 1.8.9, prototype de l'étape 4).
-//!
-//! Voir `docs/development/PROTOTYPE.md` et `docs/architecture/CPS_ALGORITHM.md`
-//! (« Mesures sur de vrais clics »).
+//! Rejeu de vrais clics enregistrés en jeu (Lunar 1.8.9, prototype) : `docs/development/PROTOTYPE.md`.
 
 // Les données sont versionnées avec le test : un fichier mal formé doit faire échouer le test.
 #![allow(clippy::expect_used)]
 
-use cps_engine::{Button, Limiter, Mode, Outcome, Reason, Settings, Smoothing, Stats};
+use cps_engine::{Button, Limiter, MAX_LIMIT, MIN_LIMIT, Mode, Settings};
 
-struct Event {
-    t: f64,
-    press: bool,
-    in_game: Option<Reason>,
-}
+const LIMIT_18: &str = include_str!("data/lunar189-limit18.txt");
+const LIMIT_12: &str = include_str!("data/lunar189-limit12-standard.txt");
 
-fn load(data: &str) -> Vec<Event> {
+/// (instant, appui ?) ; `speed` accélère le flux.
+fn load(data: &str, speed: f64) -> Vec<(f64, bool)> {
     data.lines()
         .filter(|l| !l.starts_with('#') && !l.is_empty())
         .map(|line| {
             let mut cols = line.split(';');
-            let t = cols.next().and_then(|v| v.parse().ok()).expect("t_ms");
-            let press = cols.next() == Some("p");
-            let _decision = cols.next();
-            let in_game = match cols.next() {
-                Some("transmis") => Some(Reason::Passed),
-                Some("limite atteinte") => Some(Reason::Limit),
-                Some("même tick") => Some(Reason::SameTick),
-                Some("rafale trop serrée") => Some(Reason::Burst),
-                _ => None,
-            };
-            Event { t, press, in_game }
+            let t: f64 = cols.next().and_then(|v| v.parse().ok()).expect("t_ms");
+            (t / speed, cols.next() == Some("p"))
         })
         .collect()
 }
 
-/// Rejoue appuis et relâchements ; renvoie les décisions des appuis seulement.
-fn replay(events: &[Event], settings: &Settings) -> Vec<Reason> {
+/// Rejoue le flux ; renvoie (instant, bloqué ?) pour chaque appui.
+fn replay(events: &[(f64, bool)], settings: &Settings) -> Vec<(f64, bool)> {
     let mut limiter = Limiter::new();
-    let mut decisions = Vec::new();
-    for e in events {
-        if e.press {
-            decisions.push(limiter.on_press(Button::Left, e.t, settings));
+    let mut out = Vec::new();
+    for &(t, press) in events {
+        if press {
+            let reason = limiter.on_press(Button::Left, t, settings);
+            out.push((t, reason.is_blocked()));
         } else {
-            assert_eq!(
-                limiter.on_release(Button::Left, e.t, settings),
-                Reason::Released
-            );
+            limiter.on_release(Button::Left, t);
         }
     }
-    decisions
+    out
 }
 
-/// Session décidée en jeu par la règle actuelle : le moteur retrouve chaque décision.
-#[test]
-fn limit_12_standard_matches_every_in_game_decision() {
-    let events = load(include_str!("data/lunar189-limit12-standard.txt"));
-    let settings = Settings {
+fn smart(limit: u32) -> Settings {
+    Settings {
         mode: Mode::Smart,
-        limit: 12,
-        smoothing: Smoothing::Standard,
+        limit,
         debounce_ms: 0.0,
-    };
-    let decisions = replay(&events, &settings);
-    let expected: Vec<Reason> = events
-        .iter()
-        .filter(|e| e.press)
-        .map(|e| e.in_game.expect("raison en jeu"))
-        .collect();
-    assert_eq!(decisions.len(), 373);
-    for (i, (got, want)) in decisions.iter().zip(&expected).enumerate() {
-        assert_eq!(got, want, "appui {i}");
     }
-    assert_eq!(
-        decisions.iter().filter(|r| **r == Reason::Passed).count(),
-        296
-    );
 }
 
-/// Butterfly jusqu'à 18 CPS, limite 18 : la règle « près de la limite » transmet 99,6 % des
-/// appuis (487 sur 489), contre 90,2 % quand le lissage agissait dès le premier appui.
+/// Un butterfly jusqu'à 18 CPS, limite 18 : pas un seul des 489 appuis n'est retiré.
 #[test]
-fn limit_18_butterfly_keeps_almost_every_press() {
-    let events = load(include_str!("data/lunar189-limit18.txt"));
-    let passed = |smoothing| {
-        replay(
-            &events,
-            &Settings {
-                mode: Mode::Smart,
-                limit: 18,
-                smoothing,
-                debounce_ms: 0.0,
-            },
-        )
-        .iter()
-        .filter(|r| **r == Reason::Passed)
-        .count()
-    };
-    assert_eq!(events.iter().filter(|e| e.press).count(), 489);
-    assert_eq!(passed(Smoothing::Off), 489);
-    assert_eq!(passed(Smoothing::Standard), 487);
+fn a_butterfly_under_the_limit_loses_nothing() {
+    let presses = replay(&load(LIMIT_18, 1.0), &smart(18));
+    assert_eq!(presses.len(), 489);
+    assert_eq!(presses.iter().filter(|(_, blocked)| *blocked).count(), 0);
 }
 
-/// Debounce sur un vrai butterfly (limite 18, sans lissage pour isoler le debounce) : un appui
-/// transmis est toujours à au moins d ms du front précédent, et plus d est long, plus il coupe.
+/// Les deux enregistrements, à vitesse réelle et accélérés jusqu'à dépasser 20 CPS : aucun appui
+/// bloqué n'est à 200 ms ou plus du dernier transmis, et jamais plus de 20 ne passent par seconde.
+#[test]
+fn the_sword_keeps_swinging_on_real_clicks() {
+    for (name, data) in [("limite 18", LIMIT_18), ("limite 12", LIMIT_12)] {
+        for speed in [1.0, 1.25, 1.5] {
+            let events = load(data, speed);
+            for limit in MIN_LIMIT..=MAX_LIMIT {
+                let presses = replay(&events, &smart(limit));
+                let mut passed: Vec<f64> = Vec::new();
+                for &(t, blocked) in &presses {
+                    let full = passed.iter().filter(|x| **x > t - 1000.0).count();
+                    if blocked {
+                        let gap = t - passed.last().copied().unwrap_or(f64::NEG_INFINITY);
+                        assert!(
+                            gap < 200.0 || full == MAX_LIMIT as usize,
+                            "{name} ×{speed}, limite {limit}, t = {t} : {gap} ms sans coup"
+                        );
+                    } else {
+                        assert!(full < MAX_LIMIT as usize);
+                        passed.push(t);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Debounce sur un vrai butterfly : plus il est long, plus il coupe, sans jamais couper une série.
 #[test]
 fn debounce_on_a_real_butterfly() {
-    let events = load(include_str!("data/lunar189-limit18.txt"));
-    let mut previous_cut = 0;
-    for d in 0..=10u32 {
+    let events = load(LIMIT_18, 1.0);
+    let cut = |ms: u32| {
         let settings = Settings {
-            mode: Mode::Smart,
+            mode: Mode::Debounce,
             limit: 18,
-            smoothing: Smoothing::Off,
-            debounce_ms: f64::from(d),
+            debounce_ms: f64::from(ms),
         };
-        let decisions = replay(&events, &settings);
-        let cut = decisions.iter().filter(|r| **r == Reason::Bounce).count();
+        let presses = replay(&events, &settings);
         assert!(
-            cut >= previous_cut,
-            "debounce {d} ms : {cut} coupés, moins qu'avant"
+            !presses.windows(2).any(|w| w[0].1 && w[1].1),
+            "{ms} ms : deux appuis de suite coupés"
         );
-        previous_cut = cut;
-        // Propriété 7 de TESTING.md : appui transmis à au moins d du front précédent.
-        let mut edge = f64::NEG_INFINITY;
-        let mut presses = decisions.iter();
-        for e in &events {
-            if e.press {
-                let reason = presses.next().copied().expect("une décision par appui");
-                if reason != Reason::Bounce {
-                    if reason == Reason::Passed {
-                        assert!(e.t - edge >= f64::from(d), "debounce {d} ms, t = {}", e.t);
-                    }
-                    edge = e.t;
-                }
-            } else {
-                edge = e.t;
-            }
-        }
-        println!("debounce {d:>2} ms : {cut:>3} appuis sur 489 coupés");
-    }
-    assert_eq!(
-        replay(
-            &events,
-            &Settings {
-                mode: Mode::Smart,
-                limit: 18,
-                smoothing: Smoothing::Off,
-                debounce_ms: 0.0
-            }
-        )
-        .iter()
-        .filter(|r| **r == Reason::Bounce)
-        .count(),
-        0
-    );
-}
-
-/// Flux de référence complet : vrais clics → limiteur → statistiques.
-#[test]
-fn stats_on_the_limit_12_session() {
-    let events = load(include_str!("data/lunar189-limit12-standard.txt"));
-    let settings = Settings {
-        mode: Mode::Smart,
-        limit: 12,
-        smoothing: Smoothing::Standard,
-        debounce_ms: 0.0,
+        presses.iter().filter(|(_, blocked)| *blocked).count()
     };
-    let presses: Vec<f64> = events.iter().filter(|e| e.press).map(|e| e.t).collect();
-    let decisions = replay(&events, &settings);
-    let mut stats = Stats::new();
-    let mut max_passed_cps = 0;
-    for (&t, reason) in presses.iter().zip(&decisions) {
-        let outcome = if reason.is_blocked() {
-            Outcome::Blocked
-        } else {
-            Outcome::Passed
-        };
-        stats.record(t, outcome);
-        // Jamais plus de 12 transmis sur la seconde glissante, vu par les statistiques aussi.
-        max_passed_cps = max_passed_cps.max(stats.cps(t).passed);
-    }
-    let totals = stats.totals();
-    assert_eq!(
-        (totals.detected, totals.passed, totals.blocked),
-        (373, 296, 77)
-    );
-    assert_eq!(max_passed_cps, 12);
-    // Pic : recalculé ici directement sur le flux.
-    let brute_peak = presses
-        .iter()
-        .map(|&t| {
-            presses
-                .iter()
-                .filter(|&&p| p > t - 1000.0 && p <= t)
-                .count()
-        })
-        .max()
-        .unwrap_or(0);
-    assert_eq!(stats.peak() as usize, brute_peak);
-    println!(
-        "pic {} CPS, fluidité finale {:?} %, régularité finale {:?} ms",
-        stats.peak(),
-        stats.fluidity(*presses.last().unwrap_or(&0.0)),
-        stats.regularity(*presses.last().unwrap_or(&0.0))
-    );
+    let counts: Vec<usize> = (0..=20).map(cut).collect();
+    println!("appuis coupés sur 489, de 0 à 20 ms : {counts:?}");
+    assert_eq!(counts[0], 0);
+    assert!(counts[20] > counts[10]);
 }

@@ -1,14 +1,12 @@
 //! Hôte Tauri 2 de Wildya CPS Limiter.
 //!
 //! - Une seule instance : une deuxième ouverture remet la fenêtre existante au premier plan
-//!   (deux hooks se feraient concurrence).
+//!   (deux limiteurs se feraient concurrence).
 //! - Fermer la fenêtre la détruit (WebView libérée) ; l'application reste dans la zone de
 //!   notification, sauf si la préférence « Réduire dans la zone de notification » est coupée.
 //!   « Quitter » dans le menu de l'icône arrête tout.
-//! - La fenêtre est créée cachée et montrée au démarrage, sauf lancement par la clé Run ou
-//!   préférence « Lancer minimisé » : l'application démarre alors dans la zone de notification.
-//!
-//! Le menu complet de la zone de notification (CPS, mode, activation) arrive avec WCL-029.
+//! - La fenêtre est créée cachée et montrée au démarrage, sauf démarrage automatique ou préférence
+//!   « Lancer minimisé » : l'application démarre alors dans la zone de notification.
 
 mod about;
 mod autostart;
@@ -48,45 +46,39 @@ fn load_stored<T: store::Stored>(dir: Option<&std::path::Path>) -> T {
     loaded.value
 }
 
-/// Réglages du démarrage : ceux enregistrés, avec le mode, la limite et le périmètre par défaut
-/// des préférences. Une relance en administrateur continue la session : elle reprend tels quels
-/// les réglages enregistrés juste avant (`Host::save_config`). Avec les défauts, la limite
-/// revenait à 18 au milieu d'une partie (trouvé en jeu, WCL-035).
-pub(crate) fn startup_config(
-    preferences: &contract::Preferences,
-    saved: contract::Config,
-    relaunched: bool,
-) -> contract::Config {
-    if relaunched {
-        saved
-    } else {
-        preferences.launch_config(&saved)
-    }
-}
-
-/// Crée l'état de l'hôte : réglages du démarrage ; démarrage avec Windows relu dans le registre.
-fn load_host(relaunched: bool) -> host::Host {
+/// Crée l'état de l'hôte : réglages enregistrés, démarrage automatique relu auprès du système.
+fn load_host() -> host::Host {
     let dir = store::dir();
-    let saved = load_stored::<contract::Config>(dir.as_deref());
+    let config = load_stored::<contract::Config>(dir.as_deref());
     let mut preferences = load_stored::<contract::Preferences>(dir.as_deref());
     preferences.autostart = autostart::is_enabled();
     autostart::refresh();
-    let config = startup_config(&preferences, saved, relaunched);
-    host::Host::new(elevation::is_elevated(), config, dir).with_preferences(preferences)
+    host::Host::new(config, preferences, dir)
+}
+
+/// Linux : la fenêtre passe par X11 (XWayland sous Wayland). Le premier plan est lu sur X11 : une
+/// fenêtre Wayland n'y serait pas reconnue, et sa zone d'essai serait filtrée deux fois.
+#[cfg(target_os = "linux")]
+fn prefer_x11() {
+    if std::env::var_os("GDK_BACKEND").is_none() {
+        // SAFETY: première instruction du programme, aucun autre thread ne lit l'environnement.
+        unsafe { std::env::set_var("GDK_BACKEND", "x11,wayland") };
+    }
 }
 
 /// Démarre l'application. Ne rend la main qu'à la sortie.
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    prefer_x11();
     // Relance en administrateur : l'ancienne instance doit être partie avant que le plugin
     // single-instance ne regarde.
     let relaunched = elevation::relaunched_from(std::env::args());
     if let Some(pid) = relaunched {
         elevation::wait_for_exit(pid, Duration::from_secs(10));
     }
-    // « Redémarrer maintenant » après une mise à jour continue la session, comme une relance.
     let updated = update::take_restart_mark(store::dir().as_deref());
-    let host = load_host(relaunched.is_some() || updated);
-    // Une relance en administrateur montre toujours la fenêtre : le joueur vient de la demander.
+    let host = load_host();
+    // Une relance demandée par le joueur montre toujours la fenêtre.
     let hidden = relaunched.is_none()
         && !updated
         && (autostart::launched_by(std::env::args()) || host.preferences().start_minimized);
@@ -96,7 +88,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             window::show_main(app);
         }))
-        // Notifications Windows, appelées seulement depuis le Rust : aucune permission côté
+        // Notifications du système, appelées seulement depuis le Rust : aucune permission côté
         // interface (capabilities/main.json).
         .plugin(tauri_plugin_notification::init())
         // Mise à jour signée (WCL-040), pilotée depuis le Rust seulement : aucune permission du
@@ -108,8 +100,8 @@ pub fn run() {
             commands::get_state,
             commands::set_config,
             commands::set_enabled,
-            commands::reset_stats,
             commands::subscribe_snapshots,
+            commands::request_permission,
             commands::relaunch_elevated,
             commands::trial_press,
             commands::set_preferences,
@@ -121,7 +113,7 @@ pub fn run() {
         ])
         .setup(move |app| {
             let host = app.state::<host::Host>();
-            host.set_enabled(host.preferences().filter_on_launch);
+            host.set_enabled(true);
             tray::create(app.handle())?;
             if !hidden {
                 window::show_main(app.handle());
@@ -154,8 +146,11 @@ pub fn run() {
                 }
             }
         }
-        // Retire le hook avant la fin du processus (Windows le ferait aussi, à la fin du thread).
+        // Rend la souris avant la fin du processus (le système le ferait aussi).
         RunEvent::Exit => handle.state::<host::Host>().shutdown(),
+        // Clic sur l'icône du Dock.
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen { .. } => window::show_main(handle),
         _ => {}
     });
 }

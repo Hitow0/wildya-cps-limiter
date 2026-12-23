@@ -44,13 +44,30 @@ jobs:
       - name: Versions identiques
         run: node scripts/check-versions.mjs
 
-  # Logique pure : se vérifie sous Linux, plus rapide et moins coûteux (WCL-011).
+  # Espace de travail complet sous Linux : moteur, entrée evdev et uinput, hôte Tauri.
   rust-linux:
     name: rust-linux
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Bibliothèques de Tauri
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev xvfb xauth
+
+      # L'hôte Tauri embarque apps/desktop/dist à la compilation : l'interface doit exister.
+      - name: Interface
+        run: |
+          npm ci
+          npm run build
 
       - name: Toolchain (rust-toolchain.toml)
         run: rustup toolchain install
@@ -61,12 +78,54 @@ jobs:
         run: cargo fmt --all --check
 
       - name: Clippy
-        run: cargo clippy --locked -p cps-engine --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      # Souris virtuelles du test de bout en bout : accès ouvert, sur cette machine jetable.
+      - name: Accès à uinput
+        run: |
+          sudo modprobe uinput || { sudo apt-get install -y "linux-modules-extra-$(uname -r)"; sudo modprobe uinput; }
+          echo 'SUBSYSTEM=="input", MODE="0666"' | sudo tee /etc/udev/rules.d/99-ci.rules
+          sudo udevadm control --reload
+          sudo chmod 666 /dev/uinput
 
       - name: Tests
-        run: cargo test --locked -p cps-engine
+        env:
+          WCL_REQUIRE_UINPUT: "1"
+          WCL_REQUIRE_X11: "1"
+        run: xvfb-run -a cargo test --locked --workspace
 
-  # Espace de travail complet : entrée Windows et hôte Tauri (WCL-009, WCL-011).
+  # Entrée macOS (event tap) et hôte Tauri. Le filtrage demande une autorisation qu'une machine de CI
+  # n'a pas : il se vérifie à la main.
+  rust-macos:
+    name: rust-macos
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # L'hôte Tauri embarque apps/desktop/dist à la compilation : l'interface doit exister.
+      - name: Interface
+        run: |
+          npm ci
+          npm run build
+
+      - name: Toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
+
+      - name: Tests
+        run: cargo test --locked --workspace
+
+  # Espace de travail complet sous Windows : hook et hôte Tauri (WCL-009, WCL-011).
   rust-windows:
     name: rust-windows
     runs-on: windows-latest
@@ -101,7 +160,7 @@ jobs:
       - name: Tests avec la souris de la session
         env:
           WCL_REQUIRE_INPUT: "1"
-        run: cargo test --locked -p win-input -- --ignored --nocapture
+        run: cargo test --locked -p mouse-input -- --ignored --nocapture
 
       # Les tests écrivent les types TypeScript du contrat (ts-rs) : ils doivent être à jour.
       - name: Types du contrat à jour

@@ -1,7 +1,7 @@
-//! État de l'hôte : réglages, statut, totaux et abonnés aux instantanés.
+//! État de l'hôte : réglages, statut et abonnés aux instantanés.
 //!
-//! Les verrous de ce module ne sont jamais pris par le thread du hook : les réglages lui
-//! parviennent par valeurs atomiques, les décisions reviennent par la file SPSC de `win-input`.
+//! Les verrous de ce module ne sont jamais pris par le thread qui écoute la souris : les réglages
+//! lui parviennent par valeurs atomiques, les décisions reviennent par la file de `mouse-input`.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,11 +14,14 @@ use tauri::ipc::Channel;
 
 use crate::contract::{
     AppState, Button, Config, ConfigError, ConfigPatch, Cps, EngineState, HostMessage,
-    MinecraftState, Preferences, PreferencesPatch, Reason, SNAPSHOT_HZ, SessionTotals, Snapshot,
-    Status, TrialPress,
+    MinecraftState, Platform, Preferences, PreferencesPatch, Reason, SNAPSHOT_HZ, Snapshot, Status,
+    TrialPress,
 };
 
-/// Écrit le démarrage avec Windows ; remplacé dans les tests pour ne pas toucher au registre.
+/// Écart entre deux essais tant que l'autorisation du système manque.
+const PERMISSION_RETRY: Duration = Duration::from_secs(2);
+
+/// Écrit le démarrage automatique ; remplacé dans les tests pour ne pas toucher au système.
 type AutostartWriter = fn(bool) -> Result<(), String>;
 
 /// Verrouille sans paniquer : un thread mort en tenant le verrou ne doit pas arrêter l'hôte.
@@ -41,9 +44,10 @@ pub struct Host {
     /// CPS de la dernière seconde au dernier tour de la boucle, pour la zone de notification.
     live_cps: Mutex<Cps>,
     trial: Mutex<Trial>,
+    next_try: Mutex<Instant>,
 }
 
-/// Zone d'essai : une instance du moteur à part, sans lien avec le hook ni la session.
+/// Zone d'essai : une instance du moteur à part, sans lien avec la souris filtrée.
 #[derive(Debug, Default)]
 struct Trial {
     limiter: cps_engine::Limiter,
@@ -63,23 +67,18 @@ impl std::fmt::Debug for Host {
 }
 
 impl Host {
-    pub fn new(elevated: bool, config: Config, store: Option<PathBuf>) -> Self {
+    pub fn new(config: Config, preferences: Preferences, store: Option<PathBuf>) -> Self {
         Self {
             config: Mutex::new(config),
-            preferences: Mutex::new(Preferences::default()),
+            preferences: Mutex::new(preferences),
             autostart_writer: crate::autostart::set,
             store,
-            // Le limiteur démarre actif (réglage « Filtrage au lancement », WCL-028).
             enabled: AtomicBool::new(true),
             status: Mutex::new(Status {
                 engine: EngineState::Starting,
                 minecraft: MinecraftState::NotDetected,
-                process: None,
                 minecraft_version: None,
-                elevated,
-                injected_clicks_seen: false,
                 game_out_of_reach: false,
-                hook_restores: 0,
                 update: None,
             }),
             session: Mutex::new(Session::new()),
@@ -87,11 +86,12 @@ impl Host {
             last_sent_cps: Mutex::new(None),
             live_cps: Mutex::new(Cps::default()),
             trial: Mutex::new(Trial::default()),
+            next_try: Mutex::new(Instant::now()),
         }
     }
 
     /// Décide un front de la zone d'essai avec les réglages en vigueur, comme en jeu, mais dans
-    /// une instance du moteur à part : rien n'entre dans la session ni dans ses statistiques.
+    /// une instance du moteur à part : rien n'entre dans les CPS affichés.
     /// `None` pour un relâchement (toujours transmis) ou un instant invalide.
     pub fn trial_press(&self, press: &TrialPress) -> Option<Reason> {
         if !press.t_ms.is_finite() {
@@ -109,36 +109,30 @@ impl Host {
         }
         trial.last_t_ms = press.t_ms;
         if !press.down {
-            trial.limiter.on_release(button, press.t_ms, &settings);
+            trial.limiter.on_release(button, press.t_ms);
             return None;
         }
         // Limiteur désactivé ou bouton hors limitation : en jeu, l'appui passerait sans filtre.
         if !self.enabled.load(Ordering::Acquire) || !limited {
-            return Some(Reason::Unfiltered);
+            return Some(Reason::Passed);
         }
         engine_reason(trial.limiter.on_press(button, press.t_ms, &settings))
-    }
-
-    /// Préférences chargées au lancement.
-    pub fn with_preferences(self, preferences: Preferences) -> Self {
-        *lock(&self.preferences) = preferences;
-        self
     }
 
     pub fn preferences(&self) -> Preferences {
         *lock(&self.preferences)
     }
 
-    /// Valide et applique une modification des préférences, puis l'enregistre. Le démarrage avec
-    /// Windows est écrit dans le registre d'abord : un refus de Windows laisse tout inchangé.
+    /// Applique une modification des préférences, puis l'enregistre. Le démarrage automatique est
+    /// écrit d'abord : un refus du système laisse tout inchangé.
     pub fn set_preferences(&self, patch: &PreferencesPatch) -> Result<Preferences, ConfigError> {
         let mut preferences = lock(&self.preferences);
-        let next = preferences.apply(patch)?;
+        let next = preferences.apply(patch);
         if next.autostart != preferences.autostart {
             (self.autostart_writer)(next.autostart).map_err(|err| {
                 ConfigError::new(
                     "autostart",
-                    format!("Windows a refusé le démarrage automatique : {err}"),
+                    format!("Le démarrage automatique a été refusé : {err}"),
                 )
             })?;
         }
@@ -152,30 +146,14 @@ impl Host {
     }
 
     pub fn state(&self) -> AppState {
-        let session = lock(&self.session);
-        let (totals, t_ms, origin_epoch_ms) = (
-            session.totals(),
-            session.now_ms(),
-            session.origin_epoch_ms(),
-        );
-        drop(session);
+        let t_ms = lock(&self.session).now_ms();
         AppState {
             config: *lock(&self.config),
             preferences: *lock(&self.preferences),
             status: lock(&self.status).clone(),
-            totals,
             version: env!("CARGO_PKG_VERSION").to_owned(),
+            platform: Platform::CURRENT,
             t_ms,
-            origin_epoch_ms,
-        }
-    }
-
-    /// Enregistre les réglages en cours, que la relance en administrateur reprend tels quels. Ils
-    /// peuvent différer du fichier : les défauts de lancement ne sont pas enregistrés.
-    pub fn save_config(&self) -> std::io::Result<()> {
-        match &self.store {
-            Some(dir) => crate::store::save(dir, &*lock(&self.config)),
-            None => Ok(()),
         }
     }
 
@@ -198,14 +176,13 @@ impl Host {
         Ok(next)
     }
 
-    /// Active le limiteur (installe le hook) ou le coupe (retire le hook : la souris n'est plus
-    /// filtrée du tout).
+    /// Active le limiteur, ou le coupe : la souris n'est alors plus écoutée du tout.
     pub fn set_enabled(&self, enabled: bool) -> Status {
         self.enabled.store(enabled, Ordering::Release);
         {
             let mut session = lock(&self.session);
             if enabled {
-                // Depuis l'erreur (hook perdu, relance échouée), activer relance l'entrée.
+                // Depuis l'erreur (écoute perdue, relance échouée), activer relance l'entrée.
                 if lock(&self.status).engine == EngineState::Error {
                     session.stop();
                 }
@@ -235,43 +212,43 @@ impl Host {
         self.store.as_deref()
     }
 
-    /// Arrêt de l'application : retire le hook.
+    /// Arrêt de l'application : rend la souris au système.
     pub fn shutdown(&self) {
         lock(&self.session).stop();
     }
 
-    /// Remet les totaux et les CPS affichés à zéro. La fenêtre d'une seconde du moteur n'est pas
-    /// touchée : la limite reste tenue.
-    pub fn reset_stats(&self) -> SessionTotals {
-        let mut session = lock(&self.session);
-        session.reset_stats();
-        session.totals()
+    /// L'autorisation a pu être accordée dans les réglages du système : nouvel essai toutes les deux
+    /// secondes, sans action du joueur.
+    fn retry_after_permission(&self) {
+        if lock(&self.status).engine != EngineState::NeedsPermission {
+            return;
+        }
+        let now = Instant::now();
+        let mut next_try = lock(&self.next_try);
+        if now >= *next_try {
+            *next_try = now + PERMISSION_RETRY;
+            let config = *lock(&self.config);
+            lock(&self.session).start(&config);
+        }
     }
 
-    /// Recalcule l'état du moteur, Minecraft et les clics injectés, et le pousse s'il a changé.
+    /// Recalcule l'état du moteur et de Minecraft, et le pousse s'il a changé.
     fn refresh_status(&self) -> Status {
         let enabled = self.enabled.load(Ordering::Acquire);
         let scope = lock(&self.config).scope;
-        let (engine, game, injected, restores) = {
+        let (engine, game) = {
             let mut session = lock(&self.session);
             let now = session.now_ms();
-            let engine = session.engine_state(enabled, scope, now);
-            let game = session.game().clone();
             (
-                engine,
-                game,
-                session.injected_seen(),
-                session.hook_restores(),
+                session.engine_state(enabled, scope, now),
+                session.game().clone(),
             )
         };
         self.update_status(|s| {
             s.engine = engine;
             s.minecraft = game.state;
-            s.process = game.process;
             s.minecraft_version = game.version;
             s.game_out_of_reach = game.out_of_reach && enabled;
-            s.injected_clicks_seen = injected;
-            s.hook_restores = restores;
         })
     }
 
@@ -299,7 +276,7 @@ impl Host {
         after
     }
 
-    /// Vide la file du hook et construit l'instantané courant.
+    /// Vide la file de l'entrée et construit l'instantané courant.
     fn snapshot(&self) -> Snapshot {
         let mut session = lock(&self.session);
         let clicks = session.collect();
@@ -308,16 +285,16 @@ impl Host {
             t_ms,
             cps: session.cps(t_ms),
             clicks,
-            totals: session.totals(),
         }
     }
 
-    /// Un tour de la boucle d'instantanés : vide la file du hook (même sans abonné, pour que les
-    /// statistiques et les totaux restent justes), met le statut à jour, envoie si quelque chose a
+    /// Un tour de la boucle d'instantanés : vide la file de l'entrée (même sans abonné, pour que les
+    /// CPS de la zone de notification restent justes), met le statut à jour, envoie si quelque chose a
     /// changé.
     pub fn pump_once(&self) {
         let snap = self.snapshot();
         *lock(&self.live_cps) = snap.cps;
+        self.retry_after_permission();
         self.refresh_status();
         if lock(&self.subscribers).is_empty() {
             return;
@@ -353,7 +330,7 @@ impl Pacer {
     }
 
     /// Instant du prochain envoi, jamais moins d'une période après le précédent. Après un retard
-    /// (veille de Windows, thread retenu), la cadence repart de `now` sans rattraper.
+    /// (veille, thread retenu), la cadence repart de `now` sans rattraper.
     pub fn next_deadline(&mut self, now: Instant) -> Instant {
         self.next = if now > self.next + self.period {
             now
@@ -425,31 +402,29 @@ mod tests {
         assert_eq!(pacer.next_deadline(late), late);
     }
 
+    fn host() -> Host {
+        Host::new(Config::default(), Preferences::default(), None)
+    }
+
     #[test]
     fn rejected_config_keeps_the_previous_one() {
-        let host = Host::new(false, Config::default(), None);
+        let host = host();
         let before = host.state().config;
-        let err = host
-            .set_config(&ConfigPatch {
-                limit: Some(0),
+        let limit = |limit| {
+            host.set_config(&ConfigPatch {
+                limit: Some(limit),
                 ..ConfigPatch::default()
             })
-            .unwrap_err();
-        assert_eq!(err.field, "limit");
+        };
+        assert_eq!(limit(9).unwrap_err().field, "limit");
         assert_eq!(host.state().config, before);
-        let ok = host
-            .set_config(&ConfigPatch {
-                limit: Some(12),
-                ..ConfigPatch::default()
-            })
-            .unwrap();
-        assert_eq!(ok.limit, 12);
+        assert_eq!(limit(12).unwrap().limit, 12);
         assert_eq!(host.state().config.limit, 12);
     }
 
     #[test]
-    fn preferences_validate_and_autostart_goes_through_windows_first() {
-        let mut host = Host::new(false, Config::default(), None);
+    fn autostart_goes_through_the_system_first() {
+        let mut host = host();
         host.autostart_writer = |on| {
             if on {
                 Err("accès refusé".into())
@@ -459,119 +434,81 @@ mod tests {
         };
         let err = host
             .set_preferences(&PreferencesPatch {
-                default_limit: Some(21),
-                ..PreferencesPatch::default()
-            })
-            .unwrap_err();
-        assert_eq!(err.field, "defaultLimit");
-        let err = host
-            .set_preferences(&PreferencesPatch {
                 autostart: Some(true),
                 close_to_tray: Some(false),
                 ..PreferencesPatch::default()
             })
             .unwrap_err();
         assert_eq!(err.field, "autostart");
-        // Refus de Windows : rien n'a changé, pas même l'autre champ.
+        // Refus du système : rien n'a changé, pas même l'autre champ.
         assert_eq!(host.preferences(), Preferences::default());
         let next = host
             .set_preferences(&PreferencesPatch {
-                default_mode: Some(crate::contract::Mode::NoDebounce),
-                default_limit: Some(15),
+                check_updates: Some(false),
                 ..PreferencesPatch::default()
             })
             .unwrap();
-        assert_eq!(next.default_limit, 15);
+        assert!(!next.check_updates);
         assert_eq!(host.state().preferences, next);
-        // Les valeurs par défaut s'appliquent au lancement, pas pendant la session.
-        assert_eq!(host.state().config, Config::default());
-        let launch = next.launch_config(&Config {
-            debounce_ms: 4,
-            ..Config::default()
-        });
-        assert_eq!((launch.limit, launch.debounce_ms), (15, 4));
-        assert_eq!(launch.mode, crate::contract::Mode::NoDebounce);
     }
 
-    /// Le scénario du test en jeu : limite 5 pendant la partie, relance en administrateur.
     #[test]
-    fn a_relaunch_keeps_the_running_settings() {
-        let dir = std::env::temp_dir().join(format!("wcl-host-relaunch-{}", std::process::id()));
+    fn every_change_is_saved() {
+        let dir = std::env::temp_dir().join(format!("wcl-host-save-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let running = Config {
-            limit: 5,
-            ..Config::default()
-        };
-        let host = Host::new(false, running, Some(dir.clone()));
-        host.save_config().unwrap();
+        let host = Host::new(Config::default(), Preferences::default(), Some(dir.clone()));
+        let config = host
+            .set_config(&ConfigPatch {
+                mode: Some(crate::contract::Mode::Debounce),
+                debounce_ms: Some(20),
+                ..ConfigPatch::default()
+            })
+            .unwrap();
         let saved = crate::store::load::<Config>(&dir).value;
         let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(saved, running);
-
-        let preferences = Preferences::default();
-        assert_eq!(crate::startup_config(&preferences, saved, true), running);
-        let launch = crate::startup_config(&preferences, saved, false);
-        assert_eq!(launch.limit, preferences.default_limit);
-    }
-
-    fn trial(host: &Host, button: Button, down: bool, t_ms: f64) -> Option<Reason> {
-        host.trial_press(&TrialPress { button, down, t_ms })
+        assert_eq!(saved, config);
     }
 
     #[test]
-    fn trial_zone_uses_the_current_settings_outside_the_session() {
-        let host = Host::new(false, Config::default(), None);
+    fn trial_zone_uses_the_current_settings() {
+        let host = host();
+        let trial = |button, down, t_ms| host.trial_press(&TrialPress { button, down, t_ms });
         host.set_config(&ConfigPatch {
-            limit: Some(2),
-            smoothing: Some(crate::contract::Smoothing::Off),
-            debounce_ms: Some(5),
+            mode: Some(crate::contract::Mode::Debounce),
+            debounce_ms: Some(20),
             ..ConfigPatch::default()
         })
         .unwrap();
-        assert_eq!(
-            trial(&host, Button::Left, true, 1000.0),
-            Some(Reason::Passed)
-        );
-        assert_eq!(trial(&host, Button::Left, false, 1060.0), None);
-        // Rebond : 3 ms après le relâchement, sous le debounce de 5 ms.
-        assert_eq!(
-            trial(&host, Button::Left, true, 1063.0),
-            Some(Reason::Bounce)
-        );
-        assert_eq!(
-            trial(&host, Button::Left, true, 1200.0),
-            Some(Reason::Passed)
-        );
-        assert_eq!(
-            trial(&host, Button::Left, true, 1400.0),
-            Some(Reason::Limit)
-        );
+        assert_eq!(trial(Button::Left, true, 1000.0), Some(Reason::Passed));
+        assert_eq!(trial(Button::Left, false, 1060.0), None);
+        assert_eq!(trial(Button::Left, true, 1063.0), Some(Reason::Bounce));
+        assert_eq!(trial(Button::Left, true, 1200.0), Some(Reason::Passed));
         // Clic droit hors limitation par défaut, comme en jeu.
-        assert_eq!(
-            trial(&host, Button::Right, true, 1410.0),
-            Some(Reason::Unfiltered)
-        );
+        assert_eq!(trial(Button::Right, true, 1201.0), Some(Reason::Passed));
+        assert_eq!(trial(Button::Right, true, 1202.0), Some(Reason::Passed));
         // Fenêtre rechargée : ses instants repartent de zéro, le moteur d'essai aussi.
-        assert_eq!(trial(&host, Button::Left, true, 5.0), Some(Reason::Passed));
-        assert_eq!(trial(&host, Button::Left, true, f64::NAN), None);
+        assert_eq!(trial(Button::Left, true, 5.0), Some(Reason::Passed));
+        assert_eq!(trial(Button::Left, true, f64::NAN), None);
         // Limiteur désactivé : rien n'est filtré.
         host.set_enabled(false);
-        assert_eq!(
-            trial(&host, Button::Left, true, 20.0),
-            Some(Reason::Unfiltered)
-        );
-        // La session n'a rien vu.
-        assert_eq!(host.state().totals.detected, 0);
-        host.shutdown();
+        assert_eq!(trial(Button::Left, true, 6.0), Some(Reason::Passed));
     }
 
+    /// Avec une vraie entrée souris quand le système l'autorise ; sinon, l'état doit le dire.
     #[test]
-    fn enable_installs_the_hook_and_disable_removes_it() {
-        let host = Host::new(false, Config::default(), None);
+    fn enable_listens_and_disable_stops() {
+        let host = host();
         assert_eq!(host.state().status.engine, EngineState::Starting);
         assert_eq!(host.set_enabled(false).engine, EngineState::Stopped);
-        // Périmètre Minecraft sans jeu au premier plan : en veille ; avec le jeu : actif.
         let engine = host.set_enabled(true).engine;
+        if engine == EngineState::NeedsPermission && !cfg!(windows) {
+            eprintln!("souris inaccessible sur cette machine : la suite n'est pas vérifiée");
+            host.pump_once();
+            assert_eq!(host.live().0.engine, EngineState::NeedsPermission);
+            assert_eq!(host.set_enabled(false).engine, EngineState::Stopped);
+            return;
+        }
+        // Périmètre Minecraft sans jeu au premier plan : en veille ; avec le jeu : actif.
         assert!(
             matches!(engine, EngineState::Idle | EngineState::Active),
             "{engine:?}"
@@ -584,18 +521,7 @@ mod tests {
         .unwrap();
         assert_eq!(host.state().status.engine, EngineState::Active);
         host.pump_once();
-        let totals = host.reset_stats();
-        assert!(totals.started_ms > 0.0);
-        assert_eq!(
-            totals,
-            SessionTotals {
-                started_ms: totals.started_ms,
-                hook: totals.hook,
-                ..SessionTotals::default()
-            }
-        );
         assert_eq!(host.set_enabled(false).engine, EngineState::Stopped);
-        // Redémarrage après arrêt : le hook se réinstalle.
         assert_eq!(host.set_enabled(true).engine, EngineState::Active);
         host.shutdown();
     }

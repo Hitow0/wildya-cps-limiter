@@ -1,15 +1,17 @@
+import { isConfigError } from '../services/host';
 import type {
   About,
   AppState,
+  Button,
   Click,
   Config,
   ConfigPatch,
   Cps,
   HostMessage,
+  Platform,
   Preferences,
   PreferencesPatch,
   Reason,
-  SessionTotals,
   Status,
   TrialPress,
   UpdateInfo,
@@ -20,17 +22,18 @@ export interface HostView {
   config: Config;
   preferences: Preferences;
   status: Status;
-  totals: SessionTotals;
   version: string;
-  /** Heure Unix (ms) de l'instant 0 de la session. */
-  originEpochMs: number;
+  platform: Platform;
   cps: Cps;
   /** Instant hôte du dernier instantané, en millisecondes de session. */
   hostT: number;
   /** Instant local (`performance.now()`) de sa réception. */
   receivedAt: number;
-  /** Appuis récents, du plus ancien au plus récent, limités à la durée gardée. */
+  /** Appuis récents, en jeu puis dans la zone d'essai. */
   clicks: readonly Click[];
+  trial: readonly Click[];
+  /** Dernière commande refusée, à montrer au joueur. */
+  problem: string | null;
 }
 
 /** Les appels à l'hôte dont le magasin a besoin (le service `host`, ou un double en test). */
@@ -38,39 +41,40 @@ export interface HostApi {
   getState: () => Promise<AppState>;
   setConfig: (patch: ConfigPatch) => Promise<Config>;
   setEnabled: (enabled: boolean) => Promise<Status>;
-  resetStats: () => Promise<SessionTotals>;
-  trialPress: (press: TrialPress) => Promise<Reason | null>;
   setPreferences: (patch: PreferencesPatch) => Promise<Preferences>;
+  trialPress: (press: TrialPress) => Promise<Reason | null>;
+  requestPermission: () => Promise<undefined>;
+  relaunchElevated: () => Promise<undefined>;
   getAbout: () => Promise<About>;
   openWebsite: () => Promise<undefined>;
   checkUpdate: () => Promise<UpdateInfo | null>;
   installUpdate: () => Promise<undefined>;
   openReleaseNotes: (next: boolean) => Promise<undefined>;
-  relaunchElevated: () => Promise<undefined>;
   subscribe: (onMessage: (message: HostMessage) => void) => Promise<void>;
 }
 
 const NO_CPS: Cps = { detected: 0, passed: 0, blocked: 0 };
 
-function sameCps(a: Cps, b: Cps): boolean {
-  return a.detected === b.detected && a.passed === b.passed && a.blocked === b.blocked;
+/** Durée affichée par le graphe, et un peu plus pour les barres qui sortent. */
+export const GRAPH_MS = 4000;
+const KEEP_MS = GRAPH_MS + 1000;
+
+const REMOVED: readonly Reason[] = ['limit', 'spread', 'bounce'];
+
+/** Le limiteur a retiré cet appui. */
+export function isRemoved(click: Click): boolean {
+  return REMOVED.includes(click.reason);
 }
 
-/** Le temps passé dans le hook (`hook`) n'est pas affiché : il ne provoque pas de rendu. */
-function sameTotals(a: SessionTotals, b: SessionTotals): boolean {
-  return (
-    a.detected === b.detected &&
-    a.passed === b.passed &&
-    a.blocked === b.blocked &&
-    a.ignored === b.ignored &&
-    a.peakCps === b.peakCps &&
-    a.droppedRecords === b.droppedRecords &&
-    a.startedMs === b.startedMs
-  );
+/** CPS de la dernière seconde : ceux de la zone d'essai si elle vient de servir. */
+export function shownCps(view: HostView, now: number): Cps {
+  const last = view.trial.filter((c) => c.tMs > now - 1000);
+  if (last.length === 0) {
+    return view.cps;
+  }
+  const blocked = last.filter(isRemoved).length;
+  return { detected: last.length, passed: last.length - blocked, blocked };
 }
-
-/** Durée d'historique gardée par défaut (réglage « Conservation de l'historique », WCL-028). */
-export const DEFAULT_KEEP_MS = 120_000;
 
 /**
  * Magasin de l'état de l'hôte, lu par `useSyncExternalStore`. Un seul magasin par fenêtre : il
@@ -79,10 +83,11 @@ export const DEFAULT_KEEP_MS = 120_000;
 export class HostStore {
   private view: HostView | null = null;
   private readonly listeners = new Set<() => void>();
-  private keepMs = DEFAULT_KEEP_MS;
   private starting: Promise<void> | null = null;
+  private trialQueue: Promise<unknown> = Promise.resolve();
+  private trialId = 0;
 
-  constructor(private readonly api: HostApi) {}
+  constructor(readonly api: HostApi) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -103,135 +108,120 @@ export class HostStore {
   }
 
   private async load(): Promise<void> {
-    const state = await this.api.getState();
-    this.set({
-      config: state.config,
-      preferences: state.preferences,
-      status: state.status,
-      totals: state.totals,
-      version: state.version,
-      originEpochMs: state.originEpochMs,
+    const { tMs, ...state } = await this.api.getState();
+    this.view = {
+      ...state,
       cps: NO_CPS,
-      hostT: state.tMs,
+      hostT: tMs,
       receivedAt: performance.now(),
       clicks: [],
-    });
+      trial: [],
+      problem: null,
+    };
+    this.update({});
     await this.api.subscribe(this.onMessage);
   }
 
-  /** Instant hôte estimé maintenant, en millisecondes de session. */
+  /** Instant hôte estimé, en millisecondes de session, pour un instant local. */
   hostNow(now = performance.now()): number {
-    const view = this.view;
-    return view ? view.hostT + (now - view.receivedAt) : 0;
+    return this.view ? this.view.hostT + (now - this.view.receivedAt) : 0;
   }
 
   readonly onMessage = (message: HostMessage): void => {
-    const view = this.view;
-    if (!view) {
-      return;
+    switch (message.kind) {
+      case 'status':
+        this.update({ status: message.data });
+        break;
+      case 'config':
+        this.update({ config: message.data });
+        break;
+      case 'snapshot': {
+        const { tMs, cps, clicks } = message.data;
+        const kept = (this.view?.clicks ?? []).filter((c) => c.tMs >= tMs - KEEP_MS);
+        this.update({
+          cps,
+          hostT: tMs,
+          receivedAt: performance.now(),
+          clicks: kept.concat(clicks),
+        });
+      }
     }
-    if (message.kind === 'status') {
-      this.set({ ...view, status: message.data });
-      return;
-    }
-    if (message.kind === 'config') {
-      this.set({ ...view, config: message.data });
-      return;
-    }
-    const snap = message.data;
-    const horizon = snap.tMs - this.keepMs;
-    let clicks = view.clicks;
-    if (snap.clicks.length > 0 || (clicks.length > 0 && (clicks[0]?.tMs ?? 0) < horizon)) {
-      const kept = clicks.filter((c) => c.tMs >= horizon);
-      clicks = snap.clicks.length > 0 ? kept.concat(snap.clicks) : kept;
-    }
-    // Mêmes valeurs, même objet : un composant qui ne lit que les CPS ne rend pas pour rien.
-    this.set({
-      ...view,
-      cps: sameCps(view.cps, snap.cps) ? view.cps : snap.cps,
-      totals: sameTotals(view.totals, snap.totals) ? view.totals : snap.totals,
-      hostT: snap.tMs,
-      receivedAt: performance.now(),
-      clicks,
-    });
   };
 
-  async setConfig(patch: ConfigPatch): Promise<Config> {
-    const config = await this.api.setConfig(patch);
-    if (this.view) {
-      this.set({ ...this.view, config });
+  /** Attend une commande ; un refus devient le problème affiché. Vrai si elle a réussi. */
+  private async run<T>(command: Promise<T>, done?: (value: T) => Partial<HostView>) {
+    try {
+      const value = await command;
+      this.update({ problem: null, ...done?.(value) });
+      return true;
+    } catch (error) {
+      this.update({ problem: isConfigError(error) ? error.message : String(error) });
+      return false;
     }
-    return config;
   }
 
-  async setEnabled(enabled: boolean): Promise<Status> {
-    const status = await this.api.setEnabled(enabled);
-    if (this.view) {
-      this.set({ ...this.view, status });
-    }
-    return status;
+  setConfig(patch: ConfigPatch) {
+    return this.run(this.api.setConfig(patch), (config) => ({ config }));
   }
 
-  /** Remet les totaux à zéro et vide l'historique affiché. */
-  async resetStats(): Promise<SessionTotals> {
-    const totals = await this.api.resetStats();
-    if (this.view) {
-      this.set({ ...this.view, totals, cps: NO_CPS, clicks: [] });
-    }
-    return totals;
+  setEnabled(enabled: boolean) {
+    return this.run(this.api.setEnabled(enabled), (status) => ({ status }));
   }
 
-  async setPreferences(patch: PreferencesPatch): Promise<Preferences> {
-    const preferences = await this.api.setPreferences(patch);
-    if (this.view) {
-      this.set({ ...this.view, preferences });
-    }
-    return preferences;
+  setPreferences(patch: PreferencesPatch) {
+    return this.run(this.api.setPreferences(patch), (preferences) => ({ preferences }));
   }
 
-  relaunchElevated(): Promise<undefined> {
-    return this.api.relaunchElevated();
+  requestPermission() {
+    return this.run(this.api.requestPermission());
   }
 
-  getAbout(): Promise<About> {
-    return this.api.getAbout();
+  relaunchElevated() {
+    return this.run(this.api.relaunchElevated());
   }
 
-  openWebsite(): Promise<undefined> {
-    return this.api.openWebsite();
+  installUpdate() {
+    return this.run(this.api.installUpdate());
   }
 
-  checkUpdate(): Promise<UpdateInfo | null> {
-    return this.api.checkUpdate();
+  openReleaseNotes(next: boolean) {
+    return this.run(this.api.openReleaseNotes(next));
   }
 
-  installUpdate(): Promise<undefined> {
-    return this.api.installUpdate();
+  openWebsite() {
+    return this.run(this.api.openWebsite());
   }
 
-  openReleaseNotes(next: boolean): Promise<undefined> {
-    return this.api.openReleaseNotes(next);
+  hideProblem(): void {
+    this.update({ problem: null });
   }
-
-  /** Durée d'historique gardée ; l'excédent part au prochain instantané. */
-  setKeepMs(ms: number): void {
-    this.keepMs = ms;
-  }
-
-  private trialQueue: Promise<unknown> = Promise.resolve();
 
   /**
-   * Zone d'essai : les fronts partent un par un, dans l'ordre, pour que le moteur d'essai les
-   * voie comme le hook verrait les vrais. Un échec ne bloque pas les suivants.
+   * Zone d'essai : les fronts partent un par un, dans l'ordre, pour que le moteur d'essai les voie
+   * comme il verrait les vrais. `at` : instant de l'événement (`event.timeStamp`), pour le moteur ;
+   * la barre, elle, est placée à l'instant de l'appel.
    */
-  trialPress(press: TrialPress): Promise<Reason | null> {
-    const next = this.trialQueue.then(() => this.api.trialPress(press));
-    this.trialQueue = next.catch(() => undefined);
-    return next;
+  trialPress(button: Button, down: boolean, at: number): Promise<void> {
+    const tMs = this.hostNow();
+    const next = this.trialQueue.then(async () => {
+      const reason = await this.api.trialPress({ button, down, tMs: at });
+      if (reason) {
+        this.trialId -= 1;
+        const kept = (this.view?.trial ?? []).filter((c) => c.tMs >= tMs - KEEP_MS);
+        this.update({ trial: [...kept, { id: this.trialId, tMs, reason }] });
+      }
+    });
+    this.trialQueue = next.catch((error: unknown) => {
+      this.update({ problem: String(error) });
+    });
+    return next.catch(() => undefined);
   }
 
-  private set(view: HostView): void {
-    this.view = view;
+  private update(change: Partial<HostView>): void {
+    if (!this.view) {
+      return;
+    }
+    this.view = { ...this.view, ...change };
     for (const listener of this.listeners) {
       listener();
     }

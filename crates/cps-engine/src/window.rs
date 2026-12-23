@@ -1,15 +1,15 @@
-//! Fenêtre glissante des appuis transmis (WCL-016).
+//! Fenêtre glissante d'appuis.
 //!
-//! Un anneau préalloué garde les [`RING`] derniers horodatages transmis. « Au moins N appuis
-//! transmis dans ]t − 1000, t] » équivaut à « le N-ième transmis le plus récent date de moins de
+//! Un anneau préalloué garde les [`RING`] derniers horodatages. « Au moins N appuis
+//! dans ]t − 1000, t] » équivaut à « le N-ième le plus récent date de moins de
 //! 1000 ms » : le test lit une seule case, en temps constant, sans purge ni allocation.
 
 use crate::{MAX_LIMIT, WINDOW_MS};
 
-/// Taille de l'anneau : au moins la limite maximale.
+/// Taille de l'anneau : plus que la limite maximale.
 pub const RING: usize = 32;
 
-const _: () = assert!(RING >= MAX_LIMIT as usize);
+const _: () = assert!(RING > MAX_LIMIT as usize);
 
 /// Horodatages des derniers appuis transmis d'un bouton, en millisecondes.
 #[derive(Debug, Clone)]

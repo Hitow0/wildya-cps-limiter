@@ -1,70 +1,61 @@
-import { useEffect, useMemo, useState } from 'react';
-import { SettingsModal } from './components/SettingsModal';
-import { Sidebar, type Screen } from './components/Sidebar';
-import { SystemBanner } from './components/SystemBanner';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Banner } from './components/Banner';
+import { Graph } from './components/Graph';
+import { Meter } from './components/Meter';
+import { ModeControl } from './components/ModeControl';
+import { Settings } from './components/Settings';
+import { StatusLine } from './components/StatusLine';
 import { TitleBar } from './components/TitleBar';
-import { useT } from './i18n';
-import { I18nProvider } from './i18n/I18nProvider';
-import { Clicks } from './pages/Clicks';
-import { Dashboard } from './pages/Dashboard';
-import { Limiter } from './pages/Limiter';
 import { host } from './services/host';
-import { useDisplay } from './state/display';
-import { HostContext, useHostStore, useHostView } from './state/HostContext';
+import { HostContext, useHostView } from './state/HostContext';
 import { HostStore, type HostApi } from './state/hostStore';
 import { useTheme } from './state/theme';
-import { ToastProvider } from './components/Toasts';
+import { t } from './text';
 
-function Shell() {
-  const t = useT();
+function Window() {
   const view = useHostView();
-  const [screen, setScreen] = useState<Screen>('dashboard');
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState(false);
   const [theme, setTheme] = useTheme();
-  const store = useHostStore();
-  const { keepMs } = useDisplay();
-  useEffect(() => {
-    store.setKeepMs(keepMs);
-  }, [store, keepMs]);
-  const version = view?.version ?? '';
+  const back = useCallback(() => {
+    setSettings(false);
+  }, []);
+  // Sans la souris, il n'y a rien à compter : le bandeau dit quoi faire.
+  const listening = view?.status.engine !== 'error' && view?.status.engine !== 'needsPermission';
   return (
-    <div className="relative flex h-screen min-h-[720px] min-w-[1100px] flex-col overflow-hidden bg-bg text-[14px] leading-[1.45] text-tx">
-      <TitleBar version={version} />
-      <div className="flex min-h-0 flex-auto">
-        <Sidebar
-          screen={screen}
-          onNavigate={setScreen}
-          onOpenSettings={() => {
-            setSettingsOpen(true);
-          }}
-        />
-        <main className="min-w-0 flex-auto overflow-auto px-[26px] pt-5 pb-4">
-          {view && <SystemBanner onNavigate={setScreen} />}
-          {!view ? (
-            <p className="text-[13px] text-mut">{t.app.loading}</p>
-          ) : screen === 'dashboard' ? (
-            <Dashboard onNavigate={setScreen} />
-          ) : screen === 'clicks' ? (
-            <Clicks />
-          ) : (
-            <Limiter />
-          )}
-        </main>
-      </div>
-      {settingsOpen && (
-        <SettingsModal
-          theme={theme}
-          onTheme={setTheme}
-          onClose={() => {
-            setSettingsOpen(false);
-          }}
-        />
-      )}
+    <div className="flex h-screen flex-col overflow-hidden border border-line bg-bg text-tx">
+      <TitleBar
+        onSettings={() => {
+          setSettings((open) => !open);
+        }}
+      />
+      <main className="flex min-h-0 flex-auto flex-col gap-5 overflow-auto px-5 pt-3 pb-5">
+        {!view ? (
+          <p className="text-[13px] text-mut">{t.loading}</p>
+        ) : (
+          <>
+            {!settings && <StatusLine view={view} />}
+            <Banner view={view} />
+            {settings ? (
+              <Settings view={view} theme={theme} onTheme={setTheme} onBack={back} />
+            ) : (
+              <>
+                {listening && (
+                  <>
+                    <Meter view={view} />
+                    <Graph view={view} />
+                  </>
+                )}
+                <ModeControl view={view} />
+              </>
+            )}
+          </>
+        )}
+      </main>
     </div>
   );
 }
 
-/** Application : un magasin de l'hôte par fenêtre, chaînes, notifications internes. */
+/** Application : une fenêtre, un magasin de l'état de l'hôte. */
 export function App({ api = host }: { api?: HostApi }) {
   const store = useMemo(() => new HostStore(api), [api]);
   useEffect(() => {
@@ -74,11 +65,7 @@ export function App({ api = host }: { api?: HostApi }) {
   }, [store]);
   return (
     <HostContext.Provider value={store}>
-      <I18nProvider>
-        <ToastProvider>
-          <Shell />
-        </ToastProvider>
-      </I18nProvider>
+      <Window />
     </HostContext.Provider>
   );
 }

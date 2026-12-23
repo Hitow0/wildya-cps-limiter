@@ -17,15 +17,3 @@ export function useHostView(): HostView | null {
   const store = useHostStore();
   return useSyncExternalStore(store.subscribe, store.getView);
 }
-
-/**
- * Une valeur tirée de la vue : le composant ne rend que si elle change (comparaison stricte, donc
- * réservée aux valeurs simples ou aux objets gardés tels quels par le magasin).
- */
-export function useHostSelect<T>(select: (view: HostView) => T, fallback: T): T {
-  const store = useHostStore();
-  return useSyncExternalStore(store.subscribe, () => {
-    const view = store.getView();
-    return view ? select(view) : fallback;
-  });
-}

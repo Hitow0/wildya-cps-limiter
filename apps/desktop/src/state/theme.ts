@@ -19,7 +19,7 @@ export function applyTheme(choice: ThemeChoice): void {
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
 }
 
-/** Thème choisi, enregistré dans la WebView ; « Système » suit Windows en direct. */
+/** Thème choisi, enregistré dans la WebView ; « Système » suit l'ordinateur en direct. */
 export function useTheme(): [ThemeChoice, (choice: ThemeChoice) => void] {
   const [choice, setChoice] = useState<ThemeChoice>(stored);
   useEffect(() => {

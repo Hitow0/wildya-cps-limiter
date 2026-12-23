@@ -16,10 +16,12 @@ Après la v1.0.0, seule la dernière version mineure reçoit des correctifs.
 
 ## Vérifier un binaire
 
-Chaque release fournit un installeur, une archive portable et un fichier `SHA256SUMS.txt`. Les fichiers n'ont pas de signature Authenticode ([pourquoi](README.md#signature)). Avant de lancer un binaire, compare sa somme à celle de `SHA256SUMS.txt` :
+Chaque release fournit les fichiers de chaque système et `SHA256SUMS.txt`. Ils ne sont pas signés auprès de Microsoft ni d'Apple ([pourquoi](README.md#signature)). Avant de lancer un binaire, compare sa somme à celle de `SHA256SUMS.txt` :
 
 ```powershell
 Get-FileHash .\Wildya.CPS.Limiter_x64-setup.exe -Algorithm SHA256
 ```
+
+Sous Linux et macOS : [INSTALLATION.md](docs/user/INSTALLATION.md#vérifier-le-téléchargement).
 
 La politique complète (permissions, surface d'attaque, confidentialité, signature) est dans [docs/security/SECURITY.md](docs/security/SECURITY.md).

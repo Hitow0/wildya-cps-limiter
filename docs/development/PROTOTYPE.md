@@ -6,6 +6,8 @@
 
 **Étape 4 close le 12 décembre 2026.** T5 à T10 ont été reportés sur la vraie application (ticket WCL-035) et passés sur le build final les 12 et 13 décembre 2026, sauf T10 : résultats dans [TESTING.md](TESTING.md#tests-en-jeu-du-build-final-wcl-035). Le protocole ci-dessous reste valable avec `wcl-probe`.
 
+> **Historique.** Ces mesures portent sur l'algorithme du prototype (lissage). Il a été remplacé le 22 décembre 2026 : l'algorithme actuel est dans [CPS_ALGORITHM.md](../architecture/CPS_ALGORITHM.md).
+
 ## Conditions de mesure
 
 | Élément | Valeur |

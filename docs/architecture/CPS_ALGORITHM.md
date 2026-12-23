@@ -1,249 +1,184 @@
 # Algorithme CPS
 
-> **Spécification de `crates/cps-engine`.** Décisions D3, D4 et D11 de l'[ADR-001](../adr/ADR-001.md). Le comportement est celui de la maquette validée (planche « Algorithme ») ; toute divergence entre ce document et le code est un bug de l'un des deux.
+> **Spécification de `crates/cps-engine`.** Décisions D3, D4 et D11 de l'[ADR-001](../adr/ADR-001.md). Toute divergence entre ce document et le code est un bug de l'un des deux.
+
+Le joueur choisit **un mode parmi deux** : Smart CPS plafonne les CPS, Debounce ignore les appuis trop rapprochés. Les deux ne se combinent pas.
 
 ## Définitions
 
 | Terme | Définition |
 | --- | --- |
-| Appui | Un événement « bouton enfoncé » (`WM_LBUTTONDOWN`, `WM_RBUTTONDOWN`) d'un bouton limité, dans le périmètre, non injecté. |
+| Appui | Un événement « bouton enfoncé » d'un bouton filtré, dans le périmètre, qui ne vient pas d'un logiciel. |
 | Relâchement | Un événement « bouton relâché » du même bouton. Il n'est jamais compté ni bloqué. |
 | CPS à l'instant t | Nombre d'appuis dont l'horodatage est dans l'intervalle ]t − 1000 ms, t]. |
-| Détectés, transmis, bloqués | Les trois CPS affichés : tous les appuis, ceux qui ont atteint le jeu, ceux qui ont été supprimés. |
-| Tick | Pas de simulation du jeu : 50 ms, soit 20 par seconde. Une seconde glissante couvre 20 ticks. |
-| Front | Dernier appui non rejeté par le debounce, ou dernier relâchement, du même bouton. Sert au debounce. |
+| Cliqués, transmis, retirés | Les trois CPS affichés : tous les appuis, ceux que le jeu a reçus, ceux qui ont été supprimés. |
+| Front | Dernier appui transmis, ou relâchement d'un appui transmis, du même bouton. Sert au debounce. |
 
-Chaque bouton limité a son propre état (fenêtre, front, seau de lissage). Le clic gauche et le clic droit ne se partagent pas leur limite.
+Le bouton gauche et le bouton droit ont chacun leur état : ils ne se gênent jamais.
 
 ## Réglages
 
-| Réglage | Valeurs | Défaut |
+| Réglage | Bornes | Par défaut |
 | --- | --- | --- |
-| Mode | Smart, No Debounce | Smart |
-| Limite N | 1 à 20 | 18 |
-| Lissage | Désactivé, Standard, Fort | Standard (Q1) |
-| Debounce | 0 à 10 ms | 0 |
+| Mode | Smart CPS, Debounce | Smart CPS |
+| Limite N (Smart CPS) | 10 à 20 CPS | 18 |
+| Écart minimal d (Debounce) | 0 à 20 ms | 10 ms dans l'application |
 
-## Règles
+Sous 10 CPS, une limite n'apporte rien en jeu. Au-delà de 20, le serveur sanctionne.
 
-Trois garanties, sans exception :
+## Smart CPS
 
-1. **Rien n'est retardé.** La décision est prise dans le callback, sur l'appui lui-même : transmis maintenant ou jamais.
-2. **Rien n'est ajouté.** Le moteur ne fabrique, ne rejoue et ne met en file aucun clic.
-3. **Les relâchements passent toujours.** Un bouton ne peut pas rester enfoncé à cause du limiteur.
+Deux garanties, dans cet ordre :
 
-### Décision sur un appui à l'instant t
+1. **Rien n'est retiré tant que le joueur n'a pas dépassé sa limite.** Le compte porte sur ses propres appuis de la dernière seconde, pas sur les appuis transmis. N appuis ou moins : tout passe, même deux clics à 5 ms d'écart.
+2. **L'épée ne s'arrête pas.** Au-dessus de la limite, un appui passe toujours si le dernier transmis date de 200 ms ou plus. L'animation d'un coup dure 6 ticks, soit 300 ms, en 1.8.9 (`EntityLivingBase.getArmSwingAnimationEnd`) : le coup suivant arrive avant qu'elle finisse.
 
-En mode **No Debounce** : transmis. L'appui est quand même ajouté à la fenêtre et devient le dernier transmis et le front, pour qu'un retour en mode Smart tienne compte de la dernière seconde (limite, demi-tick et debounce).
+Le reste ne sert qu'à choisir quels appuis en trop retirer :
 
-En mode **Smart**, dans cet ordre :
+- la limite est atteinte (N appuis déjà transmis dans la seconde) : l'appui est retiré ;
+- sinon, un seau de 3 jetons rempli à N jetons par seconde étale les appuis transmis : seau vide, l'appui est retiré.
 
-| Ordre | Test | Si vrai | Raison affichée |
-| --- | --- | --- | --- |
-| 1 | Debounce > 0 et t − front < debounce | Bloqué, le front ne bouge pas | Rebond |
-| 2 | — | front ← t | — |
-| 3 | — | Le seau de lissage se remplit du temps écoulé | — |
-| 4 | Au moins N appuis transmis dans ]t − 1000, t] | Bloqué | Limite atteinte |
-| 5 | Lissage actif, au moins N − 3 appuis transmis dans ]t − 1000, t], et t − dernier transmis < 25 ms | Bloqué | Même tick |
-| 6 | Lissage actif, au moins N − 3 appuis transmis dans ]t − 1000, t], et seau < 1 jeton | Bloqué | Rafale trop serrée |
-| 7 | — | Transmis : un jeton consommé si le lissage est actif (le seau ne descend pas sous 0), t ajouté à la fenêtre, dernier transmis ← t | — |
+Chaque appui transmis consomme un jeton. Sans le seau, les N premiers appuis de la seconde passeraient tous, puis plus rien avant la seconde suivante.
 
-### Décision sur un relâchement à l'instant t
+## Debounce
 
-Transmis. Si le debounce est actif, front ← t : un appui qui suit de trop près un relâchement est un rebond de relâchement.
+Un appui à moins de d ms du front est retiré. Un appui retiré n'est pas un front, et son relâchement non plus : le jeu ne les a pas vus. Des clics rapides et longs ne sont donc jamais tous pris pour des rebonds.
 
-### Lissage
+À 0 ms, rien n'est retiré. Le debounce ne plafonne pas les CPS : l'application prévient quand plus de 20 CPS passent.
 
-La fenêtre seule garantit la limite, mais elle laisse passer les N premiers appuis d'une rafale puis bloque tout jusqu'à ce que le plus ancien sorte de la fenêtre : un long trou en fin de seconde. Et deux appuis transmis dans le même tick consomment deux places de la limite pour un seul effet en jeu.
-
-Le lissage ajoute deux règles, pensées pour les ticks de 50 ms :
-
-- **Demi-tick** : un appui à moins de 25 ms du dernier transmis tomberait probablement dans le même tick. Il est bloqué.
-- **Seau de jetons** : le seau se remplit à 0,95 × N jetons par seconde, jusqu'à un plafond (2 en Standard, 1,5 en Fort). Un appui transmis consomme un jeton. Le seau autorise une courte rafale, puis cale le rythme juste sous la limite.
-
-| Lissage | Plafond du seau | Demi-tick | Effet |
-| --- | --- | --- | --- |
-| Désactivé | — | Non | Fenêtre seule |
-| Standard | 2 jetons | Oui | Un appui par tick autant que possible, sans long trou |
-| Fort | 1,5 jeton | Oui | Plus régulier, plus de marge, quelques ticks sans appui |
-
-Le seau est plein au démarrage. Un changement de lissage s'applique à l'appui suivant (le seau est ramené au nouveau plafond).
-
-**Seuil d'activation.** Les deux règles n'agissent qu'à partir de N − 3 appuis transmis dans la seconde (15 pour une limite de 18 ; dès le premier appui si N ≤ 3). Sous ce seuil, tout appui passe : un joueur qui respecte la limite ne perd rien. Le seau continue de suivre le rythme (un jeton par appui transmis, plancher à 0), pour que le lissage parte du bon état quand le seuil est atteint. Raison : en jeu, sans ce seuil, la règle du demi-tick retirait 10 % des clics d'un butterfly qui ne dépassait jamais la limite (mesures ci-dessous).
-
-## Algorithme de limitation
+## Ordre des décisions
 
 ```mermaid
 flowchart TD
-  A["Appui à l'instant t"] --> M{"Mode No Debounce ?"}
-  M -->|oui| PassND["Transmis<br/>ajouté à la fenêtre"]
-  M -->|non| D{"Debounce > 0<br/>et t − front < debounce ?"}
-  D -->|oui| BD["Bloqué · rebond"]
-  D -->|non| F["front ← t<br/>remplir le seau"]
-  F --> W{"N appuis transmis<br/>dans la dernière seconde ?"}
-  W -->|oui| BW["Bloqué · limite atteinte"]
-  W -->|non| S{"Lissage actif et<br/>au moins N − 3 transmis ?"}
-  S -->|non| Pass["Transmis<br/>ajouté à la fenêtre<br/>jeton consommé si lissage"]
-  S -->|oui| G{"t − dernier transmis < 25 ms ?"}
-  G -->|oui| BG["Bloqué · même tick"]
-  G -->|non| T{"Seau < 1 jeton ?"}
-  T -->|oui| BT["Bloqué · rafale trop serrée"]
-  T -->|non| Pass2["Transmis<br/>jeton consommé, ajouté à la fenêtre"]
+  A["Appui à l'instant t<br/>ajouté aux appuis cliqués<br/>seau rempli"] --> M{"Mode ?"}
+  M -->|Debounce| D{"t − front < d ?"}
+  D -->|oui| BD["Retiré · trop proche"]
+  D -->|non| P["Transmis<br/>ajouté aux transmis, front ← t<br/>un jeton consommé"]
+  M -->|Smart CPS| U{"Plus de N appuis cliqués<br/>dans la seconde ?"}
+  U -->|non| P
+  U -->|oui| H{"Dernier transmis à 200 ms ou plus<br/>et moins de 20 transmis ?"}
+  H -->|oui| P
+  H -->|non| W{"N transmis dans la seconde ?"}
+  W -->|oui| BW["Retiré · limite atteinte"]
+  W -->|non| T{"Moins d'un jeton ?"}
+  T -->|oui| BT["Retiré · en trop dans une rafale"]
+  T -->|non| P
 
-  R["Relâchement à l'instant t"] --> RP["Transmis<br/>front ← t"]
+  R["Relâchement à l'instant t"] --> RP["Transmis<br/>front ← t si son appui a été transmis"]
 ```
 
 ## Pseudo-code
 
 ```rust
-// Aucun appel système, aucune allocation : t est fourni par l'appelant (QPC, en ms).
-fn on_press(&mut self, t: f64) -> Decision {
-    if self.mode == Mode::NoDebounce {
-        // Tout passe, mais l'état suit : un retour en Smart tient compte de la dernière seconde.
-        self.last_edge = t;
-        self.window.push(t);
-        self.last_pass = t;
-        return Decision::Pass;
-    }
-    if self.debounce_ms > 0.0 && t - self.last_edge < self.debounce_ms {
-        return Decision::Block(Reason::Bounce);
-    }
-    self.last_edge = t;
-    let cap = self.smoothing.bucket_cap(); // 0, 2.0 ou 1.5
-    if cap > 0.0 {
-        let rate = 0.95 * self.limit as f64 / 1000.0;
-        self.tokens = (self.tokens + (t - self.tokens_at) * rate).min(cap);
-    }
+// Aucun appel système, aucune allocation : t est fourni par l'appelant, en ms.
+fn on_press(&mut self, t: f64) -> Reason {
+    self.detected.push(t);
+    self.tokens = (self.tokens + (t - self.tokens_at) * n / 1000.0).min(3.0);
     self.tokens_at = t;
-    if self.window.count_since(t - 1000.0) >= self.limit {
-        return Decision::Block(Reason::Window);
-    }
-    // Le lissage n'agit que près de la limite : au moins N − 3 appuis transmis dans la seconde.
-    let smoothing = cap > 0.0 && self.window.count_since(t - 1000.0) >= self.limit.saturating_sub(3);
-    if smoothing && t - self.last_pass < 25.0 {
-        return Decision::Block(Reason::SameTick);
-    }
-    if smoothing && self.tokens < 1.0 {
-        return Decision::Block(Reason::Rate);
-    }
-    if cap > 0.0 {
+
+    let reason = match mode {
+        Mode::Debounce if t - self.last_edge < debounce_ms => Reason::Bounce,
+        Mode::Debounce => Reason::Passed,
+        Mode::Smart => self.smart(t),
+    };
+    self.press_blocked = reason.is_blocked();
+    if !self.press_blocked {
+        self.passed.push(t);
         self.tokens = (self.tokens - 1.0).max(0.0);
+        self.last_edge = t;
     }
-    self.window.push(t);
-    self.last_pass = t;
-    Decision::Pass
+    reason
 }
 
-fn on_release(&mut self, t: f64) -> Decision {
-    self.last_edge = t;
-    Decision::Pass
+fn smart(&self, t: f64) -> Reason {
+    if self.detected.count(t) <= n {
+        return Reason::Passed; // le joueur n'a pas dépassé sa limite
+    }
+    let full = self.passed.count(t) >= n;
+    if t - self.last_pass() >= 200.0 && self.passed.count(t) < 20 {
+        return if full { Reason::KeptSwinging } else { Reason::Passed };
+    }
+    if full {
+        Reason::Limit
+    } else if self.tokens < 1.0 {
+        Reason::Spread
+    } else {
+        Reason::Passed
+    }
+}
+
+fn on_release(&mut self, t: f64) {
+    if !self.press_blocked {
+        self.last_edge = t;
+    }
 }
 ```
 
-### Fenêtre en temps constant
+Les deux fenêtres et le seau suivent aussi en mode Debounce : un passage en Smart CPS tient compte de la dernière seconde.
 
-La fenêtre est un anneau de 32 horodatages préalloué (au moins la limite maximale, 20). « Au moins N appuis transmis dans ]t − 1000, t] » équivaut à « le N-ième appui transmis le plus récent date de moins de 1000 ms ». Le test lit une seule case de l'anneau : pas de boucle de purge, temps constant quelle que soit la cadence.
+### Structures de données
+
+Chaque bouton garde deux anneaux de 32 instants (appuis cliqués, appuis transmis). Demander « y a-t-il au moins k appuis dans la seconde ? » revient à lire le k-ième en partant du dernier : le coût ne dépend pas de la cadence, et rien n'est alloué. Le compte affiché plafonne à 32.
 
 ## Exemples
 
-### Fenêtre seule, limite 5
+Ces exemples sont des tests (`crates/cps-engine/src/limiter.rs`).
 
-Appuis toutes les 100 ms, lissage désactivé, debounce 0.
+### Smart CPS, limite 18
 
-| t (ms) | Transmis dans ]t − 1000, t] avant décision | Décision |
-| --- | --- | --- |
-| 0 à 400 | 0 à 4 | Transmis |
-| 500 à 900 | 5 | Bloqué · limite atteinte |
-| 1000 | 4 (l'appui de 0 est sorti) | Transmis |
-| 1100 | 4 (celui de 100 est sorti) | Transmis |
+Un appui toutes les 30 ms, soit 33 CPS :
 
-Sur toute fenêtre d'une seconde, 5 appuis transmis au plus. Le trou de 400 à 1000 ms est celui que le lissage évite.
-
-### Lissage Standard, limite 18
-
-Butterfly régulier, un appui toutes les 30 ms (33 CPS). Le seau se remplit de 0,0171 jeton par ms (0,95 × 18 / 1000). Les 15 premiers appuis, de 0 à 420 ms, passent tous : le lissage n'agit qu'à partir de 15 appuis transmis. Ils vident le seau.
-
-| t (ms) | Appuis transmis dans la seconde | Seau avant décision | Écart au dernier transmis | Décision |
+| t (ms) | Cliqués | Déjà transmis | Dernier transmis | Décision |
 | --- | --- | --- | --- | --- |
-| 450 | 15 | 0,513 | 30 | Bloqué · rafale trop serrée |
-| 480 | 15 | 1,026 | 60 | Transmis (seau 0,026) |
-| 510 | 16 | 0,539 | 30 | Bloqué · rafale trop serrée |
-| 540 | 16 | 1,052 | 60 | Transmis (seau 0,052) |
-| 570 | 17 | 0,565 | 30 | Bloqué · rafale trop serrée |
-| 600 | 17 | 1,078 | 60 | Transmis (seau 0,078) |
-| 630 | 18 | 0,591 | 30 | Bloqué · limite atteinte |
+| 0 à 510 | 1 à 18 | 0 à 17 | 30 ms | Transmis : la limite n'est pas dépassée |
+| 540 | 19 | 18 | 30 ms | Retiré · limite atteinte |
+| 690 | 24 | 18 | 180 ms | Retiré · limite atteinte |
+| 720 | 25 | 18 | 210 ms | Transmis pour ne pas arrêter l'épée |
+| 930 | 32 | 19 | 210 ms | Transmis pour ne pas arrêter l'épée |
 
-Près de la limite, un appui sur deux passe, toutes les 60 ms : environ un tick sur un, sans long trou. La cadence moyenne converge vers 0,95 × 18 = 17,1 CPS.
+À 930 ms, 20 appuis sont passés dans la seconde : c'est le maximum possible, jamais dépassé.
 
-### Demi-tick
-
-Lissage Standard, près de la limite (au moins N − 3 appuis transmis dans la seconde). Appui transmis à t = 0, appui suivant à t = 18 : moins de 25 ms, bloqué (« même tick »). Appui suivant à t = 51 : transmis. Loin de la limite, l'appui de t = 18 serait passé.
-
-### Debounce 4 ms
+### Debounce, 10 ms
 
 | t (ms) | Événement | Décision |
 | --- | --- | --- |
 | 0 | Appui | Transmis, front ← 0 |
-| 2 | Appui (rebond) | Bloqué · rebond (2 < 4) |
-| 30 | Relâchement | Transmis, front ← 30 |
-| 32 | Appui (rebond du relâchement) | Bloqué · rebond (2 < 4) |
+| 4 | Appui (rebond) | Retiré · trop proche (4 < 10) |
+| 6 | Relâchement de l'appui retiré | Transmis, le front ne bouge pas |
+| 12 | Appui | Transmis (12 ≥ 10), front ← 12 |
+| 40 | Relâchement | Transmis, front ← 40 |
+| 45 | Appui (rebond du relâchement) | Retiré · trop proche (5 < 10) |
 | 80 | Appui | Transmis |
+
+## Limites connues
+
+- **Un dépassement de 1 à 3 CPS est possible.** Garder l'épée en mouvement peut faire passer un appui alors que N sont déjà transmis. Le total ne dépasse jamais 20 par seconde.
+- **À 19 et 20, l'épée peut marquer un arrêt.** Il reste trop peu de marge sous le serveur pour le garantir à toute cadence, au-delà de 28 CPS cliqués environ. L'application le dit sous le curseur. De 10 à 18, les tests vérifient chaque cadence régulière de 11 à 40 CPS : aucun trou n'atteint 300 ms.
+- **Célérité II** raccourcit l'animation à 4 ticks (200 ms), au lieu de 6 : un trou de 200 à 300 ms peut alors se voir.
+- **Un debounce haut coupe de vrais clics.** Deux doigts peuvent reposer le bouton quelques millisecondes après l'avoir relâché ([mesures](#mesures)).
 
 ## Cas limites
 
 | Cas | Comportement |
 | --- | --- |
-| Limite abaissée en pleine rafale | La fenêtre contient déjà plus d'appuis que la nouvelle limite : tout appui est bloqué jusqu'à ce qu'elle redescende. Rien n'est retiré du passé. |
-| Limite relevée | Effet sur l'appui suivant. |
-| Passage en No Debounce puis retour en Smart | La fenêtre a continué d'enregistrer les appuis transmis : pas de rafale au-dessus de la limite au retour. |
+| Limite abaissée en pleine rafale | S'applique à l'appui suivant. Rien n'est retiré du passé. |
+| Passage de Debounce à Smart CPS | La dernière seconde est déjà comptée : pas de rafale au-dessus de la limite. |
 | Appui exactement à t − 1000 | Hors de la fenêtre (borne exclue). La règle exacte du serveur est la question Q2 ; la marge par défaut couvre l'écart. |
-| Debounce plus long que l'écart butterfly | Des appuis volontaires sont supprimés. L'aide de l'écran le dit ; défaut à 0. |
-| Rebond à l'appui pendant un maintien | Le second appui est bloqué mais le relâchement intermédiaire est passé : le jeu voit le bouton relâché (risque R10). |
-| Relâchement d'un appui bloqué | Transmis. Sans effet attendu en jeu, à vérifier (T6). |
-| Appui injecté par un logiciel | Ni compté ni filtré (D4). |
-| Hors périmètre | Aucune décision, rien n'est ajouté à la fenêtre. |
-| Sortie de veille de Windows | État remis à zéro : fenêtre vide, seau plein. |
-| Cadence extrême (macro, souris défectueuse) | Décision en temps constant ; la fenêtre ne grossit pas au-delà de son anneau. |
+| Rebond pendant un appui maintenu | Le second appui est retiré, mais le relâchement intermédiaire est passé : le jeu voit le bouton relâché (risque R10). |
+| Relâchement d'un appui retiré | Transmis sous Windows et macOS, sans effet dans Minecraft (T6). Sous Linux, le noyau l'ignore : la souris recréée n'a jamais enfoncé ce bouton. |
+| Appui fabriqué par un logiciel | Ni compté ni filtré (D4). |
+| Hors périmètre | Aucune décision, rien n'est compté. |
+| Sortie de veille de Windows | État remis à zéro. |
 | Changement d'heure système | Sans effet : horloge monotone. |
 
-## Mesures de simulation
+## Mesures
 
-Flux synthétiques (butterfly et rafales, 8 graines, 5 décalages de ticks, limite 18), simulés hors du jeu avec un lissage qui agissait dès le premier appui. Ce sont des estimations pour choisir les réglages, **pas des mesures en jeu** : le test T10 les confirmera ou non.
+**Vrais clics.** Des clics physiques en jeu (Lunar 1.8.9), enregistrés par le prototype, sont rejoués à chaque test (`crates/cps-engine/tests/real_clicks.rs`) :
 
-| Politique | CPS transmis | Ticks avec un appui par s | Appuis en double par s | Plus long trou |
-| --- | --- | --- | --- | --- |
-| Fenêtre seule | 17,59 | 13,77 | 3,81 | 9 ticks |
-| Seau 2 à 0,95 × N | 17,06 | 15,32 | 1,74 | 2 ticks |
-| Standard (seau 2 + demi-tick) | 16,69 | 15,30 | 1,39 | 2 ticks |
-| Fort (seau 1,5 + demi-tick) | 15,74 | 14,81 | 0,93 | — |
-| Écart minimal de 50 ms seul | 13,17 | 13,17 | 0 | — |
+- butterfly jusqu'à 18 CPS, limite 18 : 0 appui retiré sur 489 ;
+- à vitesse réelle et accélérés jusqu'à ×1,5, à chaque limite de 10 à 20 : aucun appui retiré à 200 ms ou plus du dernier transmis, sauf si 20 sont déjà passés ; jamais plus de 20 transmis par seconde ;
+- mode Debounce sur le même butterfly : 0 appui retiré de 0 à 4 ms, 17 (3,5 %) à 10 ms, 62 (12,7 %) à 15 ms et 96 (19,6 %) à 20 ms, sans jamais deux de suite. Une seule souris, un seul joueur.
 
-Sur toutes les séquences, le maximum d'appuis transmis sur 20 ticks consécutifs n'a jamais dépassé N.
+**Simulation.** Butterfly synthétique de 22 CPS en moyenne pendant 2 minutes, limite 18 : 17,4 CPS transmis en moyenne et jamais moins de 16 sur une seconde. Ce chiffre vient d'un calcul, pas d'une partie.
 
-Lecture : le Standard transmet à peine moins (16,7 contre 17,6 CPS) mais touche plus de ticks (15,3 contre 13,8) et divise par près de 3 les appuis gaspillés dans un même tick. L'écart minimal de 50 ms (un appui par tick au plus) a été écarté : il coûte plus de 4 CPS.
-
-### Mesures sur de vrais clics
-
-Clics physiques en jeu (Lunar 1.8.9), enregistrés par le prototype puis rejoués dans l'algorithme. Le rejeu retrouve exactement les décisions prises en jeu (même nombre d'appuis transmis). Détail : [PROTOTYPE.md](../development/PROTOTYPE.md).
-
-| Cas | Sans lissage | Standard dès le premier appui | Standard près de la limite |
-| --- | --- | --- | --- |
-| Butterfly jusqu'à 18 CPS, limite 18 : appuis transmis | 100 % | 90,2 % | 99,6 % |
-| Clics des trois premiers tests accélérés ×1,5 (jusqu'à 25 CPS), limite 18 : appuis transmis | 91,3 % | 82,1 % | 85,9 % |
-| Idem : pause entre deux coups quand des appuis sont bloqués, 95e centile | 188 ms | 109 ms | 118 ms |
-| Butterfly jusqu'à 19 CPS, limite 12 (mesuré en jeu avec la règle retenue) : pause, 95e centile | 203 ms | 171 ms | 171 ms |
-
-Debounce sur le même butterfly (jusqu'à 18 CPS, limite 18, sans lissage pour isoler le debounce, une seule souris et un seul joueur), rejoué dans le moteur : aucun appui coupé de 0 à 4 ms ; 1 à 5 ms, 2 à 6 ms, 7 à 7 ms, 8 à 8 ms, 10 à 9 ms, 17 sur 489 (3,5 %) à 10 ms. Ce rejeu est un test de `cps-engine` (`tests/real_clicks.rs`). Il ne remplace pas T9, qui compare deux ou trois souris.
-
-Debounce et lissage : avec le lissage Standard, près de la limite, la règle du demi-tick bloque déjà les rebonds à l'appui (quelques ms) ; le debounce ne fait que les étiqueter « rebond ». Il est utile lissage désactivé, et contre les rebonds de relâchement.
-
-## Statistiques affichées
-
-| Indicateur | Calcul |
-| --- | --- |
-| CPS détectés, transmis, bloqués | Appuis de chaque catégorie dans ]t − 1000, t] ; les clics injectés n'y comptent pas |
-| Fluidité | Sur 10 s : part des tranches de 50 ms (comptées depuis l'instant affiché) contenant au moins un appui détecté qui contiennent aussi au moins un appui transmis, en pour cent ; rien sans appui détecté |
-| Régularité | Sur 10 s : écart-type des intervalles entre appuis transmis consécutifs, en ms, pauses de 300 ms et plus exclues ; rien sous 5 intervalles |
-| Pic | CPS détectés maximal de la session, relevé à chaque appui |
-
-Ces calculs sont faits par le thread de statistiques, jamais dans le hook (`cps_engine::Stats`, qui garde les appuis des 10 dernières secondes). Les formules sont celles de la maquette validée.
+L'algorithme précédent lissait aussi près de la limite, avec un écart minimal d'un demi-tick. Ses mesures restent dans [PROTOTYPE.md](../development/PROTOTYPE.md) et dans l'historique de l'ADR ; ses règles ont été retirées le 22 décembre 2026 parce qu'elles supprimaient des clics sous la limite.

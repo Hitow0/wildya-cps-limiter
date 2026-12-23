@@ -2,7 +2,7 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 
-# Engagements de SECURITY.md tenus par le linter. Seuls les tests d'intégration de win-input et
+# Engagements de SECURITY.md tenus par le linter. Seuls les tests d'intégration de mouse-input et
 # le banc du prototype (wcl-bench) injectent des événements (clics sur leur propre fenêtre,
 # déplacement sur place), avec un `allow` justifié.
 disallowed-methods = [

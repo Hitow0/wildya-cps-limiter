@@ -1,4 +1,4 @@
-//! À propos : version, build et signature de l'exécutable, site officiel.
+//! À propos : version, build, signature de l'exécutable sous Windows, site officiel.
 //!
 //! La signature est vérifiée par Windows (`WinVerifyTrust`, stratégie Authenticode), hors ligne :
 //! pas de contrôle de révocation, aucune requête réseau. Le résultat est calculé une fois, à la
@@ -6,7 +6,7 @@
 
 use std::sync::OnceLock;
 
-use crate::contract::{About, SignatureState};
+use crate::contract::{About, Platform};
 
 /// Site officiel.
 pub const WEBSITE: &str = "https://www.wildya.fr";
@@ -22,8 +22,13 @@ fn build() -> String {
         ""
     };
     format!(
-        "{}+{commit} · Windows {}{profile}",
+        "{}+{commit} · {} {}{profile}",
         env!("CARGO_PKG_VERSION"),
+        match Platform::CURRENT {
+            Platform::Windows => "Windows",
+            Platform::Linux => "Linux",
+            Platform::MacOs => "macOS",
+        },
         if cfg!(target_arch = "x86_64") {
             "x64"
         } else {
@@ -39,7 +44,7 @@ pub fn about() -> About {
         .get_or_init(|| {
             let (signature, signer) = std::env::current_exe()
                 .map(|exe| imp::verify(&exe))
-                .unwrap_or((SignatureState::Invalid, None));
+                .unwrap_or((None, None));
             About {
                 version: env!("CARGO_PKG_VERSION").to_owned(),
                 build: build(),
@@ -96,7 +101,7 @@ mod imp {
         s.encode_wide().chain(std::iter::once(0)).collect()
     }
 
-    pub fn verify(exe: &Path) -> (SignatureState, Option<String>) {
+    pub fn verify(exe: &Path) -> (Option<SignatureState>, Option<String>) {
         let path = wide(exe.as_os_str());
         let mut file = WINTRUST_FILE_INFO {
             cbStruct: size_of::<WINTRUST_FILE_INFO>() as u32,
@@ -128,7 +133,7 @@ mod imp {
             TRUST_E_NOSIGNATURE => SignatureState::Unsigned,
             _ => SignatureState::Invalid,
         };
-        (state, signer)
+        (Some(state), signer)
     }
 
     /// Nom du signataire, lu dans le certificat de l'état de vérification encore ouvert.
@@ -190,21 +195,36 @@ mod imp {
 #[cfg(not(windows))]
 mod imp {
     use std::path::Path;
+    use std::process::Command;
 
     use crate::contract::SignatureState;
 
-    pub fn verify(_exe: &Path) -> (SignatureState, Option<String>) {
-        (SignatureState::Unsigned, None)
+    pub fn verify(_exe: &Path) -> (Option<SignatureState>, Option<String>) {
+        (None, None)
     }
 
-    pub fn open(_url: &str) -> Result<(), String> {
-        Err("Windows uniquement".into())
+    /// `url` est une adresse construite par ce module, passée sans shell.
+    pub fn open(url: &str) -> Result<(), String> {
+        let opener = if cfg!(target_os = "macos") {
+            "open"
+        } else {
+            "xdg-open"
+        };
+        let mut child = Command::new(opener)
+            .arg(url)
+            .spawn()
+            .map_err(|e| format!("Le navigateur n'a pas pu être ouvert : {e}"))?;
+        // Récupère la fin du processus, sans attendre le navigateur.
+        std::thread::spawn(move || child.wait());
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
+    use crate::contract::SignatureState;
 
     #[test]
     fn build_names_version_and_platform() {
@@ -213,7 +233,7 @@ mod tests {
             b.starts_with(&format!("{}+", env!("CARGO_PKG_VERSION"))),
             "{b}"
         );
-        assert!(b.contains(" · Windows "), "{b}");
+        assert!(b.contains(" · "), "{b}");
     }
 
     /// L'exécutable de test n'est pas signé ; un exécutable de Windows l'est.
@@ -221,12 +241,12 @@ mod tests {
     #[test]
     fn windows_tells_signed_from_unsigned() {
         let exe = std::env::current_exe().unwrap();
-        assert_eq!(imp::verify(&exe).0, SignatureState::Unsigned);
+        assert_eq!(imp::verify(&exe).0, Some(SignatureState::Unsigned));
         // Contrôle à la main sur un exécutable à signature intégrée :
         // WCL_SIGNED_EXE=… cargo test -p wcl-desktop windows_tells
         if let Some(path) = std::env::var_os("WCL_SIGNED_EXE") {
             let (state, signer) = imp::verify(std::path::Path::new(&path));
-            assert_eq!(state, SignatureState::Signed);
+            assert_eq!(state, Some(SignatureState::Signed));
             assert!(signer.is_some_and(|s| !s.is_empty()));
         }
     }

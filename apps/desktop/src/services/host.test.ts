@@ -6,7 +6,6 @@ import { host, isConfigError } from './host';
 const config: Config = {
   mode: 'smart',
   limit: 18,
-  smoothing: 'standard',
   debounceMs: 0,
   scope: 'minecraft',
   leftButton: true,
@@ -27,12 +26,7 @@ describe('host', () => {
         return { ...config, ...patch };
       }
       if (cmd === 'set_enabled') {
-        return {
-          engine: 'stopped',
-          minecraft: 'notDetected',
-          elevated: false,
-          injectedClicksSeen: false,
-        };
+        return { engine: 'stopped', minecraft: 'notDetected' };
       }
       return undefined;
     });
@@ -50,7 +44,7 @@ describe('host', () => {
       if (cmd === 'set_config') {
         // Tauri rejette avec l'objet sérialisé par Rust, pas avec une Error.
         // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw { field: 'limit', message: 'La limite doit être comprise entre 1 et 20 CPS.' };
+        throw { field: 'limit', message: 'La limite doit être comprise entre 10 et 20 CPS.' };
       }
       return undefined;
     });

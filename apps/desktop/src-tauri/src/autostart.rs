@@ -1,65 +1,178 @@
-//! Démarrage avec Windows : une valeur dans la clé Run de l'utilisateur
-//! (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), sans droits d'administrateur.
+//! Démarrage automatique avec la session, sans droits d'administrateur :
 //!
-//! La valeur lance l'exécutable courant avec `--autostart` : l'application démarre alors dans la
-//! zone de notification, sans fenêtre. Le registre est la seule source de vérité : l'état affiché
-//! y est relu à chaque lancement.
+//! - Windows : une valeur dans la clé Run de l'utilisateur ;
+//! - Linux : un fichier `.desktop` dans `~/.config/autostart` ;
+//! - macOS : un agent dans `~/Library/LaunchAgents`.
+//!
+//! L'entrée lance l'exécutable courant avec `--autostart` : l'application démarre alors dans la
+//! zone de notification, sans fenêtre. Le système est la seule source de vérité : l'état affiché y
+//! est relu à chaque lancement.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-/// Argument ajouté par la clé Run.
+/// Argument ajouté par le démarrage automatique.
 pub const ARG: &str = "--autostart";
-/// Clé lue par Windows à l'ouverture de session.
-const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
-/// Nom de la valeur, tel que le Gestionnaire des tâches l'affiche.
-const VALUE: &str = "Wildya CPS Limiter";
+/// Nom de l'entrée, tel que le système l'affiche.
+#[cfg(not(target_os = "macos"))]
+const NAME: &str = "Wildya CPS Limiter";
 
-/// Vrai si l'application a été lancée par la clé Run.
+/// Vrai si l'application a été lancée par le démarrage automatique.
 pub fn launched_by(args: impl IntoIterator<Item = String>) -> bool {
     args.into_iter().any(|a| a == ARG)
 }
 
-/// Commande enregistrée pour un exécutable.
-fn command(exe: &Path) -> String {
-    format!("\"{}\" {ARG}", exe.display())
-}
-
-/// Vrai si la valeur existe dans la clé Run.
-pub fn is_enabled() -> bool {
-    imp::read(RUN, VALUE).is_some()
-}
-
-/// Ajoute ou retire la valeur. Le message d'erreur est destiné au joueur.
-pub fn set(enabled: bool) -> Result<(), String> {
-    if enabled {
-        let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-        imp::write(RUN, VALUE, &command(&exe))
-    } else {
-        imp::delete(RUN, VALUE)
+/// Fichier à lancer. Une AppImage s'exécute depuis un montage temporaire : son vrai chemin est
+/// dans `APPIMAGE`.
+fn executable() -> std::io::Result<PathBuf> {
+    match std::env::var_os("APPIMAGE") {
+        Some(image) if cfg!(target_os = "linux") => Ok(PathBuf::from(image)),
+        _ => std::env::current_exe(),
     }
 }
 
-/// Lit une valeur texte sous `HKCU` (entrée de désinstallation, pour la mise à jour).
-pub(crate) fn user_value(path: &str, name: &str) -> Option<String> {
-    imp::read(path, name)
+/// Vrai si l'entrée existe.
+pub fn is_enabled() -> bool {
+    imp::read().is_some()
 }
 
-/// Au lancement : une valeur qui vise un autre exécutable (application déplacée ou mise à jour
+/// Ajoute ou retire l'entrée. Le message d'erreur est destiné au joueur.
+pub fn set(enabled: bool) -> Result<(), String> {
+    if enabled {
+        let exe = executable().map_err(|e| e.to_string())?;
+        imp::write(&imp::entry(&exe))
+    } else {
+        imp::delete()
+    }
+}
+
+/// Au lancement : une entrée qui vise un autre exécutable (application déplacée ou mise à jour
 /// ailleurs) est réécrite pour l'exécutable courant.
 pub fn refresh() {
-    let (Some(current), Ok(exe)) = (imp::read(RUN, VALUE), std::env::current_exe()) else {
+    let (Some(current), Ok(exe)) = (imp::read(), executable()) else {
         return;
     };
-    let wanted = command(&exe);
+    let wanted = imp::entry(&exe);
     if current != wanted
-        && let Err(err) = imp::write(RUN, VALUE, &wanted)
+        && let Err(err) = imp::write(&wanted)
     {
-        eprintln!("démarrage avec Windows : mise à jour impossible : {err}");
+        eprintln!("démarrage automatique : mise à jour impossible : {err}");
     }
 }
 
 #[cfg(windows)]
+pub(crate) use registry::read as user_value;
+
+#[cfg(windows)]
 mod imp {
+    use super::{ARG, NAME, Path, registry};
+
+    /// Clé lue par Windows à l'ouverture de session.
+    const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    pub fn entry(exe: &Path) -> String {
+        format!("\"{}\" {ARG}", exe.display())
+    }
+
+    pub fn read() -> Option<String> {
+        registry::read(RUN, NAME)
+    }
+
+    pub fn write(entry: &str) -> Result<(), String> {
+        registry::write(RUN, NAME, entry)
+    }
+
+    pub fn delete() -> Result<(), String> {
+        registry::delete(RUN, NAME)
+    }
+}
+
+#[cfg(not(windows))]
+mod imp {
+    use super::{ARG, Path, PathBuf};
+
+    #[cfg(target_os = "linux")]
+    fn file() -> Option<PathBuf> {
+        Some(crate::store::xdg_config()?.join("autostart/wildya-cps-limiter.desktop"))
+    }
+
+    #[cfg(target_os = "macos")]
+    fn file() -> Option<PathBuf> {
+        Some(crate::store::home()?.join("Library/LaunchAgents/net.wildya.cpslimiter.plist"))
+    }
+
+    /// Fichier `.desktop`. Dans `Exec`, le chemin est entre guillemets ; `\`, `"`, `` ` `` et `$` y
+    /// sont échappés, puis chaque `\` doublé (règle des chaînes), et `%` doublé.
+    #[cfg(target_os = "linux")]
+    pub fn entry(exe: &Path) -> String {
+        let mut path = String::new();
+        for c in exe.to_string_lossy().chars() {
+            match c {
+                '\\' => path.push_str(r"\\\\"),
+                '"' | '`' | '$' => {
+                    path.push_str(r"\\");
+                    path.push(c);
+                }
+                '%' => path.push_str("%%"),
+                _ => path.push(c),
+            }
+        }
+        format!(
+            "[Desktop Entry]\nType=Application\nName={}\nExec=\"{path}\" {ARG}\nTerminal=false\n",
+            super::NAME
+        )
+    }
+
+    #[cfg(target_os = "macos")]
+    pub fn entry(exe: &Path) -> String {
+        let path = exe
+            .to_string_lossy()
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>net.wildya.cpslimiter</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{path}</string>
+    <string>{ARG}</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+</dict>
+</plist>
+"#
+        )
+    }
+
+    pub fn read() -> Option<String> {
+        std::fs::read_to_string(file()?).ok()
+    }
+
+    pub fn write(entry: &str) -> Result<(), String> {
+        let file = file().ok_or("dossier de l'utilisateur introuvable")?;
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(file, entry).map_err(|e| e.to_string())
+    }
+
+    pub fn delete() -> Result<(), String> {
+        let file = file().ok_or("dossier de l'utilisateur introuvable")?;
+        match std::fs::remove_file(file) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
+        }
+    }
+}
+
+/// Valeurs texte sous `HKCU`.
+#[cfg(windows)]
+mod registry {
     use std::ptr::null_mut;
 
     use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
@@ -205,34 +318,41 @@ mod imp {
     }
 }
 
-#[cfg(not(windows))]
-mod imp {
-    pub fn read(_path: &str, _name: &str) -> Option<String> {
-        None
-    }
-
-    pub fn write(_path: &str, _name: &str, _data: &str) -> Result<(), String> {
-        Err("Windows uniquement".into())
-    }
-
-    pub fn delete(_path: &str, _name: &str) -> Result<(), String> {
-        Ok(())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn command_quotes_the_path_and_adds_the_argument() {
+    fn autostart_argument_is_recognised() {
+        assert!(launched_by(["wcl".into(), ARG.into()]));
+        assert!(!launched_by(["wcl".into()]));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn entry_quotes_the_path_and_adds_the_argument() {
         let exe = Path::new(r"C:\Program Files\Wildya CPS Limiter\wcl.exe");
         assert_eq!(
-            command(exe),
+            imp::entry(exe),
             r#""C:\Program Files\Wildya CPS Limiter\wcl.exe" --autostart"#
         );
-        assert!(launched_by(["wcl.exe".into(), ARG.into()]));
-        assert!(!launched_by(["wcl.exe".into()]));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn entry_escapes_the_path() {
+        let entry = imp::entry(Path::new(r#"/home/é a/50% "$x".AppImage"#));
+        assert!(
+            entry.contains(r#"Exec="/home/é a/50%% \\"\\$x\\".AppImage" --autostart"#),
+            "{entry}"
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn entry_escapes_the_path() {
+        let entry = imp::entry(Path::new("/Applications/A & B.app/x"));
+        assert!(entry.contains("<string>/Applications/A &amp; B.app/x</string>"));
     }
 
     /// Écrit, relit et retire une valeur dans une clé de test, jamais dans la clé Run.
@@ -240,16 +360,16 @@ mod tests {
     #[test]
     fn registry_value_round_trip() {
         let path = format!(r"Software\Wildya\CPS Limiter\Test {}", std::process::id());
-        assert_eq!(imp::read(&path, VALUE), None);
-        imp::write(&path, VALUE, r#""C:\été\wcl.exe" --autostart"#).unwrap();
+        assert_eq!(registry::read(&path, NAME), None);
+        registry::write(&path, NAME, r#""C:\été\wcl.exe" --autostart"#).unwrap();
         assert_eq!(
-            imp::read(&path, VALUE).as_deref(),
+            registry::read(&path, NAME).as_deref(),
             Some(r#""C:\été\wcl.exe" --autostart"#)
         );
-        imp::delete(&path, VALUE).unwrap();
-        assert_eq!(imp::read(&path, VALUE), None);
+        registry::delete(&path, NAME).unwrap();
+        assert_eq!(registry::read(&path, NAME), None);
         // Retirer une valeur absente n'est pas une erreur.
-        imp::delete(&path, VALUE).unwrap();
-        imp::delete_key(&path);
+        registry::delete(&path, NAME).unwrap();
+        registry::delete_key(&path);
     }
 }

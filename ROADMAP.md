@@ -59,4 +59,14 @@ Connexion moteur et interface, cycle de vie, tests d'intégration, performance, 
 
 CI de build Windows, signature des mises à jour, publication des releases, sommes SHA-256, documentation de déploiement, release candidate. Tickets WCL-037 à WCL-043.
 
-Q8 tranchée le 13 décembre 2026, puis avancée : le dépôt est public depuis la v1.0.0-rc.1, et ses releases sont le canal de téléchargement. Q7 : pas de signature Authenticode, v1.0.0 comprise, après le refus de SignPath Foundation le 13 décembre 2026 ; pas de nouvelle candidature. macOS et Linux : abandonnés le 13 décembre 2026.
+Q8 tranchée le 13 décembre 2026, puis avancée : le dépôt est public depuis la v1.0.0-rc.1, et ses releases sont le canal de téléchargement. Q7 : pas de signature Authenticode, v1.0.0 comprise, après le refus de SignPath Foundation le 13 décembre 2026 ; pas de nouvelle candidature. macOS et Linux : abandonnés le 13 décembre 2026, repris le 22 décembre 2026.
+
+## Refonte du 22 décembre 2026
+
+**Statut : code terminé, tests en jeu à faire.** Avant la v1.0.0 :
+
+- interface ramenée à une page ;
+- Smart CPS (10 à 20 CPS) et Debounce (0 à 20 ms) séparés, rien de retiré sous la limite, l'épée ne s'arrête pas ;
+- versions Linux et macOS, mises à jour comprises.
+
+Reste : essayer Smart CPS en jeu, Linux et macOS sur de vraies machines ([liste](docs/development/TESTING.md#linux-et-macos--à-vérifier-à-la-main)), puis une nouvelle préversion.

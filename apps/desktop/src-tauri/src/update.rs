@@ -9,11 +9,12 @@
 //! minisign avec la clé publique embarquée (`tauri.conf.json`) avant de rendre l'installeur :
 //! un fichier modifié ou signé par une autre clé est refusé. L'installation n'a jamais lieu
 //! pendant une partie : quand le joueur quitte le limiteur, ou quand il clique « Redémarrer
-//! maintenant ». Une copie portable n'est pas remplacée en place : le bandeau renvoie vers la page
-//! de la version.
+//! maintenant ». Une copie portable ou un paquet `.deb` n'est pas remplacé en place : le bandeau
+//! renvoie vers la page de la version.
 //!
-//! Avant de lancer l'installeur, le hook est retiré (`Host::shutdown`) : le processus se termine
-//! sans passer par la sortie normale de Tauri.
+//! Avant l'installeur Windows, l'entrée souris est arrêtée (`Host::shutdown`) : le processus se
+//! termine sans passer par la sortie normale de Tauri. Sous Linux et macOS, le fichier est remplacé
+//! sur place, puis l'application redémarre.
 
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -25,13 +26,12 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 use crate::contract::UpdateInfo;
 use crate::host::Host;
 
-/// Délai avant la première vérification : le démarrage de Windows passe d'abord.
+/// Délai avant la première vérification : le démarrage du système passe d'abord.
 const FIRST_CHECK: Duration = Duration::from_secs(30);
 /// Intervalle entre deux vérifications.
 const EVERY: Duration = Duration::from_secs(6 * 3600);
 /// Marque laissée par « Redémarrer maintenant » dans le dossier des réglages : le limiteur relancé
-/// par l'installeur montre sa fenêtre et reprend les réglages en cours, comme après une relance
-/// en administrateur.
+/// après la mise à jour montre sa fenêtre, même démarré en arrière-plan.
 const RESTART_MARK: &str = "update-restart";
 /// Au-delà, la marque est celle d'une installation qui n'a pas abouti : elle est ignorée.
 const RESTART_MARK_TTL: Duration = Duration::from_secs(10 * 60);
@@ -56,6 +56,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 
 /// Vrai si l'exécutable courant est celui que l'installeur a posé : lui seul peut être remplacé
 /// par l'installeur suivant. Une copie portable ou un build de développement ne l'est pas.
+#[cfg(windows)]
 fn installed() -> bool {
     let Some(location) = crate::autostart::user_value(
         r"Software\Microsoft\Windows\CurrentVersion\Uninstall\Wildya CPS Limiter",
@@ -66,9 +67,30 @@ fn installed() -> bool {
     let location = std::path::PathBuf::from(location.trim_matches('"'));
     std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf))
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
         .zip(std::fs::canonicalize(&location).ok())
         .is_some_and(|(dir, location)| std::fs::canonicalize(dir).ok() == Some(location))
+}
+
+/// Seule une AppImage se remplace elle-même ; un paquet `.deb` appartient au système.
+#[cfg(target_os = "linux")]
+fn installed() -> bool {
+    std::env::var_os("APPIMAGE").is_some()
+}
+
+/// Vrai pour une application copiée sur le disque, faux depuis l'image `.dmg` ou un build.
+#[cfg(target_os = "macos")]
+fn installed() -> bool {
+    std::env::current_exe().is_ok_and(|exe| replaceable_app(&exe))
+}
+
+/// macOS lance une application non déplacée depuis un dossier temporaire (« AppTranslocation »).
+#[cfg(any(target_os = "macos", test))]
+fn replaceable_app(exe: &Path) -> bool {
+    let path = exe.to_string_lossy();
+    path.contains(".app/Contents/MacOS/")
+        && !path.starts_with("/Volumes/")
+        && !path.contains("/AppTranslocation/")
 }
 
 /// Cherche une version plus récente et, pour une installation, la télécharge. `None` : à jour.
@@ -105,33 +127,33 @@ pub async fn check(app: &AppHandle) -> Result<Option<UpdateInfo>, String> {
     Ok(Some(info))
 }
 
-/// « Redémarrer maintenant » : enregistre les réglages en cours, lance l'installeur, qui relance
-/// le limiteur. Le processus se termine ici en cas de succès.
+/// « Redémarrer maintenant » : installe la mise à jour et relance le limiteur. Le processus se
+/// termine ici en cas de succès.
 pub fn install_now(app: &AppHandle) -> Result<(), String> {
     let ready = lock(&app.state::<Updates>().ready)
         .take()
         .ok_or_else(|| "Aucune mise à jour prête.".to_owned())?;
-    let host = app.state::<Host>();
-    let dir = crate::store::dir();
-    if let Some(dir) = dir.as_deref()
-        && let Err(err) = host
-            .save_config()
-            .and_then(|()| std::fs::write(dir.join(RESTART_MARK), b""))
+    let mark = crate::store::dir().map(|dir| dir.join(RESTART_MARK));
+    if let Some(mark) = &mark
+        && let Err(err) = std::fs::write(mark, b"")
     {
-        // Sans la marque, le limiteur relancé applique les réglages par défaut : rien de grave.
-        eprintln!("réglages en cours non gardés pour le redémarrage : {err}");
+        // Sans la marque, le limiteur relancé peut rester dans la zone de notification.
+        eprintln!("marque de redémarrage non écrite : {err}");
     }
-    let result = ready.update.install(&ready.bytes);
-    // Ici, l'installation a échoué : le limiteur continue, la marque ne sert plus.
-    if let Some(dir) = dir.as_deref() {
-        let _ = std::fs::remove_file(dir.join(RESTART_MARK));
+    match ready.update.install(&ready.bytes) {
+        // Linux et macOS ; sous Windows, l'installeur a déjà pris la main.
+        Ok(()) => {
+            app.state::<Host>().shutdown();
+            app.restart()
+        }
+        Err(err) => {
+            if let Some(mark) = mark {
+                let _ = std::fs::remove_file(mark);
+            }
+            *lock(&app.state::<Updates>().ready) = Some(ready);
+            Err(format!("Installation impossible : {err}"))
+        }
     }
-    let err = match result {
-        Ok(()) => return Ok(()),
-        Err(err) => err,
-    };
-    *lock(&app.state::<Updates>().ready) = Some(ready);
-    Err(format!("Installation impossible : {err}"))
 }
 
 /// Au lancement : vrai si « Redémarrer maintenant » vient de relancer le limiteur. La marque est
@@ -236,6 +258,18 @@ mod tests {
         assert!(recent(now - Duration::from_secs(5), now));
         assert!(!recent(now - RESTART_MARK_TTL, now));
         assert!(!recent(now + Duration::from_secs(5), now));
+    }
+
+    #[test]
+    fn only_a_copied_app_is_replaced() {
+        let app = |dir: &str| {
+            let exe = format!("{dir}/Wildya CPS Limiter.app/Contents/MacOS/wcl-desktop");
+            replaceable_app(Path::new(&exe))
+        };
+        assert!(app("/Applications") && app("/Users/a/Applications"));
+        assert!(!app("/Volumes/Wildya CPS Limiter"));
+        assert!(!app("/private/var/folders/x/AppTranslocation/y/d"));
+        assert!(!replaceable_app(Path::new("/src/target/debug/wcl-desktop")));
     }
 
     #[test]
